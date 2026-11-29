@@ -19,6 +19,9 @@ they work offline.
 | `05_reasoning.html` | Lossy III — speculating on reasoning steps (reward-guided speculative decoding, SpecReason, Lookahead Reasoning…), token-level routing between a small and a large model, and the border with cascades |
 | `06_practice.html` | Beyond text (images, actions, speech), how to read a speed-up and evaluate a lossy method, what “lossless” means on real hardware, the lossy options of serving software, risks (safety, watermarks, side channels, attacks on speed), a decision guide, open problems |
 
+`BIBLIOGRAPHY.md` is a short annotated bibliography of lossy speculative decoding built around one question:
+what has been measured and what has not (coverage tables, the gap, 40 references).
+
 Each page follows the same pattern: the problem before the method, the statement of the paper quoted with its
 reference and decoded symbol by symbol, a toy example with numbers you can check by hand, the idea of the proof
 and then the proof, pitfalls, quick checks, exercises with solutions, and interactive figures (drag the
