@@ -6,7 +6,8 @@ them, each in its own way, and never the same way twice: is it the answer the ta
 is it, what changed in it, which accepted tokens caused the change. The independent comparisons are four
 studies of 2026 with different rules, tasks and metrics. There is no shared benchmark.
 
-State of the literature: end of November 2026. Numbers in brackets refer to the reference list.
+State of the literature: end of November 2026. Numbers in brackets refer to the reference list. Exact
+methods (EAGLE, block drafters and others) are in §1e: they are the baselines, not rows of the coverage tables.
 
 Legend: ● measured · ◐ partly (one figure, a small sample, an automatic overlap score, or a training signal
 only) · ○ formal bound on the distance to the target, not measured on answers · blank: not found in what was
@@ -109,24 +110,46 @@ answer 4; what changed 0; safety 0; which tokens 15. Formal bound only (○): 12
 Image papers report a distance between *sets of outputs* as a matter of course, and it is there that the cost
 shows (recall 0.56 → 0.45 in [56]). Text papers have no equivalent habit.
 
+### 1e. The exact methods underneath
+
+Exact methods change the drafter or the bookkeeping, never the output distribution, so they are not rows of
+§1a–c. They are the baseline a lossy rule must beat, and increasingly the drafter it runs on.
+
+| Exact method | What it changes | Reported by its authors, one request at a time | Lossy methods built on it, or compared with it |
+|---|---|---|---|
+| The exact rule [3, 65] | accept with probability min(1, p/q), else resample from the residual | 2–3× | what every rule of §1 relaxes |
+| Separate small drafter; distilled [7] | an independent small model | 1.9× in the EAGLE tables | drafter of most lossy papers (Judge Decoding, AutoJudge, FLy, fuzzy SD, CACTUS, cascades, Calibrated SD, CoSpec) and of all four studies of §2 |
+| **EAGLE, EAGLE-2, EAGLE-3** [69, 73, 75] | a one-layer head fed by the target's hidden states; a draft tree rebuilt each round | 3.07× → 4.26× → 5.58× on a 13B chat model; 3.02× when measured by Spec-Bench | drafter under MARS, AdaptiveSpec, LinguaSpec, EARS, TriSpec and ASD; baseline of CoSpec; one model pair in [81]. In FLy's own table EAGLE-3 is faster than FLy on one 70B model (3.83× against 2.63×) |
+| Medusa heads [8] | independent heads on the target; exact only with greedy decoding | 1.4–2.1× when measured by others | origin of typical acceptance; one drafter of ASD |
+| Block drafters: DFlash, JetSpec, DSpark [77, 78, 79] | the whole draft in one pass | 4.9× on average; up to 9.6× on mathematics | DSpark drafters in ASD; the FLy option of vLLM is documented with DSpark and built-in heads |
+| Lookups: prompt lookup, REST, SuffixDecoding [67, 68, 74] | no drafter model | up to 5.3× on repetitive workloads | AASD relaxes a lookup drafter; the token-level baseline of Lookahead Reasoning |
+| Better exact verification: SpecTr, Sequoia, block and traversal verification [66, 70, 71, 76] | more tokens per call from the same draft | +5–8% for block verification | ASD's prefix selection is its lossy counterpart |
+| Adaptive draft length: SpecDec++ [72] | when to stop drafting | +7–11% | [80] finds draft length matters as much as relaxation |
+
+Two consequences for the gap. First, a lossy rule should be compared with the best exact method on the same
+drafter, and many method papers compare only with a separate small drafter at a fixed draft length. Second, relaxation behaves differently
+on head drafters: on EAGLE-3 "per-token acceptance collapses with draft depth, to below 10% by depths 7–9" [22],
+and drafting heads are "unsuited to relaxed spec-dec, precisely due to the fact that they are weak general
+language models" [80]. In §2, [81] includes EAGLE-3 pairs and [80] a model with built-in drafting heads.
+
 ## 2. Independent evaluations and benchmarks
 
 | Study | Rules compared | Tasks | Tokens kept | Time per answer | Task score | Open-ended | Length | vs. target's answer | What changed | Safety | Which tokens | Code |
 |---|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Xia, Ribar, Balanca [65] | 6: CACTUS, mentored, fuzzy, cascade, ensemble, contrastive | AIME24, GPQA, LiveCodeBench | ● | ● | ● | | ● | | ◐ | | | ● |
-| Wang, Zhou et al. [66] | 7: lenience, CoS, DIVERSED, fuzzy, AutoJudge, typical acceptance, cascade | MATH, MBPP+, INCLUDE, BFCL | ● | ◐ | ● | | | | | | ◐ | ● |
-| Wang, Xu, Gu, Zhang [68] | 5: CACTUS, mentored, fuzzy, two cascade rules; 12 model pairs | GSM8K, AIME24, HumanEval, LiveCodeBench, MT-Bench, LongBench-v2 | ● | ● | ● | ◐ | ● | | ◐ | | ◐ | ● |
-| Zhang et al. [67] | 6: additive lenience, BiLD, cascade, fuzzy, FLy, MARS | HumanEval, GSM8K, jailbreak, prompt injection | ● | ◐ | ● | | | | | ● | ◐ | ● |
-| Spec-Bench [69], SPEED-Bench [72], MMSpec [71], vLLM study [70] | exact methods only | chat, code, maths, RAG… | ● | ● | | | | | | | | ● |
+| Xia, Ribar, Balanca [80] | 6: CACTUS, mentored, fuzzy, cascade, ensemble, contrastive | AIME24, GPQA, LiveCodeBench | ● | ● | ● | | ● | | ◐ | | | ● |
+| Wang, Zhou et al. [81] | 7: lenience, CoS, DIVERSED, fuzzy, AutoJudge, typical acceptance, cascade | MATH, MBPP+, INCLUDE, BFCL | ● | ◐ | ● | | | | | | ◐ | ● |
+| Wang, Xu, Gu, Zhang [83] | 5: CACTUS, mentored, fuzzy, two cascade rules; 12 model pairs | GSM8K, AIME24, HumanEval, LiveCodeBench, MT-Bench, LongBench-v2 | ● | ● | ● | ◐ | ● | | ◐ | | ◐ | ● |
+| Zhang et al. [82] | 6: additive lenience, BiLD, cascade, fuzzy, FLy, MARS | HumanEval, GSM8K, jailbreak, prompt injection | ● | ◐ | ● | | | | | ● | ◐ | ● |
+| Spec-Bench [84], SPEED-Bench [87], MMSpec [86], vLLM study [85] | exact methods only | chat, code, maths, RAG… | ● | ● | | | | | | | | ● |
 
 - **Coverage.** Of the 53 methods of §1, fuzzy SD and cascades are in all four studies; CACTUS, mentored
   decoding and the ensemble rule (CoS) in two; lenience, DIVERSED, typical acceptance, AutoJudge, FLy, BiLD,
   MARS and contrastive decoding in one. The other 40 are evaluated only by their authors, or as a
   baseline in a competitor's paper. No study covers a step-level method.
-- **Closest to the gap: [68].** Answers are 1.54× longer at the loosest settings, the extra text is
+- **Closest to the gap: [83].** Answers are 1.54× longer at the loosest settings, the extra text is
   reasoning, and tokens accepted only by relaxation have low target probability. It compares aggregates, not
   answers.
-- **No benchmark.** [69, 70, 71, 72] contain exact methods and speed only. A 2026 survey asks for a shared one [73].
+- **No benchmark.** [84, 85, 86, 87] contain exact methods and speed only. A 2026 survey asks for a shared one [88].
 
 ## 3. Who has looked at the answer, and how
 
@@ -138,25 +161,25 @@ Every measurement beyond tokens, speed and task score found in the 53 papers and
 | | MARS [16] | defines a "Precision" of agreement with plain decoding | values not found in the text read |
 | | AutoJudge [26] | LLM-judged equivalence with the target's answer, as mining label; over 70% of mismatches change a creative-writing answer | a training signal, not an evaluation of the method |
 | | RelayGen [52] | small model's final answers equal the large model's in 727 of 728 cases | answer stage only |
-| How long is it? | [68], [65]; R2R [42], SemanticSpec [50], Speculative Thinking [40] | mean completion length | token-level method papers almost never report it |
-| What changed? | [68] | extra text is reasoning; repeated passages counted | aggregates |
+| How long is it? | [83], [80]; R2R [42], SemanticSpec [50], Speculative Thinking [40] | mean completion length | token-level method papers almost never report it |
+| What changed? | [83] | extra text is reasoning; repeated passages counted | aggregates |
 | Which tokens were let through? | contrastive decoding [6] | rejected tokens are sentence starts, numbers, named entities | a rule that changes the target on purpose |
 | | Calibrated SD [19] | 100 accepted tokens sorted into four groups: formatting, punctuation, synonyms, connectives | one sample of 100 |
 | | CoSpec [34] | mismatches split into draft better, target better, both right, both wrong | categories of outcome, not of token |
-| | MARS [16], TriSpec [31], [68] | probability or margin of accepted tokens | no link to the outcome |
-| Is it still safe? | [67] only | jailbreak and prompt-injection benchmarks | six rules, greedy decoding |
+| | MARS [16], TriSpec [31], [83] | probability or margin of accepted tokens | no link to the outcome |
+| Is it still safe? | [82] only | jailbreak and prompt-injection benchmarks | six rules, greedy decoding |
 | Do people prefer it? | nobody, for text | listening panels exist for speech [59, 62], preference votes for images in 2018 [1] | LLM judges only, in 6 papers |
 
 ## 4. Instruments that exist elsewhere and were not applied here
 
 | Instrument | Where it comes from | What it showed there | Applied to lossy text SD |
 |---|---|---|---|
-| **Flips** and KL to the baseline model [77] | model compression | accuracy within 0–2% while up to 13.6% of answers flip | no |
-| Distance between two *sets of texts* (MAUVE [76]) | evaluation of decoding algorithms | — | once [6], against human text, not against the target's text |
+| **Flips** and KL to the baseline model [92] | model compression | accuracy within 0–2% while up to 13.6% of answers flip | no |
+| Distance between two *sets of texts* (MAUVE [91]) | evaluation of decoding algorithms | — | once [6], against human text, not against the target's text |
 | Sequence-level TV bound for a relaxed rule [63] | image SD | relaxing early positions costs less than late ones | no |
-| Chain-of-thought monitorability [78] | reasoning models | a trace can look faithful and still be hard to monitor | no: hybrid traces of §1c |
-| Noise floor: exact SD and plain decoding do not reproduce themselves [70, 82, 83] | numerics, batching | 49–100% of prompts diverge between two 16-bit formats | needed by any paired comparison |
-| Token-level signals: counterfactual importance [26, 27, 42], drafter–target divergence [30, 79], acceptance by domain [80], probes on the drafting head [81], token role [20] | lossy SD itself, uncertainty estimation | each built to accept more tokens or to monitor | never used to explain what another rule accepted |
+| Chain-of-thought monitorability [93] | reasoning models | a trace can look faithful and still be hard to monitor | no: hybrid traces of §1c |
+| Noise floor: exact SD and plain decoding do not reproduce themselves [85, 97, 98] | numerics, batching | 49–100% of prompts diverge between two 16-bit formats | needed by any paired comparison |
+| Token-level signals: counterfactual importance [26, 27, 42], drafter–target divergence [30, 94], acceptance by domain [95], probes on the drafting head [96], token role [20] | lossy SD itself, uncertainty estimation | each built to accept more tokens or to monitor | never used to explain what another rule accepted |
 
 ## 5. The gap, in four lines
 
@@ -168,21 +191,21 @@ Every measurement beyond tokens, speed and task score found in the 53 papers and
    them changed the outcome. Five papers describe accepted tokens (§3); none links them to the outcome, and
    none does it for a rule other than its own.
 3. **Open-ended text.** 6 of 53 method papers use an LLM judge, mostly one MT-Bench score; none uses human
-   raters. One comparison study includes it [68]; another excludes it explicitly [66].
+   raters. One comparison study includes it [83]; another excludes it explicitly [81].
 4. **One harness.** 53 methods, four studies, thirteen methods ever compared by someone other than their
    authors, no leaderboard.
 
 The authors say so themselves:
 
-- [66]: "our evaluation excludes open-ended generation and dialogue".
-- [68]: "accepted tokens per round alone is an unreliable measure of decoding speed under relaxed
+- [81]: "our evaluation excludes open-ended generation and dialogue".
+- [83]: "accepted tokens per round alone is an unreliable measure of decoding speed under relaxed
   verification. Completion length and verifier rounds must also be reported".
-- [65]: existing works "often neglect the impact of overall generation length on speed-up".
-- [67]: lossy methods "are still primarily evaluated through the efficiency–utility trade-off".
+- [80]: existing works "often neglect the impact of overall generation length on speed-up".
+- [82]: lossy methods "are still primarily evaluated through the efficiency–utility trade-off".
 - [21]: "token mismatch is only an imperfect proxy for task quality."
 - A reviewer of [24]: "less binary (correct vs incorrect) metrics like reward model scores or chatbot ELO
   scores … the writing style of models is more important in that setting."
-- [73]: "A shared benchmark should span architectures, modalities, input lengths, task uncertainty, output
+- [88]: "A shared benchmark should span architectures, modalities, input lengths, task uncertainty, output
   lengths, batch sizes, hardware, and backends."
 
 ## References
@@ -263,48 +286,66 @@ The authors say so themselves:
 63. Li, Zhang, Du, Ji. *Annealed Relaxation of Speculative Decoding for Faster Autoregressive Image Generation* (COOL-SD). AAAI 2026. [arXiv 2601.09212](https://arxiv.org/abs/2601.09212)
 64. Ji et al. *See the Forest for the Trees: Loosely Speculative Decoding via Visual-Semantic Guidance for Efficient Inference of Video LLMs* (LVSpec). ACL 2026. [arXiv 2604.05650](https://arxiv.org/abs/2604.05650)
 
+**Exact methods: the baselines**
+
+65. Chen et al. *Accelerating Large Language Model Decoding with Speculative Sampling.* Preprint, 2023. [arXiv 2302.01318](https://arxiv.org/abs/2302.01318)
+66. Sun et al. *SpecTr: Fast Speculative Decoding via Optimal Transport.* NeurIPS 2023. [arXiv 2310.15141](https://arxiv.org/abs/2310.15141)
+67. Saxena. *Prompt Lookup Decoding.* Code repository, 2023. [link](https://github.com/apoorvumang/prompt-lookup-decoding)
+68. He et al. *REST: Retrieval-Based Speculative Decoding.* NAACL 2024. [arXiv 2311.08252](https://arxiv.org/abs/2311.08252)
+69. Li, Wei, Zhang, Zhang. *EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty.* ICML 2024. [arXiv 2401.15077](https://arxiv.org/abs/2401.15077)
+70. Chen et al. *Sequoia: Scalable and Robust Speculative Decoding.* NeurIPS 2024. [arXiv 2402.12374](https://arxiv.org/abs/2402.12374)
+71. Sun et al. *Block Verification Accelerates Speculative Decoding.* ICLR 2025. [arXiv 2403.10444](https://arxiv.org/abs/2403.10444)
+72. Huang et al. *SpecDec++: Boosting Speculative Decoding via Adaptive Candidate Lengths.* COLM 2025. [arXiv 2405.19715](https://arxiv.org/abs/2405.19715)
+73. Li, Wei, Zhang, Zhang. *EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees.* EMNLP 2024. [arXiv 2406.16858](https://arxiv.org/abs/2406.16858)
+74. Oliaro et al. *SuffixDecoding: Extreme Speculative Decoding for Emerging AI Applications.* NeurIPS 2025. [arXiv 2411.04975](https://arxiv.org/abs/2411.04975)
+75. Li, Wei, Zhang, Zhang. *EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test.* NeurIPS 2025. [arXiv 2503.01840](https://arxiv.org/abs/2503.01840)
+76. Weng et al. *Traversal Verification for Speculative Tree Decoding.* NeurIPS 2025. [arXiv 2505.12398](https://arxiv.org/abs/2505.12398)
+77. Chen et al. *DFlash: Block Diffusion for Flash Speculative Decoding.* ICML 2026. [arXiv 2602.06036](https://arxiv.org/abs/2602.06036)
+78. *JetSpec.* Preprint, 2026. [arXiv 2606.18394](https://arxiv.org/abs/2606.18394)
+79. *DSpark.* Preprint, 2026. [arXiv 2607.05147](https://arxiv.org/abs/2607.05147)
+
 **Independent evaluations of lossy methods**
 
-65. Xia, Ribar, Balanca. *A Practical Investigation of Training-free Relaxed Speculative Decoding.* Preprint, 2026. [arXiv 2607.08690](https://arxiv.org/abs/2607.08690)
-66. Wang, Zhou, Li et al. *Revisiting Lossy Verification in Speculative Decoding: Mechanisms, Trade-offs, and Failure Modes.* Preprint, 2026. [arXiv 2607.26627](https://arxiv.org/abs/2607.26627)
-67. Zhang, Wang, Gong, Yang. *Secure Speculative Decoding for Large Language Models.* IEEE S&P 2027. [arXiv 2610.08678](https://arxiv.org/abs/2610.08678)
-68. Wang, Xu, Gu, Zhang. *Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding.* Preprint, 2026. [arXiv 2610.23818](https://arxiv.org/abs/2610.23818)
+80. Xia, Ribar, Balanca. *A Practical Investigation of Training-free Relaxed Speculative Decoding.* Preprint, 2026. [arXiv 2607.08690](https://arxiv.org/abs/2607.08690)
+81. Wang, Zhou, Li et al. *Revisiting Lossy Verification in Speculative Decoding: Mechanisms, Trade-offs, and Failure Modes.* Preprint, 2026. [arXiv 2607.26627](https://arxiv.org/abs/2607.26627)
+82. Zhang, Wang, Gong, Yang. *Secure Speculative Decoding for Large Language Models.* IEEE S&P 2027. [arXiv 2610.08678](https://arxiv.org/abs/2610.08678)
+83. Wang, Xu, Gu, Zhang. *Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding.* Preprint, 2026. [arXiv 2610.23818](https://arxiv.org/abs/2610.23818)
 
 **Benchmarks and surveys (exact methods, efficiency)**
 
-69. Xia et al. *Unlocking Efficiency in Large Language Model Inference: A Comprehensive Survey of Speculative Decoding* (Spec-Bench). Findings of ACL 2024. [arXiv 2401.07851](https://arxiv.org/abs/2401.07851)
-70. Liu et al. *Speculative Decoding: Performance or Illusion?* Preprint, 2026. [arXiv 2601.11580](https://arxiv.org/abs/2601.11580)
-71. Shen et al. *MMSpec* (vision-language models). Preprint, 2026. [arXiv 2603.14989](https://arxiv.org/abs/2603.14989)
-72. Abramovich et al. *SPEED-Bench: A Unified and Diverse Benchmark for Speculative Decoding.* ICML 2026. [arXiv 2604.09557](https://arxiv.org/abs/2604.09557)
-73. Li et al. *Is Multimodal Speculative Decoding Ready for Diffusion-Based Parallel Drafting? A Survey and Empirical Diagnosis.* Preprint, 2026. [arXiv 2608.20743](https://arxiv.org/abs/2608.20743)
+84. Xia et al. *Unlocking Efficiency in Large Language Model Inference: A Comprehensive Survey of Speculative Decoding* (Spec-Bench). Findings of ACL 2024. [arXiv 2401.07851](https://arxiv.org/abs/2401.07851)
+85. Liu et al. *Speculative Decoding: Performance or Illusion?* Preprint, 2026. [arXiv 2601.11580](https://arxiv.org/abs/2601.11580)
+86. Shen et al. *MMSpec* (vision-language models). Preprint, 2026. [arXiv 2603.14989](https://arxiv.org/abs/2603.14989)
+87. Abramovich et al. *SPEED-Bench: A Unified and Diverse Benchmark for Speculative Decoding.* ICML 2026. [arXiv 2604.09557](https://arxiv.org/abs/2604.09557)
+88. Li et al. *Is Multimodal Speculative Decoding Ready for Diffusion-Based Parallel Drafting? A Survey and Empirical Diagnosis.* Preprint, 2026. [arXiv 2608.20743](https://arxiv.org/abs/2608.20743)
 
 **Theory of the trade-off**
 
-74. Yin, Chen, Huang, Wang. *A Theoretical Perspective for Speculative Decoding Algorithm.* NeurIPS 2024. [arXiv 2411.00841](https://arxiv.org/abs/2411.00841)
-75. Sharma. *When Is a Draft Accepted? A Theory of Acceptance in Speculative Decoding.* Preprint, 2026. [arXiv 2606.30265](https://arxiv.org/abs/2606.30265)
+89. Yin, Chen, Huang, Wang. *A Theoretical Perspective for Speculative Decoding Algorithm.* NeurIPS 2024. [arXiv 2411.00841](https://arxiv.org/abs/2411.00841)
+90. Sharma. *When Is a Draft Accepted? A Theory of Acceptance in Speculative Decoding.* Preprint, 2026. [arXiv 2606.30265](https://arxiv.org/abs/2606.30265)
 
 **Instruments from neighbouring work**
 
-76. Pillutla, Swayamdipta, Zellers, Thickstun, Welleck, Choi, Harchaoui. *MAUVE: Measuring the Gap Between Neural Text and Human Text using Divergence Frontiers.* NeurIPS 2021. [arXiv 2102.01454](https://arxiv.org/abs/2102.01454)
-77. Dutta, Krishnan, Kwatra, Ramjee. *Accuracy is Not All You Need.* NeurIPS 2024. [arXiv 2407.09141](https://arxiv.org/abs/2407.09141)
-78. Meek, Sprejer, Arcuschin, Brockmeier, Basart. *Measuring Chain-of-Thought Monitorability Through Faithfulness and Verbosity.* Preprint, 2025. [arXiv 2510.27378](https://arxiv.org/abs/2510.27378)
-79. Gorbett, Jana. *Cross-Model Disagreement as a Label-Free Correctness Signal.* Preprint, 2026. [arXiv 2603.25450](https://arxiv.org/abs/2603.25450)
-80. Mahmoud. *Acceptance Dynamics Across Cognitive Domains in Speculative Decoding.* Preprint, 2026. [arXiv 2604.14682](https://arxiv.org/abs/2604.14682)
-81. Zhang, Zhang, Shmatikov. *Speculative Probing: LLM Monitoring at Speculative-Decoding Cost.* Findings of EMNLP 2026. [PDF](https://aclanthology.org/2026.findings-emnlp.1239.pdf)
-82. Koziev et al. *Evaluating Losslessness in Speculative Decoding Under Finite-Precision Inference.* Preprint, 2026. [arXiv 2609.15504](https://arxiv.org/abs/2609.15504)
-83. Du et al. *Greedy Decoding Is Not Precision-Invariant: Cross-Precision Output Divergence in LLM Inference.* TMLR 2026. [arXiv 2609.26621](https://arxiv.org/abs/2609.26621)
+91. Pillutla, Swayamdipta, Zellers, Thickstun, Welleck, Choi, Harchaoui. *MAUVE: Measuring the Gap Between Neural Text and Human Text using Divergence Frontiers.* NeurIPS 2021. [arXiv 2102.01454](https://arxiv.org/abs/2102.01454)
+92. Dutta, Krishnan, Kwatra, Ramjee. *Accuracy is Not All You Need.* NeurIPS 2024. [arXiv 2407.09141](https://arxiv.org/abs/2407.09141)
+93. Meek, Sprejer, Arcuschin, Brockmeier, Basart. *Measuring Chain-of-Thought Monitorability Through Faithfulness and Verbosity.* Preprint, 2025. [arXiv 2510.27378](https://arxiv.org/abs/2510.27378)
+94. Gorbett, Jana. *Cross-Model Disagreement as a Label-Free Correctness Signal.* Preprint, 2026. [arXiv 2603.25450](https://arxiv.org/abs/2603.25450)
+95. Mahmoud. *Acceptance Dynamics Across Cognitive Domains in Speculative Decoding.* Preprint, 2026. [arXiv 2604.14682](https://arxiv.org/abs/2604.14682)
+96. Zhang, Zhang, Shmatikov. *Speculative Probing: LLM Monitoring at Speculative-Decoding Cost.* Findings of EMNLP 2026. [PDF](https://aclanthology.org/2026.findings-emnlp.1239.pdf)
+97. Koziev et al. *Evaluating Losslessness in Speculative Decoding Under Finite-Precision Inference.* Preprint, 2026. [arXiv 2609.15504](https://arxiv.org/abs/2609.15504)
+98. Du et al. *Greedy Decoding Is Not Precision-Invariant: Cross-Precision Output Divergence in LLM Inference.* TMLR 2026. [arXiv 2609.26621](https://arxiv.org/abs/2609.26621)
 
 ---
 
 **How the list was built.** Candidates were harvested from the related-work sections and method tables of
-[21, 22, 34, 66, 67], from a community list of speculative decoding papers (its section on relaxed and lossy
+[21, 22, 34, 81, 82], from a community list of speculative decoding papers (its section on relaxed and lossy
 acceptance), from the research notes of this guide, and from keyword searches. Every candidate confirmed as
 lossy was then read with one fixed questionnaire, which is the set of columns of §1.
 
 **How far each paper was read.** The reading tool returns the first part of a paper verbatim and a summary of
 the rest. Cells that rest on the summary are the least certain; this concerns mainly the blank cells of the
-2026 preprints. [20, 32, 44, 81] were read from the PDF, first pages and results only.
-[53, 54], [77, 78, 82, 83] at abstract level. The cells of [11] and [33] are the weakest.
+2026 preprints. [20, 32, 44, 96] were read from the PDF, first pages and results only.
+[53, 54], [92, 93, 97, 98] at abstract level. The cells of [11] and [33] are the weakest.
 
 **Found and left out.** Not lossy, or not established as lossy from what was read: S⁴C (arXiv 2506.14158),
 list-level distribution coupling (arXiv 2506.05632), HiSpec, Speculative Jacobi Decoding. Lossy but not read:

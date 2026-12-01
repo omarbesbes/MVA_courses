@@ -81,6 +81,23 @@ GROUPS["Methods: images, speech, actions, video"] = [
  ("coolsd", f"Li, Zhang, Du, Ji. *Annealed Relaxation of Speculative Decoding for Faster Autoregressive Image Generation* (COOL-SD). AAAI 2026. {ax('2601.09212')}"),
  ("lvspec", f"Ji et al. *See the Forest for the Trees: Loosely Speculative Decoding via Visual-Semantic Guidance for Efficient Inference of Video LLMs* (LVSpec). ACL 2026. {ax('2604.05650')}"),
 ]
+GROUPS["Exact methods: the baselines"] = [
+ ("chen", f"Chen et al. *Accelerating Large Language Model Decoding with Speculative Sampling.* Preprint, 2023. {ax('2302.01318')}"),
+ ("spectr", f"Sun et al. *SpecTr: Fast Speculative Decoding via Optimal Transport.* NeurIPS 2023. {ax('2310.15141')}"),
+ ("pld", "Saxena. *Prompt Lookup Decoding.* Code repository, 2023. [link](https://github.com/apoorvumang/prompt-lookup-decoding)"),
+ ("rest", f"He et al. *REST: Retrieval-Based Speculative Decoding.* NAACL 2024. {ax('2311.08252')}"),
+ ("eagle", f"Li, Wei, Zhang, Zhang. *EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty.* ICML 2024. {ax('2401.15077')}"),
+ ("sequoia", f"Chen et al. *Sequoia: Scalable and Robust Speculative Decoding.* NeurIPS 2024. {ax('2402.12374')}"),
+ ("blockverif", f"Sun et al. *Block Verification Accelerates Speculative Decoding.* ICLR 2025. {ax('2403.10444')}"),
+ ("specdecpp", f"Huang et al. *SpecDec++: Boosting Speculative Decoding via Adaptive Candidate Lengths.* COLM 2025. {ax('2405.19715')}"),
+ ("eagle2", f"Li, Wei, Zhang, Zhang. *EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees.* EMNLP 2024. {ax('2406.16858')}"),
+ ("suffix", f"Oliaro et al. *SuffixDecoding: Extreme Speculative Decoding for Emerging AI Applications.* NeurIPS 2025. {ax('2411.04975')}"),
+ ("eagle3", f"Li, Wei, Zhang, Zhang. *EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test.* NeurIPS 2025. {ax('2503.01840')}"),
+ ("traversal", f"Weng et al. *Traversal Verification for Speculative Tree Decoding.* NeurIPS 2025. {ax('2505.12398')}"),
+ ("dflash", f"Chen et al. *DFlash: Block Diffusion for Flash Speculative Decoding.* ICML 2026. {ax('2602.06036')}"),
+ ("jetspec", f"*JetSpec.* Preprint, 2026. {ax('2606.18394')}"),
+ ("dspark", f"*DSpark.* Preprint, 2026. {ax('2607.05147')}"),
+]
 GROUPS["Independent evaluations of lossy methods"] = [
  ("xia26", f"Xia, Ribar, Balanca. *A Practical Investigation of Training-free Relaxed Speculative Decoding.* Preprint, 2026. {ax('2607.08690')}"),
  ("wangzhou", f"Wang, Zhou, Li et al. *Revisiting Lossy Verification in Speculative Decoding: Mechanisms, Trade-offs, and Failure Modes.* Preprint, 2026. {ax('2607.26627')}"),
@@ -219,7 +236,8 @@ them, each in its own way, and never the same way twice: is it the answer the ta
 is it, what changed in it, which accepted tokens caused the change. The independent comparisons are four
 studies of 2026 with different rules, tasks and metrics. There is no shared benchmark.
 
-State of the literature: end of November 2026. Numbers in brackets refer to the reference list.
+State of the literature: end of November 2026. Numbers in brackets refer to the reference list. Exact
+methods (EAGLE, block drafters and others) are in §1e: they are the baselines, not rows of the coverage tables.
 
 Legend: ● measured · ◐ partly (one figure, a small sample, an automatic overlap score, or a training signal
 only) · ○ formal bound on the distance to the target, not measured on answers · blank: not found in what was
@@ -262,6 +280,28 @@ answer {count(5, (F, H))}; what changed {count(6, (F, H))}; safety {count(7, (F,
 
 Image papers report a distance between *sets of outputs* as a matter of course, and it is there that the cost
 shows (recall 0.56 → 0.45 in {c('lantern')}). Text papers have no equivalent habit.
+
+### 1e. The exact methods underneath
+
+Exact methods change the drafter or the bookkeeping, never the output distribution, so they are not rows of
+§1a–c. They are the baseline a lossy rule must beat, and increasingly the drafter it runs on.
+
+| Exact method | What it changes | Reported by its authors, one request at a time | Lossy methods built on it, or compared with it |
+|---|---|---|---|
+| The exact rule {c('lev', 'chen')} | accept with probability min(1, p/q), else resample from the residual | 2–3× | what every rule of §1 relaxes |
+| Separate small drafter; distilled {c('distillspec')} | an independent small model | 1.9× in the EAGLE tables | drafter of most lossy papers (Judge Decoding, AutoJudge, FLy, fuzzy SD, CACTUS, cascades, Calibrated SD, CoSpec) and of all four studies of §2 |
+| **EAGLE, EAGLE-2, EAGLE-3** {c('eagle', 'eagle2', 'eagle3')} | a one-layer head fed by the target's hidden states; a draft tree rebuilt each round | 3.07× → 4.26× → 5.58× on a 13B chat model; 3.02× when measured by Spec-Bench | drafter under MARS, AdaptiveSpec, LinguaSpec, EARS, TriSpec and ASD; baseline of CoSpec; one model pair in {c('wangzhou')}. In FLy's own table EAGLE-3 is faster than FLy on one 70B model (3.83× against 2.63×) |
+| Medusa heads {c('medusa')} | independent heads on the target; exact only with greedy decoding | 1.4–2.1× when measured by others | origin of typical acceptance; one drafter of ASD |
+| Block drafters: DFlash, JetSpec, DSpark {c('dflash', 'jetspec', 'dspark')} | the whole draft in one pass | 4.9× on average; up to 9.6× on mathematics | DSpark drafters in ASD; the FLy option of vLLM is documented with DSpark and built-in heads |
+| Lookups: prompt lookup, REST, SuffixDecoding {c('pld', 'rest', 'suffix')} | no drafter model | up to 5.3× on repetitive workloads | AASD relaxes a lookup drafter; the token-level baseline of Lookahead Reasoning |
+| Better exact verification: SpecTr, Sequoia, block and traversal verification {c('spectr', 'sequoia', 'blockverif', 'traversal')} | more tokens per call from the same draft | +5–8% for block verification | ASD's prefix selection is its lossy counterpart |
+| Adaptive draft length: SpecDec++ {c('specdecpp')} | when to stop drafting | +7–11% | {c('xia26')} finds draft length matters as much as relaxation |
+
+Two consequences for the gap. First, a lossy rule should be compared with the best exact method on the same
+drafter, and many method papers compare only with a separate small drafter at a fixed draft length. Second, relaxation behaves differently
+on head drafters: on EAGLE-3 "per-token acceptance collapses with draft depth, to below 10% by depths 7–9" {c('adaptivespec')},
+and drafting heads are "unsuited to relaxed spec-dec, precisely due to the fact that they are weak general
+language models" {c('xia26')}. In §2, {c('wangzhou')} includes EAGLE-3 pairs and {c('xia26')} a model with built-in drafting heads.
 
 ## 2. Independent evaluations and benchmarks
 
