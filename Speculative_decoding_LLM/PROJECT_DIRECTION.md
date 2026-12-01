@@ -25,6 +25,13 @@ Budget assumed: four months at two days a week, about 35 working days, one A100 
 | 6 | Judges on top of EAGLE-3 | Is there anything left to relax with a strong drafter? | 8 | medium | one extra table; needs the official drafter, Llama 8B only |
 | 7 | Second model pair, open-ended task | Does it hold elsewhere? | 5 + 4 | low | generality |
 
+**What "answer fidelity" means in option 1, and why accuracy does not show it.** Accuracy counts how many
+answers are right. Fidelity asks, prompt by prompt, whether the final answer is the one the target gives when
+it decodes alone. Take 100 problems on which the target is right 80 times. With a judge the system is also
+right 80 times, but 6 answers went from right to wrong and 6 from wrong to right. Accuracy: unchanged. Answers
+changed: 12%. Judge papers report the first number; the audit measures the second, for every judge, at the
+same cost.
+
 Options 1 to 4 total 26 days and share one decoding loop. With report and poster they fill the budget.
 
 ## 3. How to choose
