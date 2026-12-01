@@ -1,0 +1,1097 @@
+% =====================================================================
+%  Lossy speculative decoding: what the literature measures,
+%  and what we propose to measure.   Presentation to the tutor.
+%
+%  Compile:  pdflatex tutor_presentation.tex   (run twice)
+%  Overleaf: upload this single file, compiler = pdfLaTeX.
+%  Needs only standard packages: beamer, tikz, pgfplots, booktabs,
+%  tabularx, tex-gyre (tgheros), lmodern, microtype, pifont.
+% =====================================================================
+\documentclass[aspectratio=169,11pt,t]{beamer}
+
+%% ==================== EDIT THESE LINES ===============================
+\newcommand{\AuthorOne}{Omar Besbes}
+\newcommand{\AuthorTwo}{Second author}        % <- teammate's name
+\newcommand{\TutorName}{name of the tutor}    % <- tutor
+\newcommand{\TalkDate}{December 2026}
+\newcommand{\Course}{MVA research project}
+%% =====================================================================
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[scale=0.94]{tgheros}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,pifont}
+\usepackage{booktabs,array,tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathreplacing,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+% Symbols typed directly in this file
+\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}}
+\DeclareUnicodeCharacter{2260}{\ensuremath{\neq}}
+
+% ---------- colours ---------------------------------------------------
+% One meaning per colour, kept through the whole talk.
+\definecolor{ink}{HTML}{191919}      % text
+\definecolor{ink2}{HTML}{4A4A4A}     % secondary text
+\definecolor{muted}{HTML}{6E6E6E}    % sources, axis labels
+\definecolor{hair}{HTML}{E7E7E7}     % gridlines
+\definecolor{axisc}{HTML}{C2C2C2}    % axes, neutral outlines
+\definecolor{wash}{HTML}{F4F3EF}     % neutral background tint
+\definecolor{navy}{HTML}{0E3D7E}     % structure of the slides
+\definecolor{tgt}{HTML}{1B64BE}      % the target model, and data marks
+\definecolor{ok}{HTML}{00A888}       % token identical to the target's
+\definecolor{relax}{HTML}{F2A600}    % token accepted only by a relaxed rule
+\definecolor{bad}{HTML}{DC3C3D}      % rejected token, changed answer
+
+% ---------- beamer look -----------------------------------------------
+\usefonttheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=navy}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamerfont{frametitle}{size=\fontsize{15}{18}\selectfont,series=\bfseries}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip\vskip5.2mm%
+  \hbox to\textwidth{\parbox[t]{\textwidth}{%
+    \usebeamerfont{frametitle}\usebeamercolor[fg]{frametitle}\raggedright\insertframetitle}\hss}%
+  \vskip-0.6mm}
+\newcommand{\PartTag}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,leftskip=8mm,rightskip=8mm]{footline}%
+    {\fontsize{6.5}{8}\selectfont\color{muted}\PartTag\hfill\insertframenumber}\par\vspace*{2.8mm}%
+  \end{beamercolorbox}}
+\setbeamertemplate{itemize item}{\color{navy}\raisebox{0.32ex}{\rule{0.85ex}{0.85ex}}}
+\setbeamertemplate{itemize subitem}{\color{muted}--}
+\setlength{\leftmargini}{4.4mm}
+\setlength{\leftmarginii}{4mm}
+\hfuzz=2pt   % drawings that are exactly as wide as the text, plus the thickness of their outline
+
+% ---------- small helpers ---------------------------------------------
+\newcommand{\hl}[1]{\textbf{\color{navy}#1}}
+\newcommand{\src}[1]{\par\vspace{1.2mm}{\fontsize{6.5}{8.2}\selectfont\color{muted}#1\par}}
+\newcommand{\takeaway}[1]{%
+  \par\noindent
+  \begin{tikzpicture}
+    \node[inner xsep=3.2mm,inner ysep=1.9mm,outer sep=0pt,fill=navy!7,text width=\dimexpr\textwidth-6.4mm\relax,
+          align=left,font=\small,text=ink] (t) {#1};
+    \fill[navy] (t.north west) rectangle ([xshift=0.9mm]t.south west);
+  \end{tikzpicture}\par}
+% numbered statement: number, headline, text
+\newcommand{\numpoint}[3]{%
+  \noindent\begin{minipage}[t]{10mm}\vspace{0pt}{\fontsize{21}{21}\selectfont\bfseries\color{navy}#1}\end{minipage}%
+  \begin{minipage}[t]{\dimexpr\textwidth-10mm\relax}\vspace{0pt}\textbf{#2}\\[0.7mm]{\small\color{ink2}#3}\end{minipage}\par}
+\newcommand{\yes}{\textcolor{ok}{\ding{51}}}
+\newcommand{\no}{\textcolor{bad}{\ding{55}}}
+
+% ---------- drawing styles --------------------------------------------
+\tikzset{
+  >={Stealth[length=1.9mm,width=1.5mm]},
+  tok/.style={draw=axisc,line width=0.5pt,rounded corners=1.1pt,minimum height=6mm,minimum width=9mm,
+              inner xsep=1.1mm,inner ysep=0pt,font=\ttfamily\small,text=ink,fill=white},
+  tok ctx/.style={tok,draw=none,fill=wash,text=ink2},
+  tok draft/.style={tok,draw=ink2!75,densely dashed},
+  tok ok/.style={tok,draw=ok,fill=ok!14},
+  tok relax/.style={tok,draw=relax!85!black,fill=relax!28},
+  tok bad/.style={tok,draw=bad,fill=bad!10},
+  tok tgt/.style={tok,draw=tgt,fill=tgt!10},
+  tok ghost/.style={tok,draw=hair,text=axisc},
+  sq/.style={draw=axisc,line width=0.4pt,rounded corners=0.6pt,minimum size=3.3mm,inner sep=0pt,fill=wash},
+  rowlab/.style={anchor=west,align=left,font=\small,text=ink,inner sep=0pt},
+  note/.style={font=\scriptsize,text=muted,inner sep=0pt},
+}
+% a block of text with several font sizes, to put inside a node
+\newcommand{\blk}[2]{\begin{minipage}[t]{#1}\raggedright #2\end{minipage}}
+% a token box inside a sentence
+\newcommand{\itok}[2][tok]{\tikz[baseline=(n.base)]\node[#1,minimum width=0pt,minimum height=4.7mm,font=\ttfamily\footnotesize](n){#2};}
+
+% one bar of the coverage chart: y, value, label, note (1 mm per paper, origin at x = \cxo)
+\newcommand{\cxo}{66}
+\newcommand{\cbar}[4]{%
+  \node[anchor=east,font=\footnotesize,text=ink,inner sep=0pt] at (\cxo-2.5,#1) {#3};
+  \ifnum#2>0
+    \fill[tgt] (\cxo,#1-1.35) -- ({\cxo+#2-0.8},#1-1.35) arc[start angle=-90,end angle=0,radius=0.8]
+      -- ({\cxo+#2},#1+0.55) arc[start angle=0,end angle=90,radius=0.8] -- (\cxo,#1+1.35) -- cycle;
+  \fi
+  \node[anchor=west,font=\footnotesize\bfseries,text=ink,inner sep=0pt] at ({\cxo+#2+1.4},#1) {#2};
+  \node[anchor=west,font=\scriptsize,text=muted,inner sep=0pt] at ({\cxo+#2+7.5},#1) {#4};}
+% one segment of the accuracy bars: from, to, y, colour, label (\su mm per problem, origin at x = \sxo)
+\newcommand{\sxo}{31}
+\newcommand{\su}{0.9}
+\newcommand{\seg}[5]{%
+  \fill[#4] ({\sxo+#1*\su+0.15},#3-3.2) rectangle ({\sxo+#2*\su-0.15},#3+3.2);
+  \node[font=\footnotesize\bfseries,text=white,inner sep=0pt] at ({\sxo+(#1+#2)*\su/2},#3) {#5};}
+
+% entries of the reading list: mark, authors, title, venue
+\newcommand{\rf}[4]{%
+  {\noindent\hangindent=3.2mm\hangafter=1\makebox[3.2mm][l]{#1}#2. \textit{#3.} {\color{muted}#4}\par\vspace{0.5mm}}}
+\newcommand{\full}{\textcolor{navy}{\rule{1.3mm}{1.3mm}}}
+\newcommand{\skim}{\textcolor{axisc}{\rule{1.3mm}{1.3mm}}}
+\newcommand{\rhead}[1]{{\fontsize{6.2}{7.5}\selectfont\bfseries\color{navy}\MakeUppercase{#1}\par\vspace{0.7mm}}}
+
+% the schematic plot used twice in the proposal (argument: 0 = audit, 1 = with the oracle point)
+\newcommand{\schematic}[1]{%
+\begin{tikzpicture}[x=1mm,y=1mm]
+  % noise floor
+  \fill[wash] (0,0) rectangle (54,4);
+  \node[note,anchor=west] at (55,2) {noise floor};
+  % axes
+  \draw[axisc,line width=0.5pt] (0,36) -- (0,0) -- (54,0);
+  \node[note,anchor=south west,text=ink2] at (-0.5,37) {final answers that differ from the target's (\%)};
+  \node[note,anchor=north east,text=ink2] at (54,-5.6) {fewer target passes per answer \ensuremath{\rightarrow}};
+  % exact decoding
+  \fill[ink] (2.7,2) circle (0.9);
+  \node[note,anchor=north west,text=ink] at (1.2,-1.8) {exact};
+  % two rules, each a curve traced by its knob
+  \draw[ink2,line width=1.1pt] (2.7,2) .. controls (19.8,2.6) and (32.4,9) .. (46.8,31);
+  \draw[ink2!55,line width=1.1pt] (2.7,2) .. controls (12.6,3) and (25.2,14) .. (36,33);
+  \node[note,anchor=west,text=ink] at (47.6,31) {rule A};
+  \node[note,anchor=west,text=ink] at (37,33) {rule B};
+  \ifnum#1=0
+    % comparison at equal cost
+    \draw[navy,line width=0.6pt,densely dashed] (21.6,0) -- (21.6,27);
+    \node[note,anchor=south east,text=navy,align=right] at (20.6,20.5) {compare at\\equal cost};
+    \fill[white] (21.6,6.2) circle (1.25); \fill[navy] (21.6,6.2) circle (0.85);
+    \fill[white] (21.6,13.3) circle (1.25); \fill[navy] (21.6,13.3) circle (0.85);
+  \else
+    % the oracle point and the gap
+    \node[diamond,fill=tgt,draw=white,line width=0.6pt,minimum size=2.9mm,inner sep=0pt] (o) at (42.3,2) {};
+    \node[note,anchor=south,text=ink] at (42.3,4.9) {\textbf{oracle}};
+    \fill[white] (15.84,3.95) circle (1.25); \fill[ink2] (15.84,3.95) circle (0.85);
+    \draw[navy,line width=0.7pt,<->] (17.8,1.9) -- (40.1,1.9);
+    \node[note,anchor=north,text=navy] at (29,-1.6) {room for a better judge?};
+  \fi
+  \node[note,anchor=north west,font=\scriptsize\itshape] at (1.8,34.6) {schematic, no data yet};
+\end{tikzpicture}}
+
+\title{Do judges keep the target's answer?}
+\author{\AuthorOne, \AuthorTwo}
+\date{\TalkDate}
+
+\begin{document}
+
+% =====================================================================
+\begin{frame}[plain,noframenumbering]
+  \vspace*{10mm}
+  {\fontsize{8}{10}\selectfont\bfseries\color{navy}\MakeUppercase{\Course}\quad\textbullet\quad BIBLIOGRAPHY AND PROPOSED METHODOLOGY\par}
+  \vspace{6mm}
+  {\fontsize{24}{28}\selectfont\bfseries Do judges keep the target's answer?\par}
+  \vspace{3.5mm}
+  {\fontsize{12.5}{16.5}\selectfont\color{ink2}Lossy speculative decoding for large language models:\\
+   what the literature measures, and what we propose to measure\par}
+  \vspace{7mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \foreach \s [count=\i from 0] in {tok ok,tok ok,tok ok,tok relax,tok ok,tok ok,tok ok,tok ok,tok relax,tok ok,tok ok,tok bad,tok ghost,tok ghost}
+      \node[\s,minimum width=5.2mm,minimum height=5.2mm] at (\i*6.1,0) {};
+    \node[note,anchor=west,text=ink2] at (-2.6,-6.2)
+      {\textcolor{ok}{\rule{1.6mm}{1.6mm}}\; same token as the large model \qquad
+       \textcolor{relax}{\rule{1.6mm}{1.6mm}}\; different, accepted by a judge \qquad
+       \textcolor{bad}{\rule{1.6mm}{1.6mm}}\; rejected};
+  \end{tikzpicture}
+  \vfill
+  {\normalsize\textbf{\AuthorOne}\quad\textbullet\quad\textbf{\AuthorTwo}\par}
+  \vspace{1mm}
+  {\small\color{ink2}Tutor: \TutorName\hfill\TalkDate\par}
+  \vspace*{7mm}
+\end{frame}
+
+% =====================================================================
+\renewcommand{\PartTag}{Lossy speculative decoding \textbullet\ bibliography and proposed methodology}
+\begin{frame}{The talk in one slide}
+  \vspace{3mm}
+  \numpoint{1}{Exact speculative decoding is capped.}
+    {A small model drafts, the large model verifies in one pass and keeps what it agrees with.
+     The speed-up is bounded by how often the two models agree.}
+  \vspace{3.6mm}
+  \numpoint{2}{Judges lift the cap by accepting mismatches that “do not matter”.}
+    {Six methods since 2025. The first needed labels written by people; the latest two need no training at all.}
+  \vspace{3.6mm}
+  \numpoint{3}{They are evaluated by speed and task accuracy.}
+    {We found no paper that checks, answer by answer and at equal cost, whether the answer is still the one
+     the large model would have given.}
+  \vfill
+  \takeaway{\textbf{Proposal.} Measure that under one protocol, find which signal predicts it, and let one number
+    decide whether a new method is worth building.}
+  \vspace{1mm}
+\end{frame}
+
+% =====================================================================
+\renewcommand{\PartTag}{Part I \textbullet\ What the literature says}
+\begin{frame}{A small model drafts, the large model checks}
+  \vspace{1mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \node[rowlab] at (0,25) {\textbf{Drafter} $q$ (small)\\[-0.2mm]proposes $\gamma=5$ tokens};
+    \node[rowlab] at (0,13.5) {\textbf{Target} $p$ (large)\\[-0.2mm]checks them in \emph{one} pass};
+    \node[rowlab] at (0,2) {\textbf{Kept}: 5 tokens\\[-0.2mm]for one pass of the target};
+    \foreach \t [count=\i from 0] in {\dots,so,she,has}
+      \node[tok ctx] at (54+\i*10,25) {\t};
+    \foreach \t [count=\i from 0] in {3,×,4,{=},13}
+      \node[tok draft] at (96+\i*10,25) {\t};
+    \foreach \t [count=\i from 0] in {3,×,4,{=},12}
+      \node[tok tgt] at (96+\i*10,13.5) {\t};
+    \foreach \i in {0,...,3} \node[font=\scriptsize] at (96+\i*10,19.25) {\yes};
+    \node[font=\scriptsize] at (136,19.25) {\no};
+    \foreach \t [count=\i from 0] in {3,×,4,{=}}
+      \node[tok ok] at (96+\i*10,2) {\t};
+    \node[tok tgt] at (136,2) {12};
+    \node[note,anchor=east] at (89.5,13.5) {the target's own choice at each position};
+    \node[note,anchor=east] at (89.5,2) {4 drafted tokens $+$ 1 correction};
+  \end{tikzpicture}
+
+  \vspace{5mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.49\textwidth}
+      {\small\textbf{Exact rule.} Accept a drafted token $x$ with probability $\min\bigl(1,\,p(x)/q(x)\bigr)$;
+       otherwise resample from what is left of $p$. The output follows the target's distribution
+       \textbf{exactly}.\par}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      {\small\textbf{Greedy decoding (our setting).} Accept if and only if the drafted token is the target's
+       first choice. A position where it is not is a \hl{mismatch}.\par}
+    \end{column}
+  \end{columns}
+  \vfill
+  \src{Leviathan, Kalman, Matias, ICML 2023 \textbullet\ Chen et al., 2023 (speculative sampling)}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Exactness caps the speed-up}
+  \vspace{0.5mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.44\textwidth}
+      \begin{tikzpicture}
+        \begin{axis}[
+          width=63mm,height=45mm,
+          xmin=0.5,xmax=0.95,ymin=0,ymax=9.2,
+          axis lines=left,axis line style={axisc,line width=0.5pt,-},
+          xtick={0.5,0.6,0.7,0.8,0.9},ytick={0,2,4,6,8},
+          tick style={axisc},tick label style={font=\scriptsize,text=muted},
+          ymajorgrids,grid style={hair,line width=0.4pt},
+          xlabel={probability that a drafted token is accepted, $\alpha$},
+          xlabel style={font=\scriptsize,text=ink2},
+          title={tokens written per pass of the large model},
+          title style={font=\scriptsize\bfseries,text=ink,at={(0,1.03)},anchor=south west},
+          clip=false]
+          \addplot[domain=0.5:0.95,samples=70,line width=1.2pt,color=tgt!45] {(1-x^6)/(1-x)};
+          \addplot[domain=0.5:0.95,samples=70,line width=1.2pt,color=navy] {(1-x^11)/(1-x)};
+          \node[font=\scriptsize,text=ink,anchor=west] at (axis cs:0.957,5.3) {$\gamma=5$};
+          \node[font=\scriptsize,text=ink,anchor=west] at (axis cs:0.957,8.62) {$\gamma=10$};
+          \node[font=\scriptsize,text=muted,anchor=north west,align=left] at (axis cs:0.51,9.1) {draft length $\gamma$};
+          \fill[white] (axis cs:0.8,4.57) circle (2.3pt); \fill[navy] (axis cs:0.8,4.57) circle (1.6pt);
+          \node[font=\scriptsize,text=ink,anchor=south east] at (axis cs:0.795,4.75) {4.6 at $\alpha=0.8$};
+        \end{axis}
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.53\textwidth}
+      \small
+      \textbf{Acceptance is model agreement.} A drafted token survives with probability
+      $\alpha = 1-\operatorname{TV}(p,q)$, and “any unbiased algorithm cannot have fewer rejections”.\par
+      \vspace{2.4mm}
+      \textbf{A better drafter raises $\alpha$, at a price.} EAGLE-3 trains a drafting head for each target:
+      5.58× in its own table, 3.02× when measured by Spec-Bench, and 3.83× → 1.56× outside its training
+      domain.\par
+      \vspace{2.4mm}
+      \textbf{Good drafts are still thrown away.} With GPT-4o drafting for a 405B Llama, “roughly two” tokens
+      pass before the first rejection.\par
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{The lever that remains is verification itself: accept tokens that the exact rule rejects. The output
+    is no longer guaranteed to be the target's: \textbf{lossy} speculative decoding.}
+  \src{Curve: $(1-\alpha^{\gamma+1})/(1-\alpha)$, Leviathan et al. \textbullet\ Yin et al., NeurIPS 2024 \textbullet\
+    EAGLE-3, NeurIPS 2025; Spec-Bench; out-of-domain figures measured by FLy, ICLR 2026 \textbullet\ Judge Decoding,
+    ICLR 2025}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Going lossy: 53 methods for text, three families}
+  \vspace{1mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \tikzset{cardtxt/.style={anchor=north west,inner sep=0pt}}
+    \draw[axisc,line width=0.6pt,rounded corners=2pt] (0,0) rectangle (46.4,-44);
+    \draw[navy,line width=1.3pt,rounded corners=2pt,fill=navy!4] (48.8,0) rectangle (95.2,-44);
+    \draw[axisc,line width=0.6pt,rounded corners=2pt] (97.6,0) rectangle (144,-44);
+    \node[cardtxt] at (3,-3.2) {\blk{40.6mm}{%
+      {\fontsize{6.5}{8}\selectfont\color{muted}22 METHODS \textbullet\ TOKEN LEVEL\par}\vspace{1.3mm}
+      {\normalsize\bfseries A rule on the two distributions\par}\vspace{1.6mm}
+      {\footnotesize Accept a drafted token that is plausible enough under the target.\par}\vspace{1.8mm}
+      {\scriptsize\color{ink2}lenience \textbullet\ typical acceptance \textbullet\ fuzzy SD \textbullet\
+        cascades \textbullet\ CACTUS \textbullet\ MARS \textbullet\ DIVERSED \textbullet\ ASD\par}}};
+    \node[cardtxt] at (51.8,-3.2) {\blk{40.6mm}{%
+      {\fontsize{6.5}{8}\selectfont\color{navy}\bfseries 11 METHODS \textbullet\ OUR FOCUS\par}\vspace{1.3mm}
+      {\normalsize\bfseries Judges\\\strut\par}\vspace{1.6mm}
+      {\footnotesize At a mismatch, a classifier or a signal decides whether the difference is harmless.\par}\vspace{1.8mm}
+      {\scriptsize\color{ink2}Judge Decoding \textbullet\ AutoJudge \textbullet\ SelfJudge \textbullet\
+        Pivot-aware SD \textbullet\ FLy \textbullet\ JuDi \textbullet\ CoSpec\par}}};
+    \node[cardtxt] at (100.6,-3.2) {\blk{40.6mm}{%
+      {\fontsize{6.5}{8}\selectfont\color{muted}20 METHODS \textbullet\ STEP LEVEL\par}\vspace{1.3mm}
+      {\normalsize\bfseries Reasoning steps and routing\par}\vspace{1.6mm}
+      {\footnotesize Verify a whole step, or let the small model write some parts unchecked.\par}\vspace{1.8mm}
+      {\scriptsize\color{ink2}RSD \textbullet\ SpecReason \textbullet\ Lookahead Reasoning \textbullet\
+        R2R \textbullet\ SpecCoT\par}}};
+  \end{tikzpicture}
+
+  \vfill
+  \takeaway{\textbf{Why judges.} They make the strongest claim: this token is not the target's, yet the answer
+    will not change.}
+  \src{Counts from our full bibliography (BIBLIOGRAPHY.md, 98 references): 53 lossy methods for text, end of
+    November 2026. Images, speech and robot actions have lossy variants too.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Exact verification throws away drafts that are right}
+  \vspace{0.5mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \node[rowlab] at (0,32.5) {draft};
+    \node[rowlab] at (0,22.5) {target's own choice};
+    \node[rowlab] at (0,11) {\textbf{exact rule} keeps};
+    \node[rowlab] at (0,2.5) {\textbf{a judge} keeps};
+    \foreach \t [count=\i from 0] in {So,she,has,3,×,4,{=},12}
+      \node[tok draft] at (46+\i*10,32.5) {\t};
+    \node[tok tgt] at (46,22.5) {Thus};
+    \foreach \t [count=\i from 1] in {she,has,3,×,4,{=},12}
+      \node[tok,text=ink2] at (46+\i*10,22.5) {\t};
+    \node[font=\scriptsize] at (46,27.5) {\no};
+    \foreach \i in {1,...,7} \node[font=\scriptsize] at (46+\i*10,27.5) {\yes};
+    % exact rule
+    \node[tok tgt] at (46,11) {Thus};
+    \foreach \t [count=\i from 1] in {she,has,3,×,4,{=},12}
+      \node[tok ghost] at (46+\i*10,11) {\t};
+    \draw[axisc,line width=0.5pt] (51.5,11) -- (120.5,11);
+    \node[rowlab,anchor=west] at (124,11) {\textbf{1 token}};
+    % judge
+    \node[tok relax] at (46,2.5) {So};
+    \foreach \t [count=\i from 1] in {she,has,3,×,4,{=},12}
+      \node[tok ok] at (46+\i*10,2.5) {\t};
+    \node[rowlab,anchor=west] at (124,2.5) {\textbf{8 tokens}};
+    \node[note,anchor=west] at (124,32.5) {illustration};
+    \node[note,anchor=west] at (41.5,-3.2) {amber: not the target's token, kept by the judge};
+  \end{tikzpicture}
+
+  \vspace{0.8mm}
+  {\small The first mismatch ends the round, even when it is only a choice of words. A \hl{judge} decides, at
+   each mismatch, whether it is harmless.
+   But \itok[tok draft]{= 13} where the target writes \itok[tok tgt]{= 12} changes the answer and must still be
+   rejected.\par}
+  \vfill
+  \takeaway{The whole difficulty: tell a harmless mismatch from a harmful one, cheaply enough to do it inside the
+    decoding loop.}
+  \src{Motivation and measurement (GPT-4o drafting for Llama-3.1-405B): Bachmann et al., Judge Decoding, ICLR 2025}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Four trained judges: where does the label come from?}
+  \vspace{1mm}
+  {\footnotesize
+  \renewcommand{\arraystretch}{1.22}
+  \setlength{\tabcolsep}{1.6mm}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{37mm}>{\raggedright\arraybackslash}p{38mm}@{}}
+    \toprule
+    \textbf{Method} & \textbf{Harmless if\dots} & \textbf{Price of the labels} & \textbf{Reported by its authors}\\
+    \midrule
+    \textbf{Judge Decoding}\newline{\scriptsize\color{muted}ICLR 2025}
+      & a person says the token is correct
+      & 500 examples labelled by hand; nothing released
+      & 19.7 tokens per target pass against 6.3\\
+    \textbf{AutoJudge}\newline{\scriptsize\color{muted}NeurIPS 2025}
+      & swapping it in does not change the final answer
+      & a search with an answer checker: 65.6 s per problem
+      & 1.1× at equal accuracy, 1.5× for 2 points lost\\
+    \textbf{SelfJudge}\newline{\scriptsize\color{muted}ICML 2026}
+      & the target's likelihood of what follows barely moves
+      & the target only; no answer checker needed
+      & +11\% to +46\% tokens per second for 0 to 2 points\\
+    \textbf{Pivot-aware SD}\newline{\scriptsize\color{muted}workshop, 2025}
+      & the target's expected utility does not drop
+      & Monte Carlo continuations for every rejected token
+      & up to 2.5× “with comparable utility”\\
+    \bottomrule
+  \end{tabularx}}
+
+  \vspace{2mm}
+  {\footnotesize\color{ink2}All four end as a small classifier that can overrule a rejection by the exact
+   rule.\par}
+  \vfill
+  \takeaway{Different baselines, model pairs, tasks and units: these four numbers cannot be ranked against one
+    another.}
+  \src{Drafter → target: Judge Decoding 8B → 405B \textbullet\ AutoJudge 8B → 70B, over tuned exact decoding
+    (mining cost: GSM8K, 1B → 8B) \textbullet\ Pivot-aware SD 0.6B → 8B}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{2026: two rules with nothing to train, and a claim}
+  \vspace{1mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \tikzset{cardtxt/.style={anchor=north west,inner sep=0pt}}
+    \draw[axisc,line width=0.6pt,rounded corners=2pt] (0,0) rectangle (70.8,-33.5);
+    \draw[axisc,line width=0.6pt,rounded corners=2pt] (73.2,0) rectangle (144,-33.5);
+    \node[cardtxt] at (3,-3.2) {\blk{64.8mm}{%
+      {\normalsize\bfseries FLy}\quad{\scriptsize\color{muted}ICLR 2026}\par\vspace{1.3mm}
+      {\footnotesize Keep the drafted token if the target \textbf{hesitates} (entropy $\geq 0.3$) and then
+       agrees with the next 6 drafted tokens.\par}\vspace{1.5mm}
+      {\footnotesize\color{ink2}2.88× against 1.83× for exact decoding on a 70B target, 5.34× against 2.82× on
+       405B; at least 99\% of the score.\par}}};
+    \node[cardtxt] at (76.2,-3.2) {\blk{64.8mm}{%
+      {\normalsize\bfseries JuDi}\quad{\scriptsize\color{muted}preprint, 2026}\par\vspace{1.3mm}
+      {\footnotesize Keep the drafted token if the \textbf{KL divergence} between the two models' distributions
+       is under a threshold.\par}\vspace{1.5mm}
+      {\footnotesize\color{ink2}Mean accepted tokens 10.61 → 17.35 on GSM8K (1B → 8B), for about 2\% of
+       accuracy.\par}}};
+  \end{tikzpicture}
+
+  \vspace{1.6mm}
+  {\small\textbf{JuDi's claim:} the scores learned by the trained judges are “intrinsically encoded in the
+   draft-target distributional divergence”.\par}
+  \vspace{1.2mm}
+  {\small\color{ink2}Evidence: one binned plot on GSM8K, no correlation coefficient. The same paper sees no clear
+   relation between the judge's score and entropy, which is FLy's gate.\par}
+  \vfill
+  \takeaway{\textbf{Open:} which signal actually knows that a mismatch is harmful? We found no ranking of these
+    signals against the same labels.}
+  \src{Li et al., FLy, ICLR 2026 (speed-ups over plain decoding, 8B drafter) \textbullet\ Sun et al., JuDi, arXiv
+    2601.04766}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{What the 53 method papers measure}
+  \vspace{0.3mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \node[anchor=west,font=\scriptsize\bfseries,text=ink,inner sep=0pt] at (0,49.2) {Number of papers, out of 53, that report\dots};
+    \node[anchor=west,font=\fontsize{6.5}{8}\selectfont\bfseries,text=navy,inner sep=0pt] at (0,44.4) {PERFORMANCE};
+    \cbar{40.2}{50}{a task score}{}
+    \cbar{35.6}{46}{wall-clock speed}{}
+    \cbar{31.0}{27}{draft tokens kept per pass}{}
+    \node[anchor=west,font=\fontsize{6.5}{8}\selectfont\bfseries,text=navy,inner sep=0pt] at (0,26.0) {THE ANSWER ITSELF};
+    \cbar{21.8}{18}{quality of open-ended text}{by an LLM judge: 6 \textbullet\ by people: 0}
+    \cbar{17.2}{15}{which tokens were let through}{partial in 14 of 15; never linked to the outcome}
+    \cbar{12.6}{6}{length of the answer}{}
+    \cbar{8.0}{4}{comparison with the target's own answer}{four papers, four different measures}
+    \cbar{3.4}{0}{what changed in the answer}{}
+    \cbar{-1.2}{0}{safety}{measured by one independent study}
+    \draw[axisc,line width=0.5pt] (\cxo,42.4) -- (\cxo,29.0);
+    \draw[axisc,line width=0.5pt] (\cxo,24.0) -- (\cxo,-3.2);
+  \end{tikzpicture}
+  \vfill
+  \takeaway{Speed and a task score: almost everyone. What happened to the answer: almost no one, and never the
+    same way twice.}
+  \src{Our coverage tables (BIBLIOGRAPHY.md, §1): a paper counts if it measures the item fully or partly. Blank
+    means “not found in what we read”.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{What four independent studies found in 2026}
+  \vspace{1mm}
+  {\footnotesize
+  \renewcommand{\arraystretch}{1.22}
+  \setlength{\tabcolsep}{1.8mm}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{41mm}>{\raggedright\arraybackslash}p{29mm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Study} & \textbf{Compares} & \textbf{Main finding}\\
+    \midrule
+    \textbf{A Practical Investigation\dots}\newline{\scriptsize\color{muted}Xia, Ribar, Balanca \textbullet\ preprint}
+      & 6 training-free rules
+      & Method papers “often neglect the impact of overall generation length on speed-up”.\\
+    \textbf{Revisiting Lossy Verification}\newline{\scriptsize\color{muted}Wang, Zhou et al. \textbullet\ preprint}
+      & 7 rules, AutoJudge among them
+      & The accuracy lost grows with difficulty: 0.38 points on GSM8K, 6.67 on AIME.\\
+    \textbf{Secure Speculative Decoding}\newline{\scriptsize\color{muted}Zhang et al. \textbullet\ IEEE S\&P 2027}
+      & 6 rules, FLy among them
+      & Safety is lost before utility: 0.74 of the target's score kept on attack tests, 0.90 on tasks.\\
+    \textbf{Acceptance Is Not Speed}\newline{\scriptsize\color{muted}Wang, Xu, Gu, Zhang \textbullet\ preprint}
+      & 5 training-free rules, 12 model pairs
+      & 1.34× more tokens accepted per round, but answers 1.54× longer (loosest settings).\\
+    \bottomrule
+  \end{tabularx}}
+  \vfill
+  \takeaway{Judges covered: AutoJudge once, FLy once. Judge Decoding, SelfJudge, Pivot-aware SD, JuDi: never.
+    No study compares each answer with the target's own.}
+  \src{arXiv 2607.08690 \textbullet\ 2607.26627 (truncation-style rules) \textbullet\ 2610.08678 (Qwen3 0.6B → 8B;
+    jailbreak and prompt injection against GSM8K and HumanEval) \textbullet\ 2610.23818}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Same accuracy does not mean same answers}
+  \vspace{0.3mm}
+  {\small Illustration: 100 problems, in the same order on both lines. Both systems are right on 80.\par}
+  \vspace{2.4mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \node[rowlab] at (0,18) {target alone};
+    \node[rowlab] at (0,8) {target + judge};
+    \seg{0}{80}{18}{ok}{80 right}
+    \seg{80}{100}{18}{bad}{20 wrong}
+    \seg{0}{74}{8}{ok}{74}
+    \seg{74}{80}{8}{bad}{6}
+    \seg{80}{86}{8}{ok}{6}
+    \seg{86}{100}{8}{bad}{14}
+    \node[rowlab,anchor=west] at (\sxo+100*\su+2.5,18) {accuracy \textbf{80\%}};
+    \node[rowlab,anchor=west] at (\sxo+100*\su+2.5,8) {accuracy \textbf{80\%}};
+    % the flips
+    \draw[ink,line width=0.5pt] ({\sxo+77*\su},4.3) -- ({\sxo+77*\su},1.2) -- ({\sxo+75*\su},1.2);
+    \node[note,anchor=east,text=ink] at ({\sxo+74.5*\su},1.2) {6 answers went from right to wrong};
+    \draw[ink,line width=0.5pt] ({\sxo+83*\su},4.3) -- ({\sxo+83*\su},1.2) -- ({\sxo+85*\su},1.2);
+    \node[note,anchor=west,text=ink] at ({\sxo+85.5*\su},1.2) {6 from wrong to right};
+    \node[rowlab,anchor=west] at (0,-5) {\textbf{12 answers out of 100 are no longer the target's.} Accuracy cannot see it.};
+  \end{tikzpicture}
+
+  \vspace{2.4mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.485\textwidth}
+      {\footnotesize\textbf{It happens in model compression.} Across quantisation schemes, accuracy stays
+       within 0–2\% of the original model while up to 13.6\% of answers flip.\par}
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      {\footnotesize\textbf{The text is the wrong unit.} One relaxed rule reports that more than 95\% of its
+       outputs differ from exact decoding as strings. What matters is the \emph{final answer}.\par}
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{\hl{Answer fidelity}: the share of prompts whose final answer is the one the target gives alone.
+    We found no judge paper that reports it.}
+  \src{Dutta et al., “Accuracy is Not All You Need”, NeurIPS 2024 \textbullet\ Feng et al., Approximate
+    Speculative Decoding (ASD), 2026, on GSM8K and MATH-500}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{What is missing}
+  \vspace{1.2mm}
+  \numpoint{1}{Answer fidelity, at equal cost, across judges.}
+    {Four of the 53 papers compare with the target's answer, in four incompatible ways (ASD, MARS, AutoJudge as
+     a training label, RelayGen). None of the four studies does.}
+  \vspace{2.2mm}
+  \numpoint{2}{The link between an accepted token and a changed answer.}
+    {Fifteen papers show something about the tokens they let through. None traces a changed answer back to
+     a token, and none looks at a rule other than its own.}
+  \vspace{2.2mm}
+  \numpoint{3}{A reference point.}
+    {No ranking of the signals against the same labels, and no judge placed against a judge that knows which
+     mismatches are harmless.}
+  \vfill
+  \begin{tikzpicture}
+    \node[fill=navy,text=white,inner xsep=4mm,inner ysep=2.2mm,outer sep=0pt,text width=\dimexpr\textwidth-8mm\relax,
+          align=left,font=\normalsize\bfseries] {Our question: do judges keep the target's answer, and which signal
+          knows when they will not?};
+  \end{tikzpicture}
+  \src{“None” means none among the 98 references we read, some of them only in part. Four papers must be read in
+    full before we claim it (reading list, last slide).}
+\end{frame}
+
+% =====================================================================
+\renewcommand{\PartTag}{Part II \textbullet\ What we propose}
+\begin{frame}{Proposal: measure first, build only if one number says so}
+  \vspace{1mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \tikzset{wp/.style={draw=axisc,line width=0.6pt,rounded corners=2pt,fill=white}}
+    \foreach \i/\wpname/\wpq/\wpdays in {
+        0/{WP1 \textbullet\ Audit}/{At equal cost, how many final answers differ from the target's?}/{14 days},
+        1/{WP2 \textbullet\ Signal ranking}/{Which signal ranks harmful mismatches above harmless ones?}/{4 days},
+        2/{WP3 \textbullet\ Oracle point}/{How far are the judges from a judge that knows?}/{3 days},
+        3/{WP4 \textbullet\ Attribution}/{Which accepted token changed each answer?}/{5 days}} {
+      \draw[wp] (\i*36.8,0) rectangle (\i*36.8+33.6,-24);
+      \node[anchor=north west,inner sep=0pt] at (\i*36.8+2.4,-2.6)
+        {\blk{28.8mm}{{\footnotesize\bfseries\color{navy}\wpname\par}\vspace{1.1mm}{\footnotesize\wpq\par}}};
+      \node[note,anchor=south east] at (\i*36.8+31.4,-22.4) {\wpdays};
+    }
+    % the common base
+    \fill[wash,rounded corners=1.5pt] (0,-26.4) rectangle (144,-33);
+    \node[font=\footnotesize,text=ink2,inner sep=0pt] at (72,-29.7)
+      {Shared: one decoding loop of ours \textbullet\ a rule is one function \textbullet\ each rule validated on a
+       published number};
+    % the gate
+    \node[draw=navy,line width=0.9pt,rounded corners=3.2mm,minimum height=6.4mm,inner xsep=3.2mm,font=\footnotesize\bfseries,
+          text=navy,fill=white] (gate) at (72,-41.4) {wide gap to the oracle?};
+    \draw[axisc,line width=0.6pt,->] (72,-33) -- (gate.north);
+    \node[draw=navy,line width=0.9pt,rounded corners=2pt,fill=navy!4,anchor=west,inner sep=2.2mm] (wp5) at (101,-41.4)
+      {\blk{38.4mm}{{\footnotesize\bfseries\color{navy}WP5 \textbullet\ Acceptance policy\par}\vspace{0.6mm}
+        {\scriptsize a context-dependent threshold\par}}};
+    \node[anchor=east,inner sep=0pt] (stop) at (47,-41.4)
+      {\blk{47mm}{\raggedleft{\footnotesize\bfseries Stop and report\par}\vspace{0.6mm}
+        {\scriptsize\color{ink2}judges are already close to the oracle\par}}};
+    \draw[navy,line width=0.7pt,->] (gate.east) -- node[above,note,text=navy,yshift=0.6mm] {yes} (wp5.west);
+    \draw[ink2,line width=0.7pt,->] (gate.west) -- node[above,note,text=ink2,yshift=0.6mm] {no} ([xshift=1.5mm]stop.east);
+  \end{tikzpicture}
+  \vfill
+  \takeaway{\textbf{Budget:} 35 working days (four months, two days a week). WP1 to WP4 take 26 and share one
+    decoding loop; the poster and the report fill the rest.}
+  \src{Day counts are our estimates. WP5 would add about 8 days.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Setup: one loop, seven rules, one main model pair}
+  \vspace{1.5mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \small
+      \textbf{Models.} Llama-3.2-1B drafts for Llama-3.1-8B.\\
+      {\footnotesize\color{ink2}Second pair if time allows: Qwen2.5-0.5B → 7B.\par}
+      \vspace{2.2mm}
+      \textbf{Tasks.} GSM8K (1,319 test problems), then MATH500 or MBPP. Greedy decoding.\par
+      \vspace{2.2mm}
+      \textbf{Rules.} Exact, top-$k$, entropy, FLy, JuDi, AutoJudge, SelfJudge. ASD if time allows.\par
+      \vspace{2.2mm}
+      \textbf{Out of scope.} Judge Decoding (nothing released), retraining any model, wall-clock speed.\par
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{tikzpicture}[x=1mm,y=1mm]
+        \tikzset{chip/.style={draw=axisc,line width=0.5pt,rounded corners=2.3mm,minimum height=4.6mm,inner xsep=1.8mm,
+                              inner ysep=0pt,font=\scriptsize,text=ink,fill=white}}
+        \node[chip] (c1) at (9.6,0) {exact};
+        \node[chip,right=1.2mm of c1] (c2) {top-$k$};
+        \node[chip,right=1.2mm of c2] (c3) {entropy};
+        \node[chip,right=1.2mm of c3] (c4) {FLy};
+        \node[chip,right=1.2mm of c4] (c5) {JuDi};
+        \node[chip] (c6) at (23.4,-6.2) {AutoJudge};
+        \node[chip,right=1.2mm of c6] (c7) {SelfJudge};
+        \draw[axisc,line width=0.6pt,->] (32,-9.2) -- (32,-13.4);
+        \draw[navy,line width=1.1pt,rounded corners=2pt,fill=navy!4] (0,-14) rectangle (64,-31);
+        \node[font=\small\bfseries,text=ink] at (32,-18.2) {one decoding loop, ours};
+        \node[tok,font=\ttfamily\footnotesize,minimum height=5.4mm,inner xsep=2.4mm] at (32,-25.4) {accept(mismatch) → yes / no};
+        \draw[axisc,line width=0.6pt,->] (32,-31.6) -- (32,-35.6);
+        \node[anchor=north,inner sep=0pt] at (32,-36.6)
+          {\blk{64mm}{\centering{\footnotesize\bfseries Logged for every answer\par}\vspace{0.6mm}
+            {\footnotesize\color{ink2}target passes \textbullet\ length \textbullet\ final answer \textbullet\
+             every token accepted only by the relaxed rule\par}}};
+      \end{tikzpicture}
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{Why this pair: everything it needs is public. AutoJudge's mined labels, SelfJudge's trained heads,
+    the code of JuDi and FLy.}
+  \src{As listed by our team on 1 December 2026 (backup slide). Loading these files is the first task of December.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Five conventions, each answering a documented pitfall}
+  \vspace{1mm}
+  {\footnotesize
+  \renewcommand{\arraystretch}{1.5}
+  \setlength{\tabcolsep}{2mm}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{69mm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{What the literature shows} & \textbf{What we do}\\
+    \midrule
+    Under one relaxed rule, more than 95\% of texts differ from exact decoding.
+      {\scriptsize\color{muted}(ASD)}
+      & Compare the \textbf{final answer}, extracted as the benchmark does.\\
+    At their loosest, relaxed rules keep 1.34× more tokens per round and write 1.54× longer answers.
+      {\scriptsize\color{muted}(Acceptance Is Not Speed)}
+      & Speed is \textbf{target passes per answer}, and the length is reported.\\
+    Two 16-bit number formats give different greedy outputs on 49–100\% of prompts.
+      {\scriptsize\color{muted}(Du et al., TMLR 2026)}
+      & \textbf{Noise floor} first: exact rule against plain decoding, 16-bit against 32-bit.\\
+    Draft length has “comparable or greater impact than relaxation”.
+      {\scriptsize\color{muted}(Xia, Ribar, Balanca)}
+      & \textbf{Matched operating points}: sweep each knob, compare at equal passes.\\
+    Each method ships in its own code base, with its own baseline.
+      {\scriptsize\color{muted}(the six judge papers)}
+      & \textbf{Validate} each rule on one published number (JuDi: 10.61 → 17.35 accepted tokens).\\
+    \bottomrule
+  \end{tabularx}}
+  \vfill
+  \src{Running greedy decoding twice on the same setup gives identical output and measures nothing: the floor
+    has to come from a change of rule or of precision.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{WP1 \textbullet\ Audit: how many answers change, and at what cost?}
+  \vspace{2mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \schematic{0}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      {\footnotesize\textbf{The table we fill, one line per rule and setting}\par}
+      \vspace{1.2mm}
+      {\scriptsize
+      \renewcommand{\arraystretch}{1.12}
+      \setlength{\tabcolsep}{1mm}
+      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{9mm}>{\centering\arraybackslash}p{8.6mm}>{\centering\arraybackslash}p{8.6mm}>{\centering\arraybackslash}p{8.6mm}>{\centering\arraybackslash}p{8.4mm}@{}}
+        \toprule
+        rule & target passes & accu\-racy & right → wrong & wrong → right & length\\
+        \midrule
+        exact & 1.00 & \textcolor{axisc}{\textbullet} & floor & floor & 1.00\\
+        JuDi & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet}\\
+        FLy & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet}\\
+        AutoJudge & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet}\\
+        SelfJudge & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet} & \textcolor{axisc}{\textbullet}\\
+        \bottomrule
+      \end{tabularx}\par}
+      \vspace{2.4mm}
+      {\footnotesize A \hl{changed answer} is a final answer that is not the one the target gives alone. Both
+       directions are counted: they cancel in the accuracy.\par}
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{Either outcome is a result. Judges keep the answers: a validation nobody has published. Or they
+    change them at equal accuracy: the effect seen in model compression.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{WP2 \textbullet\ Which signal knows that a mismatch is harmful?}
+  \vspace{2mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.52\textwidth}
+      \begin{tikzpicture}[x=1mm,y=1mm]
+        \foreach \y/\lab in {16/{a signal that knows},3/{a signal that does not}} {
+          \node[rowlab,font=\footnotesize] at (0,\y+4.2) {\lab};
+          \foreach \i in {1,...,40} \draw[axisc,line width=0.5pt,fill=white] (\i*1.72,\y) circle (0.58);
+        }
+        \foreach \i in {24,32,34,35,37,38,39,40} \fill[bad] (\i*1.72,16) circle (0.66);
+        \foreach \i in {3,9,14,18,25,29,34,38} \fill[bad] (\i*1.72,3) circle (0.66);
+        \draw[axisc,line width=0.5pt,->] (1.2,-2.2) -- (69.6,-2.2);
+        \node[note,anchor=north west] at (1.2,-3.4) {mismatches sorted by the signal's score};
+        \node[note,anchor=north east] at (69.6,-3.4) {high};
+        \fill[bad] (2,-11) circle (0.66);
+        \node[note,anchor=west,text=ink2] at (3.6,-11) {keeping the drafted token changes the answer};
+        \draw[axisc,line width=0.5pt,fill=white] (2,-15) circle (0.58);
+        \node[note,anchor=west,text=ink2] at (3.6,-15) {harmless};
+        \node[note,anchor=east,font=\scriptsize\itshape] at (69.6,-15) {illustration};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.455\textwidth}
+      \small
+      \textbf{Labels exist.} AutoJudge released its mined mismatches: on GSM8K the paper reports about 130,000,
+      some 20\% of them harmful.\par
+      \vspace{2.2mm}
+      \textbf{Each signal scores each mismatch.} KL divergence, target entropy, target margin, the AutoJudge
+      head, the SelfJudge head.\par
+      \vspace{2.2mm}
+      \textbf{One number per signal}: how well it ranks harmful above harmless, on held-out problems.\par
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{This puts a number on JuDi's claim, and tells whether a learned head adds anything to signals that
+    cost nothing.}
+  \src{Forward passes only, no new search. Labels: Garipov et al., AutoJudge, NeurIPS 2025.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{WP3 \textbullet\ How far are the judges from a judge that knows?}
+  \vspace{2mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \schematic{1}
+    \end{column}
+    \begin{column}{0.47\textwidth}
+      \small
+      \textbf{The oracle point.} Decode while accepting exactly the mismatches that the mined labels mark
+      harmless. A point reached by real decoding, not by a model.\par
+      \vspace{2.4mm}
+      \textbf{The decision.}
+      \begin{itemize}\setlength{\itemsep}{0.8mm}
+        \item \textbf{Small gap:} a better policy cannot gain much. We stop and report it.
+        \item \textbf{Wide gap:} method work has a target and a baseline.
+      \end{itemize}
+      \vspace{1.2mm}
+      {\footnotesize\color{ink2}Caveat: the labels come from AutoJudge's greedy search. The oracle is a
+       reference that can be reached, not a proven optimum.\par}
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{This is the one number that decides whether we build a method.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{WP4 \textbullet\ Which accepted token changed the answer?}
+  \vspace{1.5mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \def\pit{3.85}\def\xo{37}
+    % row 1: the relaxed run
+    \node[rowlab] at (0,22) {\textbf{relaxed run}};
+    \foreach \i in {1,...,18} \node[sq] at (\xo+\i*\pit,22) {};
+    \foreach \i/\n in {4/1,9/2,14/3} {
+      \node[sq,draw=relax!85!black,fill=relax!45] at (\xo+\i*\pit,22) {};
+      \node[font=\fontsize{6.5}{7}\selectfont\bfseries,text=ink,inner sep=0pt] at (\xo+\i*\pit,26) {\n};
+    }
+    \node[tok bad,minimum width=8mm,minimum height=5mm,font=\ttfamily\footnotesize] at (\xo+19*\pit+4.6,22) {13};
+    \node[rowlab,font=\footnotesize] at (\xo+19*\pit+10.6,22) {target says 12};
+    % row 2: token 1 put back
+    \node[rowlab] at (0,12) {replay without token 1};
+    \foreach \i in {1,...,3} \node[sq] at (\xo+\i*\pit,12) {};
+    \node[sq,draw=tgt,fill=tgt!35] at (\xo+4*\pit,12) {};
+    \foreach \i in {5,...,18} \node[sq,fill=white] at (\xo+\i*\pit,12) {};
+    \foreach \i in {10,15} \node[sq,draw=relax!85!black,fill=relax!45] at (\xo+\i*\pit,12) {};
+    \node[tok bad,minimum width=8mm,minimum height=5mm,font=\ttfamily\footnotesize] at (\xo+19*\pit+4.6,12) {13};
+    \node[rowlab,font=\footnotesize] at (\xo+19*\pit+10.6,12) {still changed};
+    % row 3: token 2 put back
+    \node[rowlab] at (0,2) {replay without token 2};
+    \foreach \i in {1,...,8} \node[sq] at (\xo+\i*\pit,2) {};
+    \node[sq,draw=relax!85!black,fill=relax!45] at (\xo+4*\pit,2) {};
+    \node[sq,draw=tgt,fill=tgt!35] at (\xo+9*\pit,2) {};
+    \foreach \i in {10,...,18} \node[sq,fill=white] at (\xo+\i*\pit,2) {};
+    \node[sq,draw=relax!85!black,fill=relax!45] at (\xo+13*\pit,2) {};
+    \node[tok ok,minimum width=8mm,minimum height=5mm,font=\ttfamily\footnotesize] at (\xo+19*\pit+4.6,2) {12};
+    \node[rowlab,font=\footnotesize] at (\xo+19*\pit+10.6,2) {\textbf{token 2 did it}};
+    % legend
+    \node[sq,draw=relax!85!black,fill=relax!45] at (1.7,-6) {};
+    \node[note,anchor=west,text=ink2] at (4.4,-6) {accepted only by the relaxed rule};
+    \node[sq,draw=tgt,fill=tgt!35] at (55,-6) {};
+    \node[note,anchor=west,text=ink2] at (57.7,-6) {put back to the target's token};
+    \node[sq,fill=white] at (104,-6) {};
+    \node[note,anchor=west,text=ink2] at (106.7,-6) {decoded again};
+  \end{tikzpicture}
+
+  \vspace{3mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.485\textwidth}
+      {\small\textbf{How.} For each changed answer, put back one relaxed acceptance at a time and decode again.
+       Greedy decoding makes every replay deterministic.\par}
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      {\small\textbf{What we report.} The share of changed answers that trace to a single token, and what
+       those tokens are: numbers, operators, connectives, position in the answer.\par}
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{This is the explanation of the choices that we found in no paper: from an accepted token to a changed
+    answer.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Only if the gap is wide: a context-dependent threshold}
+  \vspace{1mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.53\textwidth}
+      \begin{tikzpicture}[x=1mm,y=1mm]
+        \def\pit{4.5}
+        \node[note,anchor=west,text=ink2] at (\pit-2,24.5) {one drafted block of 16 tokens; in amber, three mismatches};
+        \foreach \i in {1,...,16} \node[sq,minimum size=3.8mm,draw=ok,fill=ok!18] at (\i*\pit,12) {};
+        \foreach \i in {3,5,14} \node[sq,minimum size=3.8mm,draw=relax!85!black,fill=relax!45] at (\i*\pit,12) {};
+        % tokens unlocked
+        \draw[ink2,line width=0.5pt,decorate,decoration={brace,amplitude=1.2mm}] (3*\pit-1.6,15.2) -- (4*\pit+1.6,15.2);
+        \node[note,text=ink,anchor=south] at (3.5*\pit,17) {2};
+        \draw[ink2,line width=0.5pt,decorate,decoration={brace,amplitude=1.2mm}] (5*\pit-1.6,15.2) -- (13*\pit+1.6,15.2);
+        \node[note,text=ink,anchor=south] at (9*\pit,17) {keeping it unlocks 9 tokens};
+        \draw[ink2,line width=0.5pt,decorate,decoration={brace,amplitude=1.2mm}] (14*\pit-1.6,15.2) -- (16*\pit+1.6,15.2);
+        \node[note,text=ink,anchor=south] at (15*\pit,17) {3};
+        % risk scores
+        \node[note,text=ink,anchor=north] at (3*\pit,9) {0.05};
+        \node[note,text=ink,anchor=north] at (5*\pit,9) {0.30};
+        \node[note,text=ink,anchor=north] at (14*\pit,9) {0.10};
+        \node[note,anchor=north west] at (15.2*\pit,9) {risk};
+        % outcomes
+        \draw[ink2,line width=1.6pt] (1*\pit-1.9,1) -- (5*\pit-2.6,1);
+        \node[note,text=ink,anchor=north west] at (1*\pit-1.9,-0.4) {constant threshold 0.2: stops at the second mismatch};
+        \draw[navy,line width=1.6pt] (1*\pit-1.9,-7.5) -- (16*\pit+1.9,-7.5);
+        \node[note,text=navy,anchor=north west] at (1*\pit-1.9,-8.9) {threshold growing with the tokens unlocked: the whole block};
+      \end{tikzpicture}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \small
+      \textbf{AutoJudge:} keep a mismatch if its risk score $s\leq\tau$, with $\tau$ constant.\par
+      \vspace{1.8mm}
+      \textbf{Our idea:} $\tau$ reads the context: tokens unlocked, position in the block, risk already
+      taken in the answer.\par
+      \vspace{1.8mm}
+      \textbf{Guard-rail:} a constant $\tau$ is a special case. Start from AutoJudge, add one signal at a
+      time.\par
+      \vspace{1.8mm}
+      \textbf{Fitting:} direct search first (few parameters, deterministic runs); reinforcement learning
+      only if needed.\par
+    \end{column}
+  \end{columns}
+  \vfill
+  \takeaway{To beat: ASD, which keeps the longest prefix within a risk budget, without training. The effect
+    may be small: DIVERSED's learned rule gains 3 points of acceptance.}
+  \src{Feng et al., ASD, 2026 \textbullet\ Wang, Kasa et al., DIVERSED, AISTATS 2026 (72.61\% against 69.49\% on GSM8K)
+    \textbullet\ also close: CoSpec, 2026}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Timeline, gates and outputs}
+  \vspace{1.5mm}
+  \begin{tikzpicture}[x=1mm,y=1mm]
+    \foreach \i/\mon/\mdays/\mwork/\mlab/\mgate in {
+        0/{December}/{8 days}/{Our decoding loop. The exact rule. One GSM8K number reproduced for JuDi and for SelfJudge.}/{GATE}/{Exact rule equals plain decoding on 100 problems, in 32-bit.},
+        1/{January}/{9 days}/{All seven rules. Noise floor. Audit on GSM8K (WP1).}/{OUTPUT}/{First table of changed answers. \textbf{MVA poster.}},
+        2/{February}/{8 days}/{Signal ranking, oracle point, flip attribution (WP2 to WP4).}/{OUTPUT}/{\textbf{Report and code, 28 February.}},
+        3/{March}/{9 days}/{Second task. Decision on WP5 from the oracle gap.}/{DECISION}/{Go or no-go on a method. Draft of a workshop paper.}} {
+      \fill[navy] (\i*36.8,0) rectangle (\i*36.8+33.6,-7);
+      \node[anchor=west,font=\small\bfseries,text=white,inner sep=0pt] at (\i*36.8+2.4,-3.5) {\mon};
+      \node[anchor=east,font=\scriptsize,text=white,inner sep=0pt] at (\i*36.8+31.2,-3.5) {\mdays};
+      \draw[axisc,line width=0.6pt] (\i*36.8,-7) rectangle (\i*36.8+33.6,-48);
+      \node[anchor=north west,inner sep=0pt] at (\i*36.8+2.4,-9.6) {\blk{28.8mm}{\footnotesize\mwork\par}};
+      \fill[wash] (\i*36.8+0.3,-30) rectangle (\i*36.8+33.3,-47.7);
+      \node[anchor=north west,inner sep=0pt] at (\i*36.8+2.4,-31.8)
+        {\blk{28.8mm}{{\fontsize{6.5}{8}\selectfont\bfseries\color{navy}\mlab\par}\vspace{0.6mm}{\footnotesize\mgate\par}}};
+    }
+  \end{tikzpicture}
+  \vfill
+  \takeaway{If the project continues to June: WP5 or judges on top of EAGLE-3, and the second model pair.}
+  \src{December 2026 to March 2027, two days a week. No measurement before one published number is reproduced.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Risks, and what we ask of you}
+  \vspace{2mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.485\textwidth}
+      {\fontsize{7}{8}\selectfont\bfseries\color{navy}RISKS WE SEE\par}
+      \vspace{1.6mm}
+      \small
+      \textbf{The effect is small.} Then “judges keep the target's answer” is the result, still unpublished
+      for these methods.\par
+      \vspace{3mm}
+      \textbf{GSM8K is too easy.} The accuracy gap is known to grow with difficulty; the second task is
+      harder.\par
+      \vspace{3mm}
+      \textbf{Someone publishes first.} Three comparison studies appeared in 2026. The audit should be out
+      early.\par
+      \vspace{3mm}
+      \textbf{Our novelty claim rests on partial reading.} Four papers to read in full before we claim it.\par
+    \end{column}
+    \begin{column}{0.485\textwidth}
+      {\fontsize{7}{8}\selectfont\bfseries\color{navy}DECISIONS WE NEED\par}
+      \vspace{1.6mm}
+      \small
+      \textbf{1. The order.} A measurement first; a method only if the oracle gap is wide.\par
+      \vspace{3mm}
+      \textbf{2. The second task.} MATH500 (harder mathematics) or MBPP (code)?\par
+      \vspace{3mm}
+      \textbf{3. Compute.} An 8B target for roughly 100 to 150 GPU-hours over the project.\par
+      \vspace{3mm}
+      \textbf{4. The venue}, which sets the March deadline: a workshop on efficient inference, or
+      Findings?\par
+    \end{column}
+  \end{columns}
+  \vfill
+  \src{The GPU-hours figure is our estimate, not a measurement. Accuracy gap and difficulty: Wang, Zhou et al., 2026.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Reading list: 16 papers, 7 to read in full}
+  \vspace{0.6mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.488\textwidth}
+      \fontsize{6.8}{8.0}\selectfont
+      \rhead{Exact speculative decoding}
+      \rf{\full}{Leviathan, Kalman, Matias}{Fast Inference from Transformers via Speculative Decoding}{ICML 2023 \textbullet\ 2211.17192}
+      \rf{\skim}{Yin, Chen, Huang, Wang}{A Theoretical Perspective for Speculative Decoding Algorithm}{NeurIPS 2024 \textbullet\ 2411.00841}
+      \rf{\skim}{Li, Wei, Zhang, Zhang}{EAGLE-3: Scaling up Inference Acceleration of LLMs via Training-Time Test}{NeurIPS 2025 \textbullet\ 2503.01840}
+      \vspace{0.9mm}
+      \rhead{Judges}
+      \rf{\skim}{Bachmann et al}{Judge Decoding: Faster Speculative Sampling Requires Going Beyond Model Alignment}{ICLR 2025 \textbullet\ 2501.19309}
+      \rf{\full}{Garipov et al}{AutoJudge: Judge Decoding Without Manual Annotation}{NeurIPS 2025 \textbullet\ 2504.20039}
+      \rf{\skim}{Yoon et al}{SelfJudge: Faster Speculative Decoding via Self-Supervised Judge Verification}{ICML 2026 \textbullet\ 2510.02329}
+      \rf{\skim}{Ziashahabi et al}{Reject Only Critical Tokens: Pivot-Aware Speculative Decoding}{NeurIPS 2025 workshop \textbullet\ 2511.00351}
+      \rf{\full}{Li et al}{Training-Free Loosely Speculative Decoding (FLy)}{ICLR 2026 \textbullet\ 2511.22972}
+      \rf{\full}{Sun et al}{Revisiting Judge Decoding from First Principles via Training-Free Distributional Divergence (JuDi)}{Preprint, 2026 \textbullet\ 2601.04766}
+    \end{column}
+    \begin{column}{0.488\textwidth}
+      \fontsize{6.8}{8.0}\selectfont
+      \rhead{Closest relaxed rules}
+      \rf{\full}{Feng et al}{Approximate Speculative Decoding (ASD)}{Preprint, 2026 \textbullet\ 2608.03447}
+      \rf{\skim}{Wang, Kasa et al}{DIVERSED: Relaxed Speculative Decoding via Dynamic Ensemble Verification}{AISTATS 2026 \textbullet\ 2604.07622}
+      \vspace{0.9mm}
+      \rhead{Independent evaluations}
+      \rf{\skim}{Xia, Ribar, Balanca}{A Practical Investigation of Training-free Relaxed Speculative Decoding}{Preprint, 2026 \textbullet\ 2607.08690}
+      \rf{\skim}{Wang, Zhou, Li et al}{Revisiting Lossy Verification in Speculative Decoding}{Preprint, 2026 \textbullet\ 2607.26627}
+      \rf{\skim}{Zhang, Wang, Gong, Yang}{Secure Speculative Decoding for Large Language Models}{IEEE S\&P 2027 \textbullet\ 2610.08678}
+      \rf{\full}{Wang, Xu, Gu, Zhang}{Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding}{Preprint, 2026 \textbullet\ 2610.23818}
+      \vspace{0.9mm}
+      \rhead{The instrument we borrow}
+      \rf{\full}{Dutta, Krishnan, Kwatra, Ramjee}{Accuracy is Not All You Need}{NeurIPS 2024 \textbullet\ 2407.09141}
+    \end{column}
+  \end{columns}
+  \vfill
+  \src{\full\ read in full \quad \skim\ skim \quad Numbers are arXiv identifiers. To check before claiming
+    novelty: MARS (Findings of ACL 2026). Full list: BIBLIOGRAPHY.md.}
+\end{frame}
+
+% =====================================================================
+%  Backup slides
+% =====================================================================
+\renewcommand{\PartTag}{Backup}
+\begin{frame}{Backup \textbullet\ How each rule decides at a mismatch}
+  \vspace{1mm}
+  {\footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \setlength{\tabcolsep}{2mm}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{33mm}@{}}
+    \toprule
+    \textbf{Rule} & \textbf{The drafted token is kept when\dots} & \textbf{Knob}\\
+    \midrule
+    Exact (greedy) & it is the target's first choice & none\\
+    Top-$k$ & it is among the target's $k$ most probable tokens & $k$\\
+    Entropy & the target's entropy is above a threshold: the target hesitates & threshold\\
+    FLy & the target's normalised entropy is at least $\theta$ and the target then agrees with the next $W$ drafted tokens & $\theta=0.3$, $W=6$\\
+    JuDi & the KL divergence between the two distributions is under a threshold (with a confidence mask) & threshold\\
+    AutoJudge & a logistic regression on last-layer hidden states scores it as harmless & threshold, set to catch at least 90\% of harmful tokens\\
+    SelfJudge & a head of the same kind, trained on the target's own likelihood, scores it as harmless & threshold\\
+    \bottomrule
+  \end{tabularx}}
+  \vfill
+  \src{Every rule is called only where the exact rule would reject. The descriptions of top-$k$ and entropy are
+    our baselines; the others follow the papers.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Backup \textbullet\ What is already released}
+  \vspace{1mm}
+  {\footnotesize
+  \renewcommand{\arraystretch}{1.2}
+  \setlength{\tabcolsep}{2mm}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}p{37mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{27mm}@{}}
+    \toprule
+    \textbf{Method} & \textbf{Public code} & \textbf{Already provided} & \textbf{Left to do}\\
+    \midrule
+    JuDi & \texttt{sunshy-1/JuDi} & code for Llama 1B → 8B, GSM8K & nothing to train\\
+    FLy & \texttt{AMD-AGI/FLy} & code on Hugging Face transformers & nothing to train\\
+    AutoJudge & \texttt{garipovroma/autojudge} & mined labels on Hugging Face; no trained classifier & fit a logistic regression\\
+    SelfJudge & \texttt{naver-aics/SelfJudge} & trained heads for Llama 1B → 8B and Qwen2.5 0.5B → 7B & nothing to train\\
+    Pivot-aware SD & \texttt{amir-zsh/PAD} & partial code & redo ourselves\\
+    Judge Decoding & none & nothing & excluded\\
+    EAGLE-3 & \texttt{SafeAILab/EAGLE} & official drafter for Llama-3.1-8B & Llama 8B only\\
+    \bottomrule
+  \end{tabularx}}
+  \vfill
+  \src{Repositories as listed by our team on 1 December 2026. To confirm in December: that the released heads and
+    labels load, and that the 8B target fits in 32-bit floats on our GPU.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Backup \textbullet\ One round is the choice of a prefix}
+  \vspace{1mm}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.50\textwidth}
+      \small
+      \textbf{Setting.} Greedy decoding, a block of $\gamma$ drafted tokens. One target pass gives the
+      mismatches $j_1<\dots<j_K$ and, from a frozen judge, their risk scores $s_1,\dots,s_K$.\par
+      \vspace{2mm}
+      \textbf{A round is one number} $k$: keep the first $k$ mismatches, reject the next. It writes
+      $n(k)=j_{k+1}$ tokens.\par
+      \vspace{2mm}
+      {\footnotesize
+      \renewcommand{\arraystretch}{1.2}
+      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{19mm}>{\raggedright\arraybackslash}X@{}}
+        \toprule
+        Exact & $k=0$\\
+        AutoJudge & largest $k$ with $s_i\leq\tau$ for all $i\leq k$\\
+        Proposed & largest $k$ with $s_i\leq\tau_\theta(\text{context}_i)$\\
+        \bottomrule
+      \end{tabularx}}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \small
+      \textbf{What a simple model predicts.} With calibrated scores and independent harms, keeping
+      mismatch $i$ pays when
+      \[ s_i \;\leq\; c\cdot g_i , \]
+      where $g_i=j_{i+1}-j_i$ is the number of tokens it unlocks and $c$ sets the trade-off.\par
+      \vspace{1mm}
+      \begin{itemize}\setlength{\itemsep}{0.8mm}
+        \item A constant threshold is optimal only if every acceptance unlocks the same number of tokens.
+        \item Position adds nothing once $g_i$ is known.
+        \item Risk already taken barely matters near the target's accuracy.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vfill
+  \src{Our own derivation (PROPOSAL\_adaptive\_threshold.md): predictions to test, not results.}
+\end{frame}
+\end{document}

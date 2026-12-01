@@ -19,6 +19,10 @@ they work offline.
 | `05_reasoning.html` | Lossy III — speculating on reasoning steps (reward-guided speculative decoding, SpecReason, Lookahead Reasoning…), token-level routing between a small and a large model, and the border with cascades |
 | `06_practice.html` | Beyond text (images, actions, speech), how to read a speed-up and evaluate a lossy method, what “lossless” means on real hardware, the lossy options of serving software, risks (safety, watermarks, side channels, attacks on speed), a decision guide, open problems |
 
+`slides/tutor_presentation.pdf` is the presentation for the tutor (22 slides and 3 backup slides): what the
+literature says, through 16 papers only, then the proposed methodology. Its source is one LaTeX file,
+`slides/tutor_presentation.tex` (`pdflatex`, twice; or Overleaf); names and date are set in its first lines.
+
 `PROJECT_DIRECTION.md` is the decision document for the research project: the options, how to choose, the
 directive for the team and what to present to the tutor.
 
