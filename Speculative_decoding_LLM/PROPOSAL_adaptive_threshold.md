@@ -5,7 +5,7 @@
 **Short answer.** Worth trying as a small controlled study, with three changes: plan over the block instead of
 thresholding each mismatch, count target passes per answer instead of tokens per pass, and fit the few
 parameters by direct search before any reinforcement learning. Expect a small effect; the clearest contribution
-is *which* context signal matters, not a new method. Closest prior work: CoSpec [3] and DIVERSED [2].
+is *which* context signal matters, not a new method. Closest prior work: ASD [14], CoSpec [3] and DIVERSED [2].
 
 ## 1. Formalisation
 
@@ -54,7 +54,9 @@ $$s_i\ \le\ \frac{\lambda}{a_0\,\bar n}\; g_i\; e^{R_{\text{acc}}}.$$
 4. **A per-mismatch threshold is myopic.** Since the pass reveals every mismatch and score of the block, the
    exact form is to pick the prefix: $k^\star=\arg\max_k\ \lambda\,n(k)/\bar n-a_0e^{-R_{\text{acc}}}(1-e^{-R(k)})$.
    It can keep a risky mismatch that opens a long clean run and refuse a safe one that opens nothing. One
-   parameter, no learning.
+   parameter, no learning. A training-free version of this already exists: ASD [14] replaces "binary
+   first-mismatch truncation with budgeted longest-prefix selection", with a budget on accumulated regret
+   computed from the target's probabilities, not from a learned judge.
 
 These are predictions to test, not results: harms are not independent and the scores are noisy.
 
@@ -63,6 +65,8 @@ These are predictions to test, not results: harms are not independent and the sc
 | Work | What is learned or adapted | Signal | How | Difference from the proposal |
 |---|---|---|---|---|
 | AutoJudge [1] | nothing at inference: constant $\tau$, set for recall ≥ 90% | judge score | sweep | the baseline |
+| **ASD** [14] (preprint) | nothing learned: which prefix of the block to keep | target probabilities of the mismatched tokens | longest prefix within a regret budget | no judge: risk is read from the target's probabilities; the proposal's §2.4 with a learned risk score |
+| Look Before You Leap [15] | nothing learned: which prefix to keep | hidden-state geometry of the draft | longest prefix above a calibrated threshold | single model, no judge trained on outcomes |
 | **CoSpec** [3] (preprint) | keep or reject each mismatch | prompt, prefix, draft block, target tokens | RL after a supervised warm-up; reward for the span accepted beyond the first mismatch | heavy policy (fine-tuned drafter backbone), no frozen judge, no ablation from a constant threshold |
 | **DIVERSED** [2] | mixture weight per step | both hidden states | RL; reward = task score + λ × sum of per-step acceptance | sampling, not greedy; speed term is a sum of acceptances; trained per task |
 | Learning to Draft [4] | draft depth, verification size | — | RL; reward = accepted tokens per cycle ÷ time | standard verification, nothing relaxed; shows RL on a per-cycle speed |
@@ -84,13 +88,14 @@ acceptance against 69.49% for the constant weight, at the same accuracy [2]: thr
 | Miscalibration confound | A context-dependent threshold may only be repairing the judge's calibration by position. | Add the control "recalibrated score, constant threshold". |
 | The model pair | Qwen2.5-0.5B has 24 layers, 1.5B has 28: drafter latency follows depth [13], so there is no wall-clock gain to show. AutoJudge paired 0.5B with 7B and 32B [1]. | Present results in target passes only; confirm on 0.5B/7B. |
 | Label noise | Mined labels are unstable under sampling: 25.4% of tokens keep the same label over four trials [8]. | Stay greedy for mining; check score reliability. |
-| Novelty | CoSpec already learns acceptance at mismatches by RL; DIVERSED already learns a context-dependent rule by RL. | Claim the minimal, interpretable policy and the ablation, not the idea of learning the rule. |
+| Novelty | CoSpec already learns acceptance at mismatches by RL; DIVERSED already learns a context-dependent rule by RL; ASD already selects a prefix under a risk budget, without training. | Claim the combination that is missing: prefix selection driven by a *learned* risk score, and the ablation that separates each signal. Add ASD as a baseline. |
 
 **Verdict.** The idea is sound and cheap, and the constant threshold as a special case gives a clean null. As
 stated it is likely to show a small gain that is hard to separate from noise, and two of its four features
 (position, accumulated risk) are predicted to carry little. The strongest version is the block-level prefix
-rule of §2.4, which uses the same score and one parameter, and which DIVERSED names as future work
-("block-level decisions").
+rule of §2.4, which uses the same score and one parameter. It is not new as a mechanism: ASD [14] does it
+with the target's probabilities as risk. What is untested is the same rule fed by AutoJudge's learned score,
+and whether the learned score beats the probability-based one at equal accuracy.
 
 ## 5. Suggested ladder
 
@@ -100,7 +105,7 @@ Each step adds one thing; report target passes per answer against agreement with
 2. AutoJudge, constant $\tau$ swept.
 3. Recalibrated score by position, constant $\tau$ (control).
 4. Threshold proportional to tokens unlocked, $\tau\propto g^{\beta}$ (one parameter).
-5. Block-level prefix choice (§2.4).
+5. Block-level prefix choice (§2.4), compared with ASD [14]: the same rule with the target's probabilities as risk.
 6. Accumulated risk added; check the sign against §2.3.
 7. Free four-feature policy, fitted by search, then by RL.
 
@@ -123,10 +128,13 @@ the threshold, was the limit.
 11. Li, Zhang, Du, Ji. *Annealed Relaxation of Speculative Decoding for Faster Autoregressive Image Generation* (COOL-SD). AAAI 2026. [arXiv 2601.09212](https://arxiv.org/abs/2601.09212)
 12. Wang, Xu, Gu, Zhang. *Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding.* Preprint, 2026. [arXiv 2610.23818](https://arxiv.org/abs/2610.23818)
 13. Yan, Agarwal, Venkataraman. *Decoding Speculative Decoding.* NAACL 2025. [arXiv 2402.01528](https://arxiv.org/abs/2402.01528)
+14. Feng et al. *Approximate Speculative Decoding* (ASD). Preprint, 2026. [arXiv 2608.03447](https://arxiv.org/abs/2608.03447)
+15. Kingetsu, Yokoo, Fukumizu, Kaul. *Look Before You Leap: A Lookahead Reasoning Quality Gate for Speculative Decoding.* EACL 2026. [PDF](https://aclanthology.org/2026.eacl-long.367.pdf)
 
 ---
 
-Sourcing. [1], [8], [10–13] from the research notes of this guide. [2–7] were read once for this document; for
+Sourcing. [14] and [15] were found after the first version of this document, while completing the
+bibliography; they change the novelty assessment and are now included. [1], [8], [10–13] from the research notes of this guide. [2–7] were read once for this document; for
 [2] and [3] the later sections came back as a summary, so the reward details and the "block-level" future-work
 sentence should be checked in the papers. §2 is my own derivation under the stated assumptions. The layer
 counts are from the models' public configuration files.
