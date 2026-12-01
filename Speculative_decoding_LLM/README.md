@@ -19,6 +19,9 @@ they work offline.
 | `05_reasoning.html` | Lossy III — speculating on reasoning steps (reward-guided speculative decoding, SpecReason, Lookahead Reasoning…), token-level routing between a small and a large model, and the border with cascades |
 | `06_practice.html` | Beyond text (images, actions, speech), how to read a speed-up and evaluate a lossy method, what “lossless” means on real hardware, the lossy options of serving software, risks (safety, watermarks, side channels, attacks on speed), a decision guide, open problems |
 
+`PROJECT_DIRECTION.md` is the decision document for the research project: the options, how to choose, the
+directive for the team and what to present to the tutor.
+
 `PROPOSAL_adaptive_threshold.md` formalises and assesses one research idea: a context-dependent acceptance
 threshold on top of AutoJudge.
 
