@@ -28,6 +28,7 @@ answers · blank: not found in the paper's abstract and main results (not a proo
 | | FLy [12] | ● | ● | ● | | | | | | |
 | | Pivot-aware SD [13] | | ● | ● | | | | | | ◐ |
 | | JuDi [14] | ● | ● | ● | | | | | | ◐ |
+| | CoSpec [41] | ● | ● | ● | | | | | | ◐ |
 | **Steps, routing** | RSD [15] | | | ● | | | | | | |
 | | SpecReason [16] | | ● | ● | | | | | | |
 | | Lookahead Reasoning [17] | | ● | ● | | | | | | |
@@ -155,9 +156,15 @@ The authors say so themselves:
 39. Koziev et al. *Evaluating Losslessness in Speculative Decoding Under Finite-Precision Inference.* Preprint, 2026. [arXiv 2609.15504](https://arxiv.org/abs/2609.15504)
 40. Du et al. *Greedy Decoding Is Not Precision-Invariant: Cross-Precision Output Divergence in LLM Inference.* TMLR 2026. [arXiv 2609.26621](https://arxiv.org/abs/2609.26621)
 
+**Methods: learned acceptance policy** (added after the first version)
+
+41. *Beyond the Target: From Imitation to Collaboration in Speculative Decoding* (CoSpec). Preprint, 2026. [arXiv 2605.24793](https://arxiv.org/abs/2605.24793)
+
 ---
 
 How the tables were filled. §1 from the research notes of this guide (`_source/notes/`), which quote each paper.
 §2 from a direct reading of [19–22]; for the later sections of [19–21] the reading tool returned a summary, not
-the full text, so their blank cells are the least certain. [31, 33, 39, 40] were read at abstract level. A
+the full text, so their blank cells are the least certain. [31, 33, 39, 40] were read at abstract level. [41]
+was read once, its later sections as a summary. Other 2026 lossy methods are not in §1 because they were not
+read closely enough to fill a row: MARS, AdaptiveSpec, WISV, SemanticSpec, TriSpec, reflective verification. A
 blank means "not found in what was read".

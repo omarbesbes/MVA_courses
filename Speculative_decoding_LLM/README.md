@@ -23,7 +23,7 @@ they work offline.
 threshold on top of AutoJudge.
 
 `BIBLIOGRAPHY.md` is a short annotated bibliography of lossy speculative decoding built around one question:
-what has been measured and what has not (coverage tables, the gap, 40 references).
+what has been measured and what has not (coverage tables, the gap, 41 references).
 
 Each page follows the same pattern: the problem before the method, the statement of the paper quoted with its
 reference and decoded symbol by symbol, a toy example with numbers you can check by hand, the idea of the proof
