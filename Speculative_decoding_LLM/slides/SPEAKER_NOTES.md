@@ -3,7 +3,7 @@
 Read this next to the slides. For each slide: what the listener already knows when it appears, what to say,
 the one thing that must stay, how to move on, and what you may be asked.
 
-The deck has 35 slides and 4 appendix slides. Slide numbers are the ones printed bottom right.
+The deck has 34 slides and 5 appendix slides. Slide numbers are the ones printed bottom right.
 
 ## Before you start
 
@@ -27,20 +27,19 @@ The deck has 35 slides and 4 appendix slides. Slide numbers are the ones printed
 | the target's choice | 4 | its most probable next token (greedy decoding) |
 | exact rule | 4 | accept a drafted token only if it is the target's choice |
 | mismatch | 4 | a position where the drafted token is not the target's choice |
-| harmless / harmful mismatch | 7 | one that does not / does change the final answer |
-| lossy | 8 | the output is no longer guaranteed to be the target's |
-| judge, relaxed token | 9 | the extra test that rescues a mismatch; a token kept only because of it |
-| flip | 19 | a final answer that is not the one the target gives alone |
-| noise floor | 22 | the flips you get with the exact rule, from rounding alone |
-| target passes saved | 24 | the speed measure of the study |
-| culprit | 25 | the relaxed token after which the target's answer is lost |
-| oracle | 27 | a judge that reads AutoJudge's labels instead of guessing them |
+| harmless / harmful mismatch | 6 | one that does not / does change the final answer |
+| lossy | 7 | the output is no longer guaranteed to be the target's |
+| judge, relaxed token | 8 | the extra test that rescues a mismatch; a token kept only because of it |
+| flip | 18 | a final answer that is not the one the target gives alone |
+| noise floor | 21 | the flips you get with the exact rule, from rounding alone |
+| target passes saved | 23 | the speed measure of the study |
+| culprit | 24 | the relaxed token after which the target's answer is lost |
+| oracle | 26 | a judge that reads AutoJudge's labels instead of guessing them |
 
-**If you are short of time**, skip in this order: 13 (SelfJudge), 14 (Pivot-aware SD), 29 and 30 (resources),
-33 (the threshold idea), 5 (the formula for tokens per pass). Never skip 7, 9, 12, 19, 22, 24: the rest of the
-talk leans on them.
+**If you are short of time**, skip in this order: 12 (SelfJudge), 13 (Pivot-aware SD), 28 and 29 (resources),
+32 (the threshold idea). Never skip 6, 8, 11, 18, 21, 23: the rest of the talk leans on them.
 
-**Slides where people get lost** (take your time): 7, 12, 19, 22, 24, 27.
+**Slides where people get lost** (take your time): 6, 11, 18, 21, 23, 26.
 
 ---
 
@@ -98,34 +97,17 @@ every word of it will be defined in the next ten minutes.
 
 **Must stay.** Exact rule = same text as the target, fewer passes. Mismatch = the draft's token is not the target's choice.
 
-**Next.** "So how many tokens does one target pass yield?"
+**Next.** "So the speed depends on how often the draft is accepted. Can we just raise that?"
 
 **If asked.** *Why greedy?* It makes every run reproducible, which we need to compare answers one by one. Sampling is kept for a robustness check at the end.
 
-## 5 · One rejection ends the block
+## 5 · Exact decoding has a ceiling
 
-**They know.** The exact rule; that a rejection discards the rest of the block.
-
-**Say.**
-- E is the mean number of tokens written per target pass. The target alone writes one, so E is the speed-up if the draft were free.
-- A token is kept only if all the tokens before it were kept: that is the product in the formula.
-- Example: if each token is accepted 80% of the time and the block has five tokens, E is 3.69, not 5.
-- The consequence, which we reuse at the end: positions are not equivalent. Accepting one more token is worth all the tokens it unlocks behind it.
-
-**Must stay.** The speed depends on how often the draft is accepted, and an early rejection costs the most.
-
-**Next.** "Can we just raise the acceptance?"
-
-**If asked.** *The 4.2?* Raising only the first acceptance from 0.8 to 0.95 gives 1 + 0.95 × (1 + 0.8 + 0.64 + 0.512 + 0.4096) = 4.19.
-
-*Can be skipped if short of time:* say the example in one sentence and move on.
-
-## 6 · Exact decoding has a ceiling
-
-**They know.** Acceptance is model agreement; more agreement means more tokens per pass.
+**They know.** The exact rule; a rejection discards the rest of the block; the draft is accepted as often as the models agree.
 
 **Say.**
 - Read the "So far" line.
+- First point: speed is agreement. One rejection throws away the rest of the block, so what one target pass yields depends on how often the draft is accepted. With blocks of five tokens, an 80% acceptance gives 3.7 tokens per pass, and 60% gives 2.4. The target alone writes one. (The formula is on appendix slide 35.)
 - There is a theorem: among all rules that keep the target's output, none rejects less often. The exact rule is already the best of its kind.
 - And an experiment from the Judge Decoding paper: they let GPT-4o draft for a 405-billion-parameter Llama. GPT-4o's answers are excellent, yet only about two tokens are accepted before the first rejection. Human-written Wikipedia summaries: about three.
 - The diagnosis in red: the exact rule checks whether the token is the one the target would have picked, not whether it is good.
@@ -134,7 +116,7 @@ every word of it will be defined in the next ten minutes.
 
 **Next.** "Let us see what that throws away, on our example."
 
-## 7 · What exact verification throws away  *(take your time)*
+## 6 · What exact verification throws away  *(take your time)*
 
 **They know.** Mismatch; the first rejection ends the block.
 
@@ -150,7 +132,7 @@ every word of it will be defined in the next ten minutes.
 
 **Next.** "There are two ways to get past the ceiling."
 
-## 8 · Our route: relax the verification
+## 7 · Our route: relax the verification
 
 **They know.** Harmless and harmful mismatches.
 
@@ -167,7 +149,7 @@ every word of it will be defined in the next ten minutes.
 
 **If asked.** *Why not just use EAGLE-3?* The two are complementary: a judge can sit on top of any draft model. We study the verification side because it is the less measured one.
 
-## 9 · One template for all judges
+## 8 · One template for all judges
 
 **They know.** Exact rule, mismatch, harmless, lossy.
 
@@ -183,7 +165,7 @@ every word of it will be defined in the next ten minutes.
 
 **Next.** "Six methods, one family tree."
 
-## 10 · The story: who decides that a mismatch is harmless?
+## 9 · The story: who decides that a mismatch is harmless?
 
 **They know.** The template; that judges differ by signal and by labels.
 
@@ -194,7 +176,7 @@ every word of it will be defined in the next ten minutes.
 
 **Must stay.** Each method replaces one source of labels by another.
 
-## 11 · Judge Decoding
+## 10 · Judge Decoding
 
 **Say.**
 - Idea: when the target reads a wrong token, its internal state shows it. Their example: forced to write "the capital of France is Berlin", the model continues "just kidding, it's actually Paris".
@@ -207,7 +189,7 @@ every word of it will be defined in the next ten minutes.
 
 **If asked.** *16.4k parameters?* It is one weight per dimension of the hidden state of the 405B model.
 
-## 12 · AutoJudge  *(take your time: everything later reuses it)*
+## 11 · AutoJudge  *(take your time: everything later reuses it)*
 
 **Say.**
 - Idea: no annotator. Take the target's own answer. At a mismatch, put the draft's token instead, let the target finish, and compare the final answers. If the answer changed, the mismatch is "important", that is, harmful.
@@ -223,7 +205,7 @@ every word of it will be defined in the next ten minutes.
 - *Unstable labels?* JuDi re-ran the search four times: only 25.4% of the tokens kept the same label.
 - *What is the threshold?* Set so that the classifier catches at least 90% of the important tokens.
 
-## 13 · SelfJudge  *(can be shortened)*
+## 12 · SelfJudge  *(can be shortened)*
 
 **Say.**
 - Idea: no answer checker either. Replace the token and ask the target how likely its own next 20 tokens still are. If the likelihood barely moves, the meaning is preserved.
@@ -233,7 +215,7 @@ every word of it will be defined in the next ten minutes.
 
 **Short version.** "SelfJudge replaces the answer checker by the target's own likelihood. It works on any task, with modest gains."
 
-## 14 · Pivot-aware SD  *(can be shortened)*
+## 13 · Pivot-aware SD  *(can be shortened)*
 
 **Say.**
 - Idea: stop trying to keep the target's distribution; keep its chance of being right, called utility.
@@ -244,7 +226,7 @@ every word of it will be defined in the next ten minutes.
 
 **Must stay.** On an easy benchmark it looks free; on a hard one it is not.
 
-## 15 · FLy
+## 14 · FLy
 
 **Say.**
 - Nothing to train. The observation: after a real error the target keeps disagreeing with the draft; after a rewording it agrees again immediately.
@@ -253,7 +235,7 @@ every word of it will be defined in the next ten minutes.
 - Result: at least 99% of the accuracy kept, 2.8× on a 70B target.
 - Flaw: a heuristic; if draft and target follow the same wrong path, the test passes.
 
-## 16 · JuDi
+## 15 · JuDi
 
 **Say.**
 - JuDi looked at what AutoJudge's classifier had learned, and found that its score rises with the KL divergence between the two models' distributions.
@@ -264,7 +246,7 @@ every word of it will be defined in the next ten minutes.
 
 **Must stay.** JuDi claims that the trained judges only rediscover model disagreement. We will test that claim (Q4).
 
-## 17 · The six judges at a glance
+## 16 · The six judges at a glance
 
 **They know.** The six methods, one by one.
 
@@ -275,7 +257,7 @@ every word of it will be defined in the next ten minutes.
 
 **Must stay.** Six definitions of "harmless", none with a guarantee.
 
-## 18 · What each paper measures
+## 17 · What each paper measures
 
 **They know.** The six judges; that each reports more tokens per pass.
 
@@ -290,7 +272,7 @@ every word of it will be defined in the next ten minutes.
 
 **If asked.** *How was the table filled?* From our reading of the six papers. A blank means we did not find it, not that it is certainly absent.
 
-## 19 · Same accuracy does not mean same answers  *(take your time)*
+## 18 · Same accuracy does not mean same answers  *(take your time)*
 
 **They know.** Judges report a benchmark score close to the target's.
 
@@ -312,7 +294,7 @@ every word of it will be defined in the next ten minutes.
   - And be honest: if someone only wants a good average score on one benchmark, compensated flips do not matter to them. Our claim is not that flips are bad in themselves; it is that accuracy cannot tell whether a judge is harmless, and flips can. If the flip rate comes out at the noise floor, the judges are validated more strongly than any accuracy could do.
 - *Do you compare the texts?* No. The texts almost always differ in wording. We compare the final answer, extracted as the benchmark does.
 
-## 20 · Four shared blind spots
+## 19 · Four shared blind spots
 
 **They know.** The table of 18 and the example of 19.
 
@@ -327,7 +309,7 @@ every word of it will be defined in the next ten minutes.
 
 **Next.** "Each gap becomes one question of our study."
 
-## 21 · Research questions and hypotheses
+## 20 · Research questions and hypotheses
 
 **They know.** The four blind spots.
 
@@ -338,9 +320,9 @@ every word of it will be defined in the next ten minutes.
 
 **Must stay.** Four questions, one metric each.
 
-## 22 · Metric 1: answer fidelity (Q1)  *(take your time)*
+## 21 · Metric 1: answer fidelity (Q1)  *(take your time)*
 
-**They know.** Flip, from slide 19.
+**They know.** Flip, from slide 18.
 
 **Say.**
 - For each problem we have the answer of the target alone and the answer with a judge. Flip is the share of problems where the final answers differ.
@@ -354,7 +336,7 @@ every word of it will be defined in the next ten minutes.
 - *Why not run the same decoder twice?* In greedy decoding the same run gives the same output; it would measure nothing. The floor has to come from changing the rule (exact against target alone) or the number format.
 - *Is the floor large?* One published case: with exact speculative decoding, an accuracy moved from 93.9% to 95.4% when only the draft window changed (AutoJudge's appendix). We expect it near zero in 32-bit.
 
-## 23 · Metric 2: speed per answer (Q2)
+## 22 · Metric 2: speed per answer (Q2)
 
 **They know.** A target pass; that relaxed answers can be longer.
 
@@ -367,9 +349,9 @@ every word of it will be defined in the next ten minutes.
 
 **If asked.** *And the draft's time?* It does not depend on the acceptance rule for a given block size, so comparing rules by target passes is fair. Wall-clock is reported as a secondary number, all rules in the same code.
 
-## 24 · The main figure of the study  *(take your time)*
+## 23 · The main figure of the study  *(take your time)*
 
-**They know.** Flip and noise floor (22); target passes (23).
+**They know.** Flip and noise floor (21); target passes (22).
 
 **Say.**
 - "This is the figure the whole study produces. It is a sketch; there is no data yet."
@@ -395,11 +377,11 @@ target's, divided by the number of problems.
 
 **If asked.**
 - *Why a sketch with these shapes?* We expect a curve to stay flat near the exact rule and to rise when the threshold loosens. If the real curves stay inside the grey band, the judges keep the answers: that is also a result.
-- *Why does the same figure come back on slide 27?* On purpose: there we add one point to it, the oracle.
+- *Why does the same figure come back on slide 26?* On purpose: there we add one point to it, the oracle.
 
-## 25 · Metric 3: which relaxed tokens caused the change (Q3)
+## 24 · Metric 3: which relaxed tokens caused the change (Q3)
 
-**They know.** Relaxed token (9); flip (19); AutoJudge's test (12).
+**They know.** Relaxed token (8); flip (18); AutoJudge's test (11).
 
 **Say.**
 - Take an answer that flipped. It contains some relaxed tokens, in order.
@@ -415,9 +397,9 @@ target's, divided by the number of problems.
 - *Is that new?* The test is not. Applying it to the accepted tokens of several judges, as an error analysis, is what we did not find.
 - *Cost?* A few completions per flipped answer, and only flipped answers.
 
-## 26 · Q4, first part: which signal knows that a mismatch is harmful?
+## 25 · Q4, first part: which signal knows that a mismatch is harmful?
 
-**They know.** AutoJudge's two stages (12); the signals of each judge (15, 16).
+**They know.** AutoJudge's two stages (11); the signals of each judge (14, 15).
 
 **Say.**
 - Read the "So far" line: the search gives reliable labels; every judge has to guess them.
@@ -430,16 +412,16 @@ target's, divided by the number of problems.
 
 **If asked.** *Is that not circular for AutoJudge's classifier?* It was trained on these labels, so it is evaluated only on problems kept apart.
 
-## 27 · Q4, second part: how far from a perfect judge?  *(take your time)*
+## 26 · Q4, second part: how far from a perfect judge?  *(take your time)*
 
-**They know.** The main figure (24); labels against classifier (12).
+**They know.** The main figure (23); labels against classifier (11).
 
 **Say.**
 - "You have seen this figure three slides ago. It is the same one, with one more point." Say it explicitly, so that nobody looks for a difference in the curves.
 - The new point is the oracle, in green. It is one more run: a judge that reads AutoJudge's labels instead of guessing them. It accepts every harmless mismatch and rejects every harmful one.
 - Nobody can use it in practice: the labels need the complete answer. It is a reference.
 - Where does it land? No more flips than the noise floor, and as many passes saved as these labels allow.
-- On slide 24 we read the figure vertically: at the same cost, who changes fewer answers. Here we read it horizontally: at the same damage, none, who saves more passes.
+- On slide 23 we read the figure vertically: at the same cost, who changes fewer answers. Here we read it horizontally: at the same damage, none, who saves more passes.
 - The open circle is the best a real judge does while staying at the noise floor. The distance from it to the green point is what a better judge could still gain.
 - Small gap: the judges are near their limit, and that is the result. Wide gap: a better acceptance rule is possible.
 
@@ -449,7 +431,7 @@ target's, divided by the number of problems.
 - *So AutoJudge is the oracle?* No. Its labels are; its classifier guesses them, and its threshold is set cautiously, so it also rejects many harmless mismatches.
 - *Is the oracle the true optimum?* No. It is the best under AutoJudge's definition of harmless and its greedy search.
 
-## 28 · Experimental grid
+## 27 · Experimental grid
 
 **Say.**
 - Two model pairs, a 1B drafting for an 8B as the main one.
@@ -461,18 +443,18 @@ target's, divided by the number of problems.
 
 **Must stay.** Seven rules, one main pair, one loop.
 
-## 29 · Code: what exists and what we reuse  *(can be shortened)*
+## 28 · Code: what exists and what we reuse  *(can be shortened)*
 
 **Say.** "Everything we need is public. Two rules need no training. AutoJudge released the labels of its search; SelfJudge released trained classifiers. No large model is retrained."
 
 **If asked.** *129 GB?* That is the size of AutoJudge's released files on Hugging Face (hidden states for training its classifier). We have not downloaded them yet.
 
-## 30 · Data, models and compute  *(can be shortened)*
+## 29 · Data, models and compute  *(can be shortened)*
 
 **Say.** Datasets are public. The Llama pair is the only one for which all the released material exists.
 The main grid is about 74,000 answers, of the order of 100 to 150 GPU-hours. "This is our estimate; we will check it on the first hundred problems."
 
-## 31 · Methodology: avoiding false comparisons
+## 30 · Methodology: avoiding false comparisons
 
 **Say.**
 - One loop of our own, in which a rule is only an acceptance function. The papers use different engines, so their speeds cannot be compared as published.
@@ -483,13 +465,13 @@ The main grid is about 74,000 answers, of the order of 100 to 150 GPU-hours. "Th
 
 **Must stay.** No measurement before each rule has reproduced a published number.
 
-## 32 · Step by step
+## 31 · Step by step
 
 **Say.** Read the bold words only: setup, reproduce, common loop, plug the rules, noise floor, main grid, explain, headroom, extend, robustness, write. Point out that steps 6, 7 and 8 answer Q1 to Q4 in order.
 
-## 33 · If Q4 shows room: a context-dependent threshold  *(can be skipped)*
+## 32 · If Q4 shows room: a context-dependent threshold  *(can be skipped)*
 
-**They know.** AutoJudge's threshold (12); "an acceptance is worth the tokens it unlocks" (5); the oracle gap (27).
+**They know.** AutoJudge's threshold (11); "an acceptance is worth the tokens it unlocks" (appendix, 35); the oracle gap (26).
 
 **Say.**
 - Read the "So far" line: AutoJudge uses the same threshold everywhere.
@@ -502,11 +484,11 @@ The main grid is about 74,000 answers, of the order of 100 to 150 GPU-hours. "Th
 
 **Must stay.** A method only if the gap to the oracle is wide, and judged with the metrics of the audit.
 
-## 34 · Expected outputs and risks
+## 33 · Expected outputs and risks
 
 **Say.** Outputs: the curves, the length inflation, the description of the harmful tokens, the judges against the oracle, and an open harness. Either result is useful: if the judges keep the answers, that is a validation nobody has published; if not, a finding. Then read the risks you find most likely: the effect is small; GSM8K is too easy; someone publishes first; a paper we have not read.
 
-## 35 · Summary
+## 34 · Summary
 
 **Say.** Read the two blocks. Then the four points to discuss: access to the DGX; which open-ended task; whether the supervisor knows a paper that already compares the answers of judges with the target's; where to publish.
 
@@ -514,23 +496,24 @@ The main grid is about 74,000 answers, of the order of 100 to 150 GPU-hours. "Th
 
 ## Appendix slides
 
+- **35 · How acceptance becomes speed.** The formula for the number of tokens per target pass, and why positions are not equivalent. It was in the main part and was moved here: the talk only needs its conclusion, which is now the first point of slide 5. Show it if someone asks how acceptance turns into speed, or before the threshold idea.
 - **36 · Reading list.** Sixteen papers; a filled dot marks the seven to read in full first.
 - **37 · The KL as a quadratic form.** For the question "why would a KL replace a judge?". The last sentence matters: it shows the two can carry the same information, not that they do.
 - **38 · The four independent studies.** For "has nobody compared these methods?". They compared mostly training-free rules, on scores and speed.
-- **39 · One round is the choice of a prefix.** The formal version of slide 33.
+- **39 · One round is the choice of a prefix.** The formal version of slide 32.
 
 ## Questions to expect
 
 | Question | Answer |
 |---|---|
-| Why does it matter if accuracy is the same? | See the three reasons under slide 19: an accuracy is too coarse to see a judge's effect, the compensation may vanish on harder tasks, and accuracy is only one property. |
-| Is AutoJudge the oracle? | No. Its offline labels are the reference; its classifier guesses them (slides 12 and 27). |
+| Why does it matter if accuracy is the same? | See the three reasons under slide 18: an accuracy is too coarse to see a judge's effect, the compensation may vanish on harder tasks, and accuracy is only one property. |
+| Is AutoJudge the oracle? | No. Its offline labels are the reference; its classifier guesses them (slides 11 and 26). |
 | What if nothing changes? | Then "judges keep the target's answer" is a result that has not been published for these methods. |
 | Why is GSM8K enough? | It is not: an independent study finds that the accuracy lost grows with difficulty (0.38 points on GSM8K, 6.67 on AIME). GSM8K is first because all released material is for it; harder tasks follow. |
 | Why target passes and not seconds? | Seconds depend on the engine and the GPU; the papers use different engines. Passes are comparable. Seconds are reported too, in one code base. |
 | Why not include Judge Decoding? | Neither code nor data is public; the later papers exclude it for the same reason. |
 | Are you sure nobody did this? | No. None of the papers we read does. Two still have to be read in full (ASD, MARS). It is listed as a risk, and we ask the supervisor. |
-| Will you propose a method? | Only if the gap to the oracle is wide (slide 33). |
+| Will you propose a method? | Only if the gap to the oracle is wide (slide 32). |
 | What does "relaxed" answers being longer mean? | With a tolerant rule the text drifts from the target's and tends to add reasoning; an independent study measured 1.54 times longer answers at the loosest settings. |
 
 ## Where each number on the slides comes from
@@ -541,36 +524,37 @@ repository or dataset page; **ours** = our own example or estimate.
 | Slide | Number or statement | Source | Status |
 |:-:|---|---|---|
 | 3 | checking a few tokens costs about one | Chen et al. 2023; Leviathan et al. 2023 | paper |
-| 5 | 3.69 and 4.2 | computed from the formula | ours (checked) |
-| 6 | "any unbiased algorithm cannot have fewer rejections" | Yin et al., NeurIPS 2024, Theorem 2 | paper |
-| 6 | GPT-4o: about 2 tokens; Wikipedia: about 3; reversed roles | Judge Decoding, Sec. 3.2 and Fig. 2 | paper |
-| 8 | EAGLE-3: 5.58×; 3.02×; 3.83× → 1.56× | EAGLE-3 Table 1 (13B chat model); Spec-Bench; FLy Sec. 3.2 (70B target) | paper |
-| 8 | 20 to 40 tokens per pass, about 6 with the exact rule | Judge Decoding 19.7 against 6.3; JuDi 30.55; AutoJudge over 40 | paper |
-| 11 | 19.7 against 6.3; 129 against 59 tokens/s; 500 examples; 16.4k; 86.6 → 80.4 | Judge Decoding, Table 1 and Sec. 4 | paper |
-| 12 | 65.6 s per problem; 90% recall; over 40 tokens for at most 1 point | AutoJudge, appendix, Sec. 3.3, Fig. 3 | paper |
-| 12 | 2,700 GPU-hours; 25.4% | JuDi, Sec. 3.2 (its measurements of AutoJudge) | paper |
-| 13 | 20 tokens; +2.2 tokens for −1.6 points; +23%, +46% | SelfJudge, Sec. 4 and Tables 1, 3 | paper |
-| 14 | 2.46× against 1.57×, 93 against 94; AIME24: 2.51×, 57 against 73; Lemma 1 | Pivot-aware SD, Table 1 and Sec. 3.2 | paper |
-| 15 | θ = 0.3, W = 6; 99%; 2.8× and 5.1×; no extra pass | FLy, abstract, Sec. 2 and Table 1 | paper |
-| 16 | 13.35 → 30.55 (about 1 point); 10.61 → 17.35 (about 2 points); the 0.9 condition; Theorem 4.1 | JuDi, Sec. 4 and 5.2 | paper |
-| 16 | the exact form of the rule (KL below τ) | JuDi, appendix algorithm | read through a summary, not verbatim |
-| 16 | venue EMNLP 2026 | JuDi's repository page | repo |
-| 19 | the 100-problem table | invented illustration | ours |
-| 19 | 0 to 2% accuracy, up to 13.6% flips | Dutta et al., NeurIPS 2024 | abstract |
-| 20 | 1.34× more tokens, 1.54× longer | Wang, Xu, Gu, Zhang 2026 | abstract |
-| 20 | the two quotations | Wang, Xu, Gu, Zhang 2026; Zhang et al. (IEEE S&P 2027) | paper |
-| 23 | the 100 / 150 token example | invented illustration | ours (checked) |
-| 28 | τ from 0.1 to 0.9 | JuDi, Table 1, 1B/8B pair | paper |
-| 29 | repositories and what they contain; 129 GB | the six pages, read on 2 December 2026 | repo |
-| 30 | 74k answers; 100 to 150 GPU-hours; 136 GPU-hours | 1,319 × 7 × 4 × 2; our estimate; 65.6 s × 7,473 problems | ours |
-| 33 | DIVERSED gains 3 points | DIVERSED, Table 1 (72.61% against 69.49%) | paper |
+| 5 | 3.7 and 2.4 tokens per pass (blocks of 5, acceptance 80% and 60%) | computed from the formula of appendix slide 35 | ours (checked) |
+| 5 | "any unbiased algorithm cannot have fewer rejections" | Yin et al., NeurIPS 2024, Theorem 2 | paper |
+| 5 | GPT-4o: about 2 tokens; Wikipedia: about 3; reversed roles | Judge Decoding, Sec. 3.2 and Fig. 2 | paper |
+| 7 | EAGLE-3: 5.58×; 3.02×; 3.83× → 1.56× | EAGLE-3 Table 1 (13B chat model); Spec-Bench; FLy Sec. 3.2 (70B target) | paper |
+| 7 | 20 to 40 tokens per pass, about 6 with the exact rule | Judge Decoding 19.7 against 6.3; JuDi 30.55; AutoJudge over 40 | paper |
+| 10 | 19.7 against 6.3; 129 against 59 tokens/s; 500 examples; 16.4k; 86.6 → 80.4 | Judge Decoding, Table 1 and Sec. 4 | paper |
+| 11 | 65.6 s per problem; 90% recall; over 40 tokens for at most 1 point | AutoJudge, appendix, Sec. 3.3, Fig. 3 | paper |
+| 11 | 2,700 GPU-hours; 25.4% | JuDi, Sec. 3.2 (its measurements of AutoJudge) | paper |
+| 12 | 20 tokens; +2.2 tokens for −1.6 points; +23%, +46% | SelfJudge, Sec. 4 and Tables 1, 3 | paper |
+| 13 | 2.46× against 1.57×, 93 against 94; AIME24: 2.51×, 57 against 73; Lemma 1 | Pivot-aware SD, Table 1 and Sec. 3.2 | paper |
+| 14 | θ = 0.3, W = 6; 99%; 2.8× and 5.1×; no extra pass | FLy, abstract, Sec. 2 and Table 1 | paper |
+| 15 | 13.35 → 30.55 (about 1 point); 10.61 → 17.35 (about 2 points); the 0.9 condition; Theorem 4.1 | JuDi, Sec. 4 and 5.2 | paper |
+| 15 | the exact form of the rule (KL below τ) | JuDi, appendix algorithm | read through a summary, not verbatim |
+| 15 | venue EMNLP 2026 | JuDi's repository page | repo |
+| 18 | the 100-problem table | invented illustration | ours |
+| 18 | 0 to 2% accuracy, up to 13.6% flips | Dutta et al., NeurIPS 2024 | abstract |
+| 19 | 1.34× more tokens, 1.54× longer | Wang, Xu, Gu, Zhang 2026 | abstract |
+| 19 | the two quotations | Wang, Xu, Gu, Zhang 2026; Zhang et al. (IEEE S&P 2027) | paper |
+| 22 | the 100 / 150 token example | invented illustration | ours (checked) |
+| 27 | τ from 0.1 to 0.9 | JuDi, Table 1, 1B/8B pair | paper |
+| 28 | repositories and what they contain; 129 GB | the six pages, read on 2 December 2026 | repo |
+| 29 | 74k answers; 100 to 150 GPU-hours; 136 GPU-hours | 1,319 × 7 × 4 × 2; our estimate; 65.6 s × 7,473 problems | ours |
+| 32 | DIVERSED gains 3 points | DIVERSED, Table 1 (72.61% against 69.49%) | paper |
+| 35 | 3.69 and 4.2 tokens per pass | computed from the formula | ours (checked) |
 | 38 | 0.38 and 6.67 points; 0.74 and 0.90 | Wang, Zhou et al. 2026; Zhang et al. | paper |
 
 ## To check yourselves before the meeting
 
-- The cells of the table on slide 18 come from our reading of the six papers, partial for some. Skim the
+- The cells of the table on slide 17 come from our reading of the six papers, partial for some. Skim the
   evaluation section of each before defending a blank cell.
-- Slide 14, "the losses add up", and slide 13, "biased against the draft's token", are our own analysis, not
+- Slide 13, "the losses add up", and slide 12, "biased against the draft's token", are our own analysis, not
   statements of the papers.
 - The released AutoJudge files were not downloaded: check that they contain what the ranking of the signals
   and the oracle need (the texts and positions of the mismatches, not only hidden states). If not, the search

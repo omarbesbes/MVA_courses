@@ -175,39 +175,14 @@ The output is \textbf{exactly} the text the target would have written alone, obt
 \textbf{With sampling}: accept $d_i$ with probability $\min\big(1,p_i(d_i)/q_i(d_i)\big)$. The guarantee then holds for the output distribution, and a drafted token is accepted with probability $1-\TV(p_i,q_i)$: \textbf{as often as the two models agree}
 \where{($q_i$: the draft's distribution; $\TV$: total variation distance).}
 \end{frame}
-
-\begin{frame}{One rejection ends the block}
-Let $\alpha_j$ be the probability that the $j$-th drafted token is accepted, given that the previous ones were. The mean number of tokens written per target pass is
-\[
-E\;=\;1+\sum_{k=1}^{\gamma}P_k,\qquad P_k=\prod_{j\le k}\alpha_j ,
-\]
-\where{$P_k$ is the probability that the first $k$ tokens are all accepted, and the extra $1$ is the token the target always adds (the correction at the first rejection, or a bonus token if all are accepted).} The target alone writes one token per pass, so $E$ is the speed-up we would get if the draft model were free.
-\begin{columns}[c]
-\begin{column}{0.47\textwidth}
-\textbf{Example}: $\alpha_j=0.8$, $\gamma=5$
-\[
-E=1+0.8+0.64+0.51+0.41+0.33\approx3.69 .
-\]
-Raising \emph{only} $\alpha_1$ to $0.95$ gives $E\approx4.2$.
-\end{column}
-\begin{column}{0.5\textwidth}
-\begin{block}{Consequence: positions are not equivalent}
-\[
-\frac{\partial E}{\partial\alpha_t}=P_{t-1}\,T_t,\qquad T_t=1+\alpha_{t+1}T_{t+1},
-\]
-\where{$P_{t-1}$ is the probability of reaching $t$ and $T_t$ the tokens unlocked by accepting $t$.} An acceptance is worth the tokens it unlocks.
-\end{block}
-\end{column}
-\end{columns}
-\end{frame}
-
 % ============================================================
 \section{The ceiling}
 % ============================================================
 
 \begin{frame}{Exact decoding has a ceiling}
-\sofar{the exact rule returns the target's own text; the more often the two models agree, the more tokens each target pass yields.}
+\sofar{the exact rule returns the target's own text, and a drafted token is accepted as often as the two models agree.}
 \begin{itemize}
+\item \textbf{Speed is agreement.} One rejection ends the block, so the number of tokens gained per target pass depends on how often the draft is accepted. With blocks of 5 tokens: about 3.7 tokens per pass if each token is accepted 80\% of the time, 2.4 at 60\%.
 \item \textbf{Optimality}: no rule that preserves the target's output accepts more often. Yin et al.\ (2024): ``any unbiased algorithm cannot have fewer rejections''.
 \item \textbf{Empirical evidence} (Judge Decoding, 2025):
   \begin{itemize}
@@ -861,6 +836,31 @@ An \textbf{answer-level audit} of the judges (FLy, JuDi, AutoJudge, SelfJudge, a
 \appendix
 \section*{Appendix}
 % ============================================================
+
+\begin{frame}{Appendix: how acceptance becomes speed}
+Let $\alpha_j$ be the probability that the $j$-th drafted token is accepted, given that the previous ones were. The mean number of tokens written per target pass is
+\[
+E\;=\;1+\sum_{k=1}^{\gamma}P_k,\qquad P_k=\prod_{j\le k}\alpha_j ,
+\]
+\where{$P_k$ is the probability that the first $k$ tokens are all accepted, and the extra $1$ is the token the target always adds (the correction at the first rejection, or a bonus token if all are accepted).} The target alone writes one token per pass, so $E$ is the speed-up we would get if the draft model were free.
+\begin{columns}[c]
+\begin{column}{0.47\textwidth}
+\textbf{Example}: $\alpha_j=0.8$, $\gamma=5$
+\[
+E=1+0.8+0.64+0.51+0.41+0.33\approx3.69 .
+\]
+Raising \emph{only} $\alpha_1$ to $0.95$ gives $E\approx4.2$.
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{block}{Consequence: positions are not equivalent}
+\[
+\frac{\partial E}{\partial\alpha_t}=P_{t-1}\,T_t,\qquad T_t=1+\alpha_{t+1}T_{t+1},
+\]
+\where{$P_{t-1}$ is the probability of reaching $t$ and $T_t$ the tokens unlocked by accepting $t$.} An acceptance is worth the tokens it unlocks.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
 
 \begin{frame}{Appendix: reading list (16 papers, $\bullet$ = read in full first)}
 \begin{columns}[T]
