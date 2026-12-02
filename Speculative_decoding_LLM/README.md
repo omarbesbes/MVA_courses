@@ -19,10 +19,11 @@ they work offline.
 | `05_reasoning.html` | Lossy III — speculating on reasoning steps (reward-guided speculative decoding, SpecReason, Lookahead Reasoning…), token-level routing between a small and a large model, and the border with cascades |
 | `06_practice.html` | Beyond text (images, actions, speech), how to read a speed-up and evaluate a lossy method, what “lossless” means on real hardware, the lossy options of serving software, risks (safety, watermarks, side channels, attacks on speed), a decision guide, open problems |
 
-`slides/tutor_presentation.pdf` is the presentation for the tutor (22 slides and 3 backup slides, Beamer theme
-Frankfurt): what the literature says, through a reading list of 16 papers, then the proposed methodology. Its
-source is one LaTeX file, `slides/tutor_presentation.tex` (`pdflatex`, twice; or Overleaf); names and date are
-set in its first lines.
+`slides/tutor_presentation.pdf` is the presentation for the supervisor (35 slides and 4 appendix slides, in
+H. Guermazi's Beamer style, theme Frankfurt): background, the six judges, the gap, the proposed audit, resources
+and plan. Its source is one LaTeX file, `slides/tutor_presentation.tex` (pdfLaTeX, XeLaTeX or tectonic).
+`slides/SPEAKER_NOTES.md` is to be read while presenting: for each slide, what the listener already knows, what
+to say, the point to retain, likely questions, and where each number comes from.
 
 `PROJECT_DIRECTION.md` is the decision document for the research project: the options, how to choose, the
 directive for the team and what to present to the tutor.

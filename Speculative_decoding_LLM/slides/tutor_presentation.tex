@@ -1,966 +1,954 @@
-% =====================================================================
-%  Lossy speculative decoding: what the literature measures,
-%  and what we propose to measure.   Presentation to the tutor.
-%
-%  Beamer, theme Frankfurt.
-%  Compile:  pdflatex tutor_presentation.tex   (run twice)
-%  Overleaf: upload this single file, compiler = pdfLaTeX.
-% =====================================================================
-\documentclass[aspectratio=169,11pt,t]{beamer}
+% ============================================================
+%  Do judges keep the target's answer?
+%  Final deck for the supervisor: bibliography, then proposed study.
+%  Style: H. Guermazi's Frankfurt setup (Slides_Encadrante_Judges.tex).
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+%  Speaker notes: SPEAKER_NOTES.md (same folder).
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
 
-%% ==================== EDIT THESE LINES ===============================
-\newcommand{\AuthorOne}{Omar Besbes}
-\newcommand{\AuthorTwo}{Second author}        % <- teammate's name
-\newcommand{\TutorName}{name of the tutor}    % <- tutor
-\newcommand{\TalkDate}{December 2026}
-\newcommand{\Course}{MVA research project}
-%% =====================================================================
-
-\usetheme{Frankfurt}
-
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{microtype}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
 \usepackage{amsmath,amssymb}
-\usepackage{booktabs,array,tabularx}
-\usepackage[noend]{algpseudocode}
-\algrenewcommand\textproc{\texttt}   % function names in typewriter
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
 \usepackage{tikz}
-\usetikzlibrary{positioning,shapes.geometric,decorations.pathreplacing}
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
 
-% Symbols typed directly in this file
-\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
-\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
-\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
-\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
-\DeclareUnicodeCharacter{2248}{\ensuremath{\approx}}
-\DeclareUnicodeCharacter{2260}{\ensuremath{\neq}}
-
-% ---------- adjustments to the theme ----------------------------------
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
 \setbeamertemplate{navigation symbols}{}
-\setbeamersize{text margin left=8mm,text margin right=8mm}
-% frame number in the bottom right corner
-\setbeamertemplate{footline}{\hfill{\fontsize{6.5}{8}\selectfont\color{gray}%
-  \ifnum\insertframenumber>0 \insertframenumber\fi\hspace*{3mm}}\vspace*{1.2mm}}
-% a little less empty space under the frame title
-\addtobeamertemplate{frametitle}{}{\vspace*{-2.2mm}}
-\hfuzz=3pt
-\pdfstringdefDisableCommands{\def\translate#1{#1}}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
 
-% ---------- small helpers ---------------------------------------------
-\newcommand{\sep}{\textperiodcentered}
-\newcommand{\hl}[1]{\textbf{\structure{#1}}}          % a term being defined
-\newcommand{\tok}[1]{\texttt{#1}}                     % a token
-\newcommand{\yes}{\textcolor{green!50!black}{\checkmark}}
-\newcommand{\no}{\textcolor{red}{$\times$}}
-\newcommand{\src}[1]{\par\vspace{1.2mm}{\fontsize{6.5}{8.2}\selectfont\color{gray}#1\par}}   % sources
-\newcommand{\takeaway}[2][]{\begin{block}{#1}\small #2\end{block}}                           % the point of the slide
-\newcolumntype{C}{>{\centering\arraybackslash}p{12mm}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{D_{\mathrm{KL}}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\flaw}[1]{\textcolor{rouge}{\textbf{Flaw:}} #1}
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\tok}[1]{\texttt{#1}}
+\newcommand{\Ans}{\textsc{Ans}}
+\DeclareMathOperator*{\argmax}{arg\,max}
 % reading list: mark, authors, title, venue
-\newcommand{\rf}[4]{%
-  {\noindent\hangindent=3.2mm\hangafter=1\makebox[3.2mm][l]{#1}#2. \textit{#3.} {\color{gray}#4}\par\vspace{0.5mm}}}
-\newcommand{\full}{$\bullet$}
-\newcommand{\skim}{$\circ$}
-\newcommand{\rhead}[1]{{\fontsize{6.2}{7.5}\selectfont\bfseries\structure{\MakeUppercase{#1}}\par\vspace{0.7mm}}}
+\newcommand{\rf}[4]{{\noindent\hangindent=3mm\hangafter=1\makebox[3mm][l]{#1}#2. \textit{#3.} {\color{black!60}#4}\par\vspace{0.4mm}}}
+\newcommand{\rhead}[1]{{\scriptsize\bfseries\color{bleu}\MakeUppercase{#1}\par\vspace{0.5mm}}}
 
-% sketch used for WP1 (argument 0) and for WP3 (argument 1)
-\newcommand{\sketch}[1]{%
-\begin{tikzpicture}[>=stealth, x=1mm, y=0.88mm, font=\footnotesize]
-  \draw[->] (0,0) -- (58,0);
-  \draw[->] (0,0) -- (0,36);
-  \node[anchor=south west, inner sep=1pt] at (0,37) {answers that differ from the target's (\%)};
-  \draw[dashed] (0,4) -- (50,4) node[right] {noise floor};
-  \draw[thick, blue] (2.7,2) .. controls (19.8,2.6) and (32.4,9) .. (46.8,31) node[right] {rule A};
-  \draw[thick, red] (2.7,2) .. controls (12.6,3) and (25.2,14) .. (36,33) node[above] {rule B};
-  \fill (2.7,2) circle (0.8);
-  \node[anchor=north] at (3.5,-0.8) {exact};
-  \ifnum#1=0
-    \draw[densely dotted] (21.6,0) -- (21.6,24) node[above] {equal cost};
-    \fill[blue] (21.6,6.2) circle (0.8);
-    \fill[red] (21.6,13.3) circle (0.8);
-    \node[anchor=north east] at (58,-0.8) {fewer target passes per answer};
-  \else
-    \fill[blue] (15.84,3.95) circle (0.8);
-    \fill (42.3,2) circle (0.8);
-    \node[anchor=south] at (42.3,4.6) {oracle};
-    \draw[densely dotted] (15.84,3.95) -- (15.84,-5.5);
-    \draw[densely dotted] (42.3,2) -- (42.3,-5.5);
-    \draw[<->] (15.84,-5) -- (42.3,-5) node[midway, below] {gap, in target passes};
-    \node[anchor=north east] at (58,-10) {fewer target passes per answer};
-  \fi
+% the main figure of the study; argument 0: plain, 1: with the oracle point
+\newcommand{\mainfig}[1]{%
+\begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm,ar/.style={-{Stealth[length=1.6mm]},thick}]
+\fill[black!8] (0,0) rectangle (58,4);
+\node[anchor=east,black!65] at (57.5,2) {noise floor};
+\draw[ar] (0,0) -- (62,0);
+\draw[ar] (0,0) -- (0,34);
+\node[anchor=south west] at (-1,34) {$\mathrm{Flip}$: answers changed (\%)};
+\draw[very thick,bleu] (2,2) .. controls (20,2.6) and (34,9) .. (50,29) node[right] {judge A};
+\draw[very thick,orange] (2,2) .. controls (13,3) and (26,14) .. (38,31) node[above] {judge B};
+\fill (2,2) circle (0.9);
+\node[anchor=north west] at (0,-1) {exact rule};
+\ifnum#1=0
+  \node[anchor=north east] at (62,-1) {target passes saved (\%)};
+  \draw[densely dotted,thick] (24,0) -- (24,24) node[above] {same cost};
+  \fill[bleu] (24,5.1) circle (0.9);
+  \fill[orange] (24,12.3) circle (0.9);
+\else
+  \node[anchor=north east,align=right] at (62,-1) {target passes\\saved (\%)};
+  \fill[bleu] (17,3.6) circle (0.9);
+  \fill[vert] (41,2) circle (1.1);
+  \node[anchor=south,vert!70!black] at (41,4.4) {\textbf{oracle}};
+  \draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]},thick] (17,-5.5) -- (41,-5.5) node[midway,below] {gap};
+  \draw[densely dotted] (17,3.6) -- (17,-6.5);
+  \draw[densely dotted] (41,2) -- (41,-6.5);
+\fi
 \end{tikzpicture}}
 
-\title{Do judges keep the target's answer?}
-\subtitle{Lossy speculative decoding for LLMs:\\ what the literature measures, and what we propose to measure}
-\author{\AuthorOne \and \AuthorTwo}
-\institute{\Course\\[1mm] Tutor: \TutorName}
-\date{\TalkDate}
+\title[Do judges keep the target's answer?]{Do judges keep the target's answer?}
+\subtitle{Judges in lossy speculative decoding:\\what the literature measures, and the audit we propose}
+\author[O. Besbes, H. Guermazi]{Omar Besbes \and Houssem Guermazi}
+\institute{CentraleSup\'elec, MICS laboratory\\Research project supervised by C. Hudelot}
+\date{December 2026}
 
 \begin{document}
 
-% =====================================================================
-\begin{frame}[c,noframenumbering]
-  \titlepage
+\begin{frame}
+\titlepage
 \end{frame}
 
-% =====================================================================
-\section{Overview}
 \begin{frame}{The talk in one slide}
-  \begin{enumerate}
-    \setlength{\itemsep}{2.4mm}
-    \item \textbf{Exact speculative decoding is capped.}\\
-      {\small A small model drafts, the large model verifies in one pass and keeps what it agrees with. The
-       speed-up is bounded by how often the two models agree.}
-    \item \textbf{Judges lift the cap by accepting mismatches that “do not matter”.}\\
-      {\small Six methods since 2025. The first needed labels written by people; the latest two need no
-       training at all.}
-    \item \textbf{They are evaluated by speed and task accuracy.}\\
-      {\small None of the papers we read checks, answer by answer and at equal cost, whether the answer is
-       still the one the large model would have given.}
-  \end{enumerate}
-  \vfill
-  \takeaway[Proposal]{Measure that under one protocol, find which signal predicts it, and let one number decide
-    whether a new method is worth building.}
+\begin{block}{In plain words}
+A large language model writes slowly, one token at a time. \textbf{Speculative decoding} lets a small model write ahead while the large one only checks. Recent methods, the \textbf{judges}, make this check more tolerant in order to go faster. They are evaluated on \textbf{speed} and on \textbf{a benchmark score}. Nobody measures whether the answers are still \textbf{the ones the large model would have given}, nor which tolerated tokens changed them.
+\end{block}
+\vspace{2mm}
+\begin{enumerate}
+\item \textbf{Background}: speculative decoding, and why its exact form has a ceiling.
+\item \textbf{The judges}: six methods that relax the check, with \alert{one major flaw each}.
+\item \textbf{The gap} they all share.
+\item \textbf{Our study}: an audit of the judges, answer by answer, under one protocol.
+\item \textbf{Resources and plan}.
+\end{enumerate}
 \end{frame}
 
-% =====================================================================
-\section{Speculative decoding}
-\begin{frame}{A small model drafts, the large model checks}
-  \begin{center}
-  \begin{tikzpicture}[>=stealth, node distance=11mm, font=\small,
-      box/.style={draw, rectangle, align=center, minimum height=9mm, inner xsep=2.5mm}]
-    \node[box] (d) {drafter $q$ (small)\\proposes $\gamma$ tokens};
-    \node[box, right=of d] (v) {target $p$ (large)\\scores them in \emph{one} pass};
-    \node[box, right=of v] (a) {keep the accepted prefix,\\correct the first rejection};
-    \draw[->] (d) -- (v);
-    \draw[->] (v) -- (a);
-    \draw[->] (a.south) -- ++(0,-3mm) -| (d.south);
-  \end{tikzpicture}
+% ============================================================
+\section{Background}
+% ============================================================
 
-  \vspace{3mm}
-  {\small
-  \begin{tabular}{lccccc}
-    \toprule
-    after ``\tok{... so she has}'' & 1 & 2 & 3 & 4 & 5\\
-    \midrule
-    drafted by $q$ & \tok{3} & $\times$ & \tok{4} & \tok{=} & \tok{13}\\
-    first choice of $p$ & \tok{3} & $\times$ & \tok{4} & \tok{=} & \tok{12}\\
-    accepted? & \yes & \yes & \yes & \yes & \no\\
-    \bottomrule
-  \end{tabular}}
-  \end{center}
-  \vspace{1mm}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.49\textwidth}
-      {\footnotesize\textbf{Exact rule.} Accept a drafted token $x$ with probability $\min\bigl(1,\,p(x)/q(x)\bigr)$;
-       otherwise resample from what is left of $p$. The output follows the target's distribution
-       \textbf{exactly}.\par}
-    \end{column}
-    \begin{column}{0.47\textwidth}
-      {\footnotesize\textbf{Greedy decoding (our setting).} Accept if and only if the drafted token is the
-       target's first choice. A position where it is not is a \hl{mismatch}. Here: 5 tokens for one pass of the
-       target.\par}
-    \end{column}
-  \end{columns}
-  \vfill
-  \src{Leviathan, Kalman, Matias, ICML 2023 \sep\ Chen et al., 2023 (speculative sampling)}
+\begin{frame}{Why generation is slow, and the idea of speculative decoding}
+\begin{itemize}
+\item An LLM writes \textbf{one token per forward pass} (one full run through the network), and each token needs the previous ones.
+\item \textbf{Key fact}: \emph{checking} several tokens that are already written costs about the same time as writing one. The pass is limited by reading the weights from memory, not by arithmetic.
+\item Speculative decoding (Leviathan et al.\ 2023, Chen et al.\ 2023):
+  \begin{itemize}
+  \item a small \textbf{draft} model proposes a block of $\gamma$ tokens, quickly and one after the other;
+  \item the large \textbf{target} model checks them \textbf{all in one pass}.
+  \end{itemize}
+\end{itemize}
+\vspace{1mm}
+\centering
+\begin{tikzpicture}[font=\small,
+  tok/.style={draw,minimum width=11mm,minimum height=5mm,inner sep=1pt},
+  ar/.style={-{Stealth[length=1.6mm]},thick}]
+\node[left] at (-0.5,0) {draft:};
+\foreach \i/\w in {0/\tok{3},1/$\times$,2/\tok{4},3/\tok{=},4/\tok{13},5/\tok{apples}} \node[tok,fill=orange!15] (d\i) at (\i*1.25,0) {\w};
+\draw[ar,orange] (-0.4,-0.45) -- (6.7,-0.45) node[right,font=\scriptsize]{sequential, cheap};
+\node[left] at (-0.5,-1.3) {target:};
+\foreach \i/\c/\s in {0/vert/\checkmark,1/vert/\checkmark,2/vert/\checkmark,3/vert/\checkmark,4/rouge/$\times$,5/black!30/{}} \node[tok,draw=\c,very thick] (t\i) at (\i*1.25,-1.3) {\s};
+\draw[decorate,decoration={brace,mirror,amplitude=4pt}] (-0.55,-1.7) -- (6.8,-1.7) node[midway,below=4pt,font=\scriptsize]{one parallel pass};
+\node[right,font=\scriptsize,align=left] at (7.3,-1.3) {4 tokens accepted,\\+ 1 corrected (\tok{12}),\\for 1 target pass};
+\end{tikzpicture}
+
+\vspace{1mm}
+{\footnotesize\color{black!65}Running example. Question: ``Anna has 3 boxes of 4 apples. How many apples?'' Text so far: ``Thus she has''.\par}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Exactness caps the speed-up}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.45\textwidth}
-      \begin{tikzpicture}
-        \begin{axis}[
-          width=64mm, height=49mm, font=\footnotesize,
-          xmin=0.5, xmax=0.95, ymin=0, ymax=9,
-          xlabel={acceptance probability $\alpha$},
-          ylabel={tokens per target pass},
-          grid=major, legend pos=north west, legend cell align=left]
-          \addplot[blue, thick, domain=0.5:0.95, samples=60] {(1-x^6)/(1-x)};
-          \addlegendentry{$\gamma=5$}
-          \addplot[red, thick, dashed, domain=0.5:0.95, samples=60] {(1-x^11)/(1-x)};
-          \addlegendentry{$\gamma=10$}
-        \end{axis}
-      \end{tikzpicture}
-    \end{column}
-    \begin{column}{0.52\textwidth}
-      \small
-      \textbf{Acceptance is model agreement.} A drafted token survives with probability
-      $\alpha = 1-\operatorname{TV}(p,q)$, and “any unbiased algorithm cannot have fewer rejections”.\par
-      \vspace{2mm}
-      \textbf{A better drafter raises $\alpha$, at a price.} EAGLE-3 trains a drafting head for each target:
-      5.58× in its own table, 3.02× when measured by Spec-Bench, and 3.83× → 1.56× outside its training
-      domain.\par
-      \vspace{2mm}
-      \textbf{Good drafts are still thrown away.} With GPT-4o drafting for a 405B Llama, “roughly two” tokens
-      pass before the first rejection.\par
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway{The lever that remains is verification itself: accept tokens that the exact rule rejects. The output
-    is no longer guaranteed to be the target's: \textbf{lossy} speculative decoding.}
-  \src{Curve: $(1-\alpha^{\gamma+1})/(1-\alpha)$ (Leviathan et al.) \sep\ Yin et al., NeurIPS 2024 \sep\ EAGLE-3; Spec-Bench; FLy \sep\ Judge Decoding}
+\begin{frame}{The exact rule: the same text as the target alone}
+\sofar{a small draft model proposes a block of tokens; the large target checks the block in one pass.}
+\textbf{The rule, in greedy decoding (our setting).} The target's \emph{choice} at a position is its most probable token. A drafted token $d_i$ is accepted iff it is that choice:
+\[
+d_i=\argmax p_i ,
+\]
+\where{$p_i$ is the target's next-token distribution at position $i$ of the block.}
+
+At the first rejection, the target's own token is written instead and the rest of the block is thrown away. A position where the drafted token is not the target's choice is called a \alert{mismatch}.
+\begin{block}{Guarantee (Leviathan et al., Chen et al.)}
+The output is \textbf{exactly} the text the target would have written alone, obtained in fewer target passes.
+\end{block}
+\textbf{With sampling}: accept $d_i$ with probability $\min\big(1,p_i(d_i)/q_i(d_i)\big)$. The guarantee then holds for the output distribution, and a drafted token is accepted with probability $1-\TV(p_i,q_i)$: \textbf{as often as the two models agree}
+\where{($q_i$: the draft's distribution; $\TV$: total variation distance).}
 \end{frame}
 
-% =====================================================================
+\begin{frame}{One rejection ends the block}
+Let $\alpha_j$ be the probability that the $j$-th drafted token is accepted, given that the previous ones were. The mean number of tokens written per target pass is
+\[
+E\;=\;1+\sum_{k=1}^{\gamma}P_k,\qquad P_k=\prod_{j\le k}\alpha_j ,
+\]
+\where{$P_k$ is the probability that the first $k$ tokens are all accepted, and the extra $1$ is the token the target always adds (the correction at the first rejection, or a bonus token if all are accepted).} The target alone writes one token per pass, so $E$ is the speed-up we would get if the draft model were free.
+\begin{columns}[c]
+\begin{column}{0.47\textwidth}
+\textbf{Example}: $\alpha_j=0.8$, $\gamma=5$
+\[
+E=1+0.8+0.64+0.51+0.41+0.33\approx3.69 .
+\]
+Raising \emph{only} $\alpha_1$ to $0.95$ gives $E\approx4.2$.
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{block}{Consequence: positions are not equivalent}
+\[
+\frac{\partial E}{\partial\alpha_t}=P_{t-1}\,T_t,\qquad T_t=1+\alpha_{t+1}T_{t+1},
+\]
+\where{$P_{t-1}$ is the probability of reaching $t$ and $T_t$ the tokens unlocked by accepting $t$.} An acceptance is worth the tokens it unlocks.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{The ceiling}
+% ============================================================
+
+\begin{frame}{Exact decoding has a ceiling}
+\sofar{the exact rule returns the target's own text; the more often the two models agree, the more tokens each target pass yields.}
+\begin{itemize}
+\item \textbf{Optimality}: no rule that preserves the target's output accepts more often. Yin et al.\ (2024): ``any unbiased algorithm cannot have fewer rejections''.
+\item \textbf{Empirical evidence} (Judge Decoding, 2025):
+  \begin{itemize}
+  \item GPT-4o drafting for Llama-405B: about \textbf{2 tokens} accepted before the first rejection, although its answers are excellent;
+  \item high-quality human text (Wikipedia summaries) is rejected as early: about 3 tokens;
+  \item swapping roles (405B drafts for 8B) does not raise acceptance.
+  \end{itemize}
+\end{itemize}
+\begin{alertblock}{Diagnosis}
+Exact verification judges \textbf{alignment} with the target, not the \textbf{quality} of the token.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{What exact verification throws away}
+Same question. Alone, the target would start its answer with ``\tok{Thus she has 3 $\times$ 4 = 12}''. The draft proposes:
+\vspace{1mm}
+\begin{center}
+\small
+\begin{tabular}{@{}l*{8}{c}l@{}}
+\toprule
+position & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & kept\\
+\midrule
+draft & \textcolor{rouge}{\tok{So}} & \tok{she} & \tok{has} & \tok{3} & $\times$ & \tok{4} & \tok{=} & \tok{12} & \\
+target's choice & \textcolor{rouge}{\tok{Thus}} & \tok{she} & \tok{has} & \tok{3} & $\times$ & \tok{4} & \tok{=} & \tok{12} & \\
+\midrule
+exact rule & $\times$ & -- & -- & -- & -- & -- & -- & -- & 1 token (\tok{Thus})\\
+a tolerant rule & ($\checkmark$) & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & 8 tokens\\
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{1mm}
+\begin{itemize}
+\item Position 1 is a mismatch. The exact rule stops there and throws away seven tokens that were right.
+\item A tolerant rule keeps them: the wording differs, the answer does not. This mismatch is \textbf{harmless}.
+\item But \tok{13} where the target writes \tok{12} is a mismatch too, and a \textbf{harmful} one: it must still be rejected.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Our route: relax the verification}
+\begin{itemize}
+\item \textbf{First way out: a better draft model.} EAGLE-3 trains a drafting head for each target: 5.58$\times$ in its own table, 3.02$\times$ in an independent benchmark, 3.83$\times\to$ 1.56$\times$ outside its training domain. But the test stays exact: a good token that is not the target's choice is still rejected.
+\item \textbf{Second way out, ours: change the test itself.} Accept a token that differs from the target's choice when it is harmless.
+\end{itemize}
+\vspace{1mm}
+\begin{block}{The judges (2025 to 2026)}
+\begin{itemize}
+\item keep a token that is ``different but harmless'';
+\item 20 to 40 tokens accepted per target pass (about 6 with exact verification in Judge Decoding's setting);
+\item at the price of the guarantee: the output is no longer exactly the target's. This is \textbf{lossy} speculative decoding.
+\end{itemize}
+\end{block}
+The question every judge must answer: \alert{which mismatches can be accepted without hurting the answer?}
+\end{frame}
+
+% ============================================================
 \section{Judges}
-\begin{frame}{Going lossy: three families of methods}
-  \vspace{1mm}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.31\textwidth}
-      \begin{block}{Distribution rules}
-        \parbox[t][31mm][t]{\linewidth}{\raggedright\small
-          Accept a drafted token that is plausible enough under the target.\par\vspace{2.2mm}
-          {\footnotesize\color{darkgray}Token level. For example: lenience, typical acceptance, fuzzy SD,
-           ASD.\par}}
-      \end{block}
-    \end{column}
-    \begin{column}{0.31\textwidth}
-      \begin{block}{Judges: our focus}
-        \parbox[t][31mm][t]{\linewidth}{\raggedright\small
-          At a mismatch, a classifier or a signal decides whether the difference is harmless.\par\vspace{2.2mm}
-          {\footnotesize\color{darkgray}Token level. Judge Decoding, AutoJudge, SelfJudge, Pivot-aware SD, FLy,
-           JuDi.\par}}
-      \end{block}
-    \end{column}
-    \begin{column}{0.31\textwidth}
-      \begin{block}{Steps and routing}
-        \parbox[t][31mm][t]{\linewidth}{\raggedright\small
-          Verify a whole reasoning step, or let the small model write some parts unchecked.\par\vspace{2.2mm}
-          {\footnotesize\color{darkgray}Step level. For example: RSD, SpecReason, Lookahead Reasoning.\par}}
-      \end{block}
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway[Why judges]{They make the strongest claim: this token is not the target's, yet the answer will not
-    change.}
-  \src{The same relaxation exists for images, speech and robot actions; we stay with text.}
+% ============================================================
+
+\begin{frame}{One template for all judges}
+\sofar{a mismatch is a drafted token that is not the target's choice; some mismatches are harmless, some change the answer.}
+All judges keep the draft model, the target and the parallel pass. They change \textbf{only the acceptance test}. For each drafted token $d_i$:
+\[
+\boxed{\ \text{keep}_i\;=\;c_i\ \lor\ J_i\ }
+\]
+\where{$c_i\in\{0,1\}$ is the verdict of the exact rule ($1$ = accepted), $J_i\in\{0,1\}$ is the verdict of the \textbf{judge} ($1$ = ``this token is harmless''), and $\lor$ is the logical OR. As before, the block is kept up to the first token with $\text{keep}_i=0$.}
+\begin{itemize}
+\item Because of the OR, a judge can only \textbf{rescue} tokens that the exact rule rejects.
+\item What distinguishes the methods: \textbf{which signal} $J_i$ looks at, and \textbf{where its training labels come from}.
+\item A token with $c_i=0$ and $J_i=1$ is a \textbf{relaxed token}: it is in the answer only because of the judge. These are the tokens our study tracks.
+\end{itemize}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Exact verification throws away drafts that are right}
-  \vspace{1mm}
-  \begin{center}
-  {\small
-  \begin{tabular}{l*{8}{c}l}
-    \toprule
-    position & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & kept\\
-    \midrule
-    draft & \textcolor{red}{\tok{So}} & \tok{she} & \tok{has} & \tok{3} & $\times$ & \tok{4} & \tok{=} & \tok{12} & \\
-    target's first choice & \textcolor{red}{\tok{Thus}} & \tok{she} & \tok{has} & \tok{3} & $\times$ & \tok{4} & \tok{=} & \tok{12} & \\
-    \midrule
-    exact rule & \no & -- & -- & -- & -- & -- & -- & -- & 1 token\\
-    a judge & (\yes) & \yes & \yes & \yes & \yes & \yes & \yes & \yes & 8 tokens\\
-    \bottomrule
-  \end{tabular}}
-  \end{center}
-  \vspace{-1mm}
-  {\footnotesize\color{darkgray}Illustration. (\yes): a mismatch that the judge accepts. --: drafted tokens that
-   are thrown away.\par}
-  \vspace{2.5mm}
-  {\small The first mismatch ends the round, even when it is only a choice of words. A \hl{judge} decides, at
-   each mismatch, whether it is harmless. But \tok{= 13} where the target writes \tok{= 12} changes the answer
-   and must still be rejected.\par}
-  \vfill
-  \takeaway{The whole difficulty: tell a harmless mismatch from a harmful one, cheaply enough to do it inside the
-    decoding loop.}
-  \src{Motivation and measurement (GPT-4o drafting for Llama-3.1-405B): Bachmann et al., Judge Decoding, ICLR 2025}
+\begin{frame}{The story: who decides that a mismatch is harmless?}
+\centering
+\begin{tikzpicture}[font=\small,node distance=6mm and 15mm,
+  m/.style={draw,rounded corners=2pt,align=center,inner sep=3pt,minimum width=3.0cm,minimum height=10mm},
+  tr/.style={m,fill=bleu!8},fr/.style={m,fill=vert!10},
+  ar/.style={-{Stealth[length=1.8mm]},thick,black!60},
+  lab/.style={font=\scriptsize,black!70,align=center}]
+\node[tr] (jd) {Judge Decoding\\ \scriptsize ICLR 2025: a human};
+\node[tr,right=of jd] (aj) {AutoJudge\\ \scriptsize NeurIPS 2025: the final answer};
+\node[tr,right=of aj] (sj) {SelfJudge\\ \scriptsize ICML 2026: the likelihood};
+\node[tr,below=10mm of aj] (pad) {Pivot-aware SD\\ \scriptsize 2025: Monte Carlo utility};
+\node[fr,below=10mm of jd] (fly) {FLy\\ \scriptsize ICLR 2026: training-free};
+\node[fr,below=10mm of sj] (judi) {JuDi\\ \scriptsize EMNLP 2026: training-free};
+\draw[ar] (jd) -- node[lab,above]{automate} (aj);
+\draw[ar] (aj) -- node[lab,above]{generalise} (sj);
+\draw[ar] (aj) -- node[lab,right]{objective} (pad);
+\draw[ar] (jd) -- node[lab,left]{read outputs} (fly);
+\draw[ar] (aj.south east) -- node[lab,sloped,above]{explain} (judi.north west);
+\end{tikzpicture}
+
+\vspace{3mm}
+\raggedright
+Each method answers the same question with another source of labels: each one removes a dependency and creates another. Blue: judges that are trained. Green: rules with nothing to train. The next six slides take them one by one, with the same layout: idea, rule, result, flaw.
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Four trained judges: where does the label come from?}
-  \vspace{1mm}
-  {\footnotesize
-  \renewcommand{\arraystretch}{1.22}
-  \setlength{\tabcolsep}{1.6mm}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{37mm}>{\raggedright\arraybackslash}p{38mm}@{}}
-    \toprule
-    \textbf{Method} & \textbf{Harmless if\dots} & \textbf{Price of the labels} & \textbf{Reported by its authors}\\
-    \midrule
-    \textbf{Judge Decoding}\newline{\scriptsize\color{gray}ICLR 2025}
-      & a person says the token is correct
-      & 500 examples labelled by hand; nothing released
-      & 19.7 tokens per target pass against 6.3\\
-    \textbf{AutoJudge}\newline{\scriptsize\color{gray}NeurIPS 2025}
-      & swapping it in does not change the final answer
-      & a search with an answer checker: 65.6 s per problem
-      & 1.1× at equal accuracy, 1.5× for 2 points lost\\
-    \textbf{SelfJudge}\newline{\scriptsize\color{gray}ICML 2026}
-      & the target's likelihood of what follows barely moves
-      & the target only; no answer checker needed
-      & +11\% to +46\% tokens per second for 0 to 2 points\\
-    \textbf{Pivot-aware SD}\newline{\scriptsize\color{gray}workshop, 2025}
-      & the target's expected utility does not drop
-      & Monte Carlo continuations for every rejected token
-      & up to 2.5× “with comparable utility”\\
-    \bottomrule
-  \end{tabularx}}
+\begin{frame}{Judge Decoding (Bachmann et al., ICLR 2025)}
+\textbf{Idea.} When the target reads a wrong token, its internal state ``flags'' the error: forced to start with ``The capital of France is Berlin'', Llama-405B continues ``\dots\ just kidding, it's actually Paris''. A linear probe on that state is enough:
+\[
+J_i=\1\big[\sigma(w^\top e_i+b)>\kappa\big],
+\]
+\where{$e_i\in\mathbb R^D$ is the target's last hidden state when it reads $d_i$, $w,b$ are the weights of the probe, $\sigma$ the sigmoid, $\1[\cdot]$ the indicator, and $\kappa$ a confidence threshold.}
 
-  \vspace{2mm}
-  {\footnotesize\color{darkgray}All four end as a small classifier that can overrule a rejection by the exact
-   rule.\par}
-  \vfill
-  \takeaway{Different baselines, model pairs, tasks and units: these four numbers cannot be ranked against one
-    another.}
-  \src{Drafter → target: Judge Decoding 8B → 405B \sep\ AutoJudge 8B → 70B, over tuned exact decoding
-    (mining cost: GSM8K, 1B → 8B) \sep\ Pivot-aware SD 0.6B → 8B}
+\smallskip
+\textbf{Labels.} \textbf{500 examples annotated by hand} (the probe has 16.4k parameters for the 405B target).
+
+\smallskip
+\textbf{Result.} 8B drafting for 405B: 19.7 tokens accepted per target pass against 6.3 with the exact rule; 129 against 59 tokens per second.
+
+\smallskip
+\flaw{manual labels; neither code nor data released; the notion of ``correct'' is learned per domain: trained without code examples, HumanEval drops from 86.6\% to 80.4\%.}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{2026: two rules with nothing to train, and a claim}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.478\textwidth}
-      \begin{block}{FLy \hfill {\footnotesize ICLR 2026}}
-        \parbox[t][23.5mm][t]{\linewidth}{\raggedright\footnotesize
-          Keep the drafted token if the target \textbf{hesitates} (entropy $\geq 0.3$) and then agrees with
-          the next 6 drafted tokens.\par\vspace{1.4mm}
-          {\color{darkgray}Over plain decoding, 8B drafter: 2.88× against 1.83× for the exact rule (70B target),
-           5.34× against 2.82× (405B); at least 99\% of the score.\par}}
-      \end{block}
-    \end{column}
-    \begin{column}{0.478\textwidth}
-      \begin{block}{JuDi \hfill {\footnotesize preprint, 2026}}
-        \parbox[t][23.5mm][t]{\linewidth}{\raggedright\footnotesize
-          Keep the drafted token if the \textbf{KL divergence} between the two models' distributions is
-          under a threshold.\par\vspace{1.4mm}
-          {\color{darkgray}Mean accepted tokens 10.61 → 17.35 on GSM8K (1B → 8B), for about 2\% of
-           accuracy.\par}}
-      \end{block}
-    \end{column}
-  \end{columns}
+\begin{frame}{AutoJudge (Garipov et al., NeurIPS 2025)}
+\textbf{Idea.} No annotator. A mismatch is \textbf{important} iff letting the draft choose it changes the final answer:
+\[
+\text{important}(t)\iff \Ans\big(y_{<t}\oplus\tilde y_t\oplus\textsc{Gen}\big)\neq\Ans(y),
+\]
+\where{$y$ is the target's own answer, $y_{<t}$ its first $t-1$ tokens, $\tilde y_t$ the draft's token at $t$, $\oplus$ concatenation, $\textsc{Gen}$ the completion written by the target, and $\Ans$ extracts the final answer.}
 
-  \vspace{1.2mm}
-  {\small\textbf{JuDi's claim:} the scores learned by the trained judges are “intrinsically encoded in the
-   draft-target distributional divergence”.\par}
-  \vspace{1mm}
-  {\small\color{darkgray}Evidence: one binned plot on GSM8K, no correlation coefficient. The same paper sees no clear
-   relation between the judge's score and entropy, which is FLy's gate.\par}
-  \vfill
-  \takeaway{\textbf{Open:} which signal actually knows that a mismatch is harmful? We found no ranking of these
-    signals against the same labels.}
+\smallskip
+\textbf{Two stages}, to keep apart for the rest of the talk:
+\begin{enumerate}
+\item \textbf{Offline, a search} applies this test to the mismatches of the training problems and labels them. Slow: 65.6\,s per GSM8K problem for the 1B/8B pair.
+\item \textbf{During decoding, a classifier} (logistic regression on hidden states) \emph{guesses} the label; its threshold is set to catch at least 90\% of the important tokens.
+\end{enumerate}
+\textbf{Result.} 8B/70B, GSM8K: over 40 tokens accepted per target pass for at most 1 accuracy point.
+
+\smallskip
+\flaw{needs an answer that can be checked automatically; costly search (over 2,700 GPU-hours for a 70B target) and unstable labels (25.4\% of tokens keep theirs over 4 trials), both measured by JuDi.}
 \end{frame}
 
-% =====================================================================
-\section{What is measured}
-\begin{frame}{What the six judge papers measure}
-  \vspace{-0.5mm}
-  {\footnotesize
-  \renewcommand{\arraystretch}{1.16}
-  \setlength{\tabcolsep}{1.2mm}
-  \begin{tabular}{@{}p{24mm}CCC@{\hspace{5mm}}CCCCC@{}}
-    \toprule
-    & \multicolumn{3}{c}{\textbf{Performance}} & \multicolumn{5}{c}{\textbf{The answer itself}}\\
-    \cmidrule(r{4mm}){2-4}\cmidrule{5-9}
-    & {\scriptsize tokens kept} & {\scriptsize speed} & {\scriptsize task score}
-    & {\scriptsize free-form text} & {\scriptsize answer length} & {\scriptsize target's answer}
-    & {\scriptsize what changed} & {\scriptsize which tokens}\\
-    \midrule
-    Judge Decoding & \checkmark & \checkmark & \checkmark & \checkmark &  &  &  & (\checkmark)\\
-    AutoJudge      & \checkmark & \checkmark & \checkmark & (\checkmark) &  & (\checkmark) &  & (\checkmark)\\
-    SelfJudge      & \checkmark & \checkmark & \checkmark & (\checkmark) &  &  &  & (\checkmark)\\
-    Pivot-aware SD &  & \checkmark & \checkmark &  &  &  &  & (\checkmark)\\
-    FLy            & \checkmark & \checkmark & \checkmark &  &  &  &  & \\
-    JuDi           & \checkmark & \checkmark & \checkmark &  &  &  &  & (\checkmark)\\
-    \bottomrule
-  \end{tabular}\par}
-  \vspace{1.4mm}
-  {\scriptsize\color{darkgray}\checkmark\ measured \quad (\checkmark) partly: one figure, a small sample, or a
-   training signal only \quad blank: not found in the paper\par}
-  \vfill
-  \takeaway{Speed and a task score: all six. What the relaxation did to the answer: almost nothing, and never
-    its length or what changed in it.}
-  \src{Our reading of the six papers. AutoJudge compares with the target's answer only to build its training labels.}
+\begin{frame}{SelfJudge (Yoon et al., ICML 2026)}
+\textbf{Idea.} No answer checker either. The target itself judges whether a substitution preserves the meaning of its own answer:
+\[
+s_i=\underbrace{\log\frac{P(y'_i\mid y_{<i})}{P(y_i\mid y_{<i})}}_{\text{prefix}}
++\underbrace{\log\frac{P(y_{>i}\mid y_{<i},y'_i)}{P(y_{>i}\mid y_{<i},y_i)}}_{\text{Bayes factor of the suffix}} ,
+\]
+\where{$P$ is the target's probability, $y_i$ the target's token at mismatch $i$, $y'_i$ the draft's alternative, and $y_{>i}$ the next 20 tokens of the target's answer.} A token is labelled acceptable if $s_i$ exceeds a threshold; one classifier is then trained for all tasks.
+
+\smallskip
+\textbf{Result.} On average over four tasks (1B/8B): +2.2 accepted tokens per target pass for $-1.6$ points. In a serving engine: +23\% (GSM8K) and +46\% (MMLU) tokens per second over the exact rule.
+
+\smallskip
+\flaw{``local meaning preserved'' is not ``answer preserved''; the suffix was written after $y_i$, so the test is biased against $y'_i$; modest gains; the label threshold is calibrated on AutoJudge's labels.}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{What four independent studies found in 2026}
-  \vspace{1mm}
-  {\footnotesize
-  \renewcommand{\arraystretch}{1.22}
-  \setlength{\tabcolsep}{1.8mm}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{45mm}>{\raggedright\arraybackslash}p{27mm}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    \textbf{Study} & \textbf{Compares} & \textbf{Main finding}\\
-    \midrule
-    \textbf{A Practical Investigation\dots}\newline{\scriptsize\color{gray}Xia, Ribar, Balanca \sep\ preprint}
-      & 6 training-free rules
-      & Method papers “often neglect the impact of overall generation length on speed-up”.\\
-    \textbf{Revisiting Lossy Verification}\newline{\scriptsize\color{gray}Wang, Zhou et al. \sep\ preprint}
-      & 7 rules, AutoJudge among them
-      & The accuracy lost grows with difficulty: 0.38 points on GSM8K, 6.67 on AIME.\\
-    \textbf{Secure Speculative Decoding}\newline{\scriptsize\color{gray}Zhang et al. \sep\ IEEE S\&P 2027}
-      & 6 rules, FLy among them
-      & Safety is lost before utility: 0.74 of the target's score kept on attack tests, 0.90 on tasks.\\
-    \textbf{Acceptance Is Not Speed}\newline{\scriptsize\color{gray}Wang, Xu, Gu, Zhang \sep\ preprint}
-      & 5 training-free rules, 12 model pairs
-      & 1.34× more tokens accepted per round, but answers 1.54× longer (loosest settings).\\
-    \bottomrule
-  \end{tabularx}}
-  \vfill
-  \takeaway{Judges covered: AutoJudge once, FLy once. Judge Decoding, SelfJudge, Pivot-aware SD, JuDi: never.
-    No study compares each answer with the target's own.}
-  \src{arXiv 2607.08690 \sep\ 2607.26627 (truncation-style rules) \sep\ 2610.08678 (Qwen3 0.6B → 8B) \sep\ 2610.23818}
+\begin{frame}{Pivot-aware SD (Ziashahabi et al., 2025)}
+\textbf{Idea.} Change the objective: preserve the target's \textbf{utility} (its chance of being right), not its distribution.
+\[
+U(p,x)=\E_{y\sim p(\cdot\mid x)}\big[u(y,x)\big],\qquad
+\tilde y_t \text{ is a pivot}\iff U\big(p,(x,y_{<t},\tilde y_t)\big)\le U\big(p,(x,y_{<t})\big)-\epsilon ,
+\]
+\where{$u(y,x)\in\{0,1\}$ says whether answer $y$ to prompt $x$ is correct, $U$ is the success rate when the target writes the rest, and $\epsilon\ge0$ a tolerance. Labels: sampled continuations; a small network then predicts pivots.}
+\begin{block}{Lemma 1}
+A pivot classifier with 100\% recall (it never misses a pivot) gives a decoder with no utility loss.
+\end{block}
+\textbf{Result.} Qwen3 0.6B/8B, GSM8K: 2.46$\times$ (vs 1.57$\times$ for the exact rule) at accuracy 93 (vs 94).
+
+\vspace{1mm}
+\flaw{perfect recall does not exist. On harder problems (AIME24) the same setting gives 2.51$\times$ but accuracy 57 against 73. With a tolerance per token, \alert{the losses add up}: a \textbf{global budget} is missing.}
 \end{frame}
 
-% =====================================================================
+\begin{frame}{FLy (Li et al., ICLR 2026): training-free}
+\textbf{Idea.} After a real error the target keeps disagreeing with the draft (it tries to correct); after a mere rewording it re-aligns at once.
+\[
+h_j=\frac{H(p_j)}{\log|V|}\in[0,1],\qquad
+\text{accept mismatch } j\iff h_j\ge\theta\ \text{ and }\ \sum_{i=j+1}^{j+W}(1-m_i)=0 ,
+\]
+\where{$H$ is the entropy, $|V|$ the vocabulary size, $m_i=1$ if draft and target agree at position $i$, $\theta=0.3$ the entropy threshold and $W=6$ the look-ahead window.}
+
+\smallskip
+In words: reject if the target is confident; otherwise accept if no new mismatch appears in the next $W$ tokens. \textbf{No extra forward pass} is needed, and nothing is trained.
+
+\smallskip
+\textbf{Result.} At least 99\% of the accuracy kept; 2.8$\times$ (70B target), 5.1$\times$ (405B); stable out of domain.
+
+\smallskip
+\flaw{heuristic with no guarantee; a wrong path that draft and target both follow consistently passes the test; thresholds set by hand.}
+\end{frame}
+
+\begin{frame}{JuDi (Sun et al., EMNLP 2026): the judge was a KL}
+\textbf{Idea.} AutoJudge's learned score \textbf{rises with the KL divergence} between target and draft (entropy shows no such relation). Hence, with nothing to train:
+\[
+\text{keep}_i=\1[d_i=t_i]\ \lor\ \1\big[\KL(p_i\Vert q_i)<\tau\big]\quad(\text{second term only if }\max p_i\le 0.9),
+\]
+\where{$t_i=\argmax p_i$ is the target's choice, $\KL$ the Kullback--Leibler divergence between the target's and the draft's distributions, and $\tau$ a threshold.}
+
+\smallskip
+\textbf{Why it could work.} To second order, the KL is a \emph{quadratic} form in the differences between the two models' logits; a linear judge on hidden states computes a \emph{linear} form of the same differences (their Theorem 4.1; details in the appendix).
+
+\smallskip
+\textbf{Result.} GSM8K: 13.35 $\to$ 30.55 accepted tokens per pass for about 1 point (8B/70B); 10.61 $\to$ 17.35 for about 2 points (1B/8B).
+
+\smallskip
+\flaw{the KL is a property of the \textbf{position}, not of the proposed token: \textbf{disagreement is not consequence}. The evidence for the claim is one binned plot, without a correlation coefficient.}
+\end{frame}
+
+\begin{frame}{The six judges at a glance}
+\centering\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Method & ``Harmless'' means & Label cost & Out of domain & Guarantee\\
+\midrule
+Judge Decoding & a human says it is correct & 500 annotations & weak & none\\
+AutoJudge & final answer unchanged & search, GPU-hours & weak & none\\
+SelfJudge & meaning preserved & 1 pass per mismatch & mixed & none\\
+Pivot-aware SD & utility preserved & many continuations & not tested & if perfect recall\\
+FLy & the target re-aligns & none & stable & none\\
+JuDi & the two models agree & none & stable & none\\
+\bottomrule
+\end{tabular}
+
+\vspace{4mm}
+\raggedright
+\textbf{Trend 2025 $\to$ 2026}: more and more automation of the labels, then no labels at all. The signal seems \textbf{intrinsic} to the two models.
+
+\vspace{2mm}
+All six report gains. The next section asks: \alert{gains measured how?}
+\end{frame}
+
+% ============================================================
+\section{The gap}
+% ============================================================
+
+\begin{frame}{What each paper measures}
+\sofar{six judges, each accepting some mismatches it believes harmless, each reporting more tokens per target pass.}
+\centering\footnotesize
+\newcommand{\y}{$\bullet$}\newcommand{\p}{$\circ$}\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+ & Tokens & Wall- & Task & Open- & Answer & vs target's & What & Safety & Which tokens\\
+ & /pass & clock & score & ended & length & answer & changed & & and why\\
+\midrule
+Judge Decoding & \y & \y & \y & \y & & & & & \p\\
+AutoJudge & \y & \y & \y & \p & & \p & & & \p\\
+SelfJudge & \y & \y & \y & \p & & & & & \p\\
+Pivot-aware SD & & \y & \y & & & & & & \p\\
+FLy & \y & \y & \y & & & & & & \\
+JuDi & \y & \y & \y & & & & & & \p\\
+\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\raggedright\normalsize
+$\bullet$ measured, $\circ$ partly (one figure, a small sample, or only as a training label), blank: not found in the paper.
+
+\vspace{1mm}
+The three left columns are full: speed and a benchmark score. \textbf{The six right columns are almost empty}: what the judge did to the answer itself. Our study fills ``answer length'', ``vs target's answer'', ``what changed'' and ``which tokens and why''.
+\end{frame}
+
 \begin{frame}{Same accuracy does not mean same answers}
-  \vspace{0.5mm}
-  {\small Illustration: 100 problems, each answered by the target alone and by the target with a judge.\par}
-  \vspace{1.5mm}
-  \begin{columns}[c,onlytextwidth]
-    \begin{column}{0.52\textwidth}
-      \centering\small
-      \begin{tabular}{llccc}
-        \toprule
-        & & \multicolumn{2}{c}{target + judge} & \\
-        \cmidrule(lr){3-4}
-        & & right & wrong & total\\
-        \midrule
-        target alone & right & 74 & \textbf{6} & 80\\
-                     & wrong & \textbf{6} & 14 & 20\\
-        \midrule
-        & total & 80 & 20 & 100\\
-        \bottomrule
-      \end{tabular}
-    \end{column}
-    \begin{column}{0.44\textwidth}
-      \small
-      \textbf{Accuracy:} 80\% in both cases.\par
-      \vspace{2mm}
-      \textbf{Answers that changed:} $6+6=12$ out of 100. Accuracy cannot see them, because the two kinds of
-      change cancel.\par
-    \end{column}
-  \end{columns}
+Why is a benchmark score not enough? Illustration with 100 problems, each answered by the target alone and by the target with a judge.
+\vspace{1mm}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{target + judge} & \\
+\cmidrule(lr){3-4}
+ & & right & wrong & total\\
+\midrule
+target alone & right & 74 & \textbf{6} & 80\\
+ & wrong & \textbf{6} & 14 & 20\\
+\midrule
+ & total & 80 & 20 & 100\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.47\textwidth}
+\textbf{Accuracy}: 80\% in both cases.
 
-  \vspace{3.5mm}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.485\textwidth}
-      {\footnotesize\textbf{It happens in model compression.} Accuracy stays within 0–2\% of the
-       original model while up to 13.6\% of answers flip.\par}
-    \end{column}
-    \begin{column}{0.485\textwidth}
-      {\footnotesize\textbf{The text is the wrong unit.} Under one relaxed rule, more than 95\% of outputs
-       differ from exact decoding as strings. Look at the \emph{final answer}.\par}
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway{\hl{Answer fidelity}: the share of prompts whose final answer is the one the target gives alone.
-    None of the six judge papers reports it.}
-  \src{Dutta et al., “Accuracy is Not All You Need”, NeurIPS 2024 \sep\ Feng et al., ASD, 2026 (GSM8K and MATH-500)}
+\vspace{1.5mm}
+\textbf{Answers that changed}: $6+6=12$ out of 100. Accuracy cannot see them: the two kinds of change cancel.
+
+\vspace{1.5mm}
+We call a changed final answer a \alert{flip}.
+\end{column}
+\end{columns}
+\vspace{2mm}
+\begin{block}{It happens in a neighbouring field}
+Compressed models: accuracy stays within 0 to 2\% of the original model while up to 13.6\% of the answers flip (Dutta et al., ``Accuracy is Not All You Need'', NeurIPS 2024). For judges, the measurement has not been made.
+\end{block}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{What is missing}
-  \begin{enumerate}
-    \setlength{\itemsep}{2mm}
-    \item \textbf{Answer fidelity, at equal cost, across judges.}\\
-      {\small No judge paper reports how often the final answer differs from the target's. AutoJudge makes
-       that comparison only to build its labels, and none of the four studies makes it.}
-    \item \textbf{An error analysis of the changed answers.}\\
-      {\small AutoJudge and Pivot-aware SD test tokens one at a time, but only to build their training labels.
-       No judge paper goes back from a changed answer to the token that caused it.}
-    \item \textbf{A reference point.}\\
-      {\small No ranking of the signals against the same labels, and no judge placed against a perfect
-       judge.}
-  \end{enumerate}
-  \vfill
-  \takeaway[Our question]{Do judges keep the target's answer, and which signal knows when they will not?}
-  \src{“No paper” means none of those in our reading list (last slide), some of them read only in part. A wider
-    search is one of our risks.}
+\begin{frame}{Four shared blind spots}
+\begin{enumerate}
+\item \textbf{No answer-level fidelity.} Judges are scored by speed and task accuracy. Nobody checks whether the relaxed answer is \textbf{the one the target would have given}.
+\item \textbf{A biased speed metric.} ``Tokens per pass'' grows when answers get longer. At their loosest settings, relaxed rules accept 1.34$\times$ more tokens per pass but write answers 1.54$\times$ longer (Wang et al.\ 2026). Speed per \emph{answer} is rarely reported.
+\item \textbf{No explanation.} Which tokens were accepted only because of the judge, and which of them changed the outcome: AutoJudge and Pivot-aware SD test tokens one by one, but only to build training labels.
+\item \textbf{No common protocol.} Four comparative studies appeared in 2026, with different rules, models and metrics. AutoJudge and FLy appear in one each; Judge Decoding, SelfJudge, Pivot-aware SD and JuDi in none.
+\end{enumerate}
+\begin{alertblock}{What the authors of these studies write themselves}
+``accepted tokens per round alone is an unreliable measure of decoding speed under relaxed verification''; lossy methods ``are still primarily evaluated through the efficiency--utility trade-off''.
+\end{alertblock}
 \end{frame}
 
-% =====================================================================
-\section{Proposal}
-\begin{frame}{Proposal: measure first, build only if one number says so}
-  \vspace{-0.5mm}
-  {\small
-  \renewcommand{\arraystretch}{1.12}
-  \begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}Xr@{}}
-    \toprule
-    & \textbf{Work package} & \textbf{Question} & \textbf{Days}\\
-    \midrule
-    WP1 & Audit & How many final answers change, at equal cost? & 14\\
-    WP2 & Signal ranking & Which signal ranks harmful mismatches first? & 4\\
-    WP3 & Oracle point & How far are the judges from a perfect judge? & 3\\
-    WP4 & Error analysis & Which accepted token broke each changed answer? & 5\\
-    \midrule
-    WP5 & Acceptance policy & Does a context-dependent threshold do better? & 8\\
-    \bottomrule
-  \end{tabularx}}
+% ============================================================
+\section{Our study}
+% ============================================================
 
-  \vspace{3mm}
-  \begin{center}
-  \begin{tikzpicture}[>=stealth, node distance=10mm, font=\small,
-      box/.style={draw, rectangle, minimum height=7mm, inner xsep=3mm},
-      dec/.style={draw, diamond, aspect=2.6, inner sep=1pt}]
-    \node[box] (m) {WP1 to WP4};
-    \node[dec, right=of m] (d) {wide gap to the oracle?};
-    \node[box, right=of d] (y) {WP5};
-    \node[box, left=of m] (n) {stop and report};
-    \draw[->] (m) -- (d);
-    \draw[->] (d) -- node[above] {yes} (y);
-    \draw[->] (d.south) -- ++(0,-2.5mm) -| node[pos=0.25, below] {no} (n.south);
-  \end{tikzpicture}
-  \end{center}
-  \vfill
-  \src{One decoding loop of ours is shared by all work packages. Budget: 35 working days; WP1 to WP4 take 26 (our estimates).}
+\begin{frame}{Research questions and hypotheses}
+\textbf{Working title}: \emph{Do Judges Keep the Target's Answer? An Answer-Level Audit of Lossy Speculative Decoding.}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{block}{Questions}
+\begin{enumerate}
+\item[\textbf{Q1}] \textbf{How often} does each judge change the target's answer, at equal cost?
+\item[\textbf{Q2}] What does each judge really save \textbf{per answer}, once answer length is counted?
+\item[\textbf{Q3}] \textbf{Which} relaxed tokens cause the changes, and what do they have in common?
+\item[\textbf{Q4}] Is there \textbf{room for a better judge}: which signal tells harmful from harmless mismatches, and how far are the judges from a perfect one?
+\end{enumerate}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Hypotheses to test}
+\begin{enumerate}
+\item[\textbf{H1}] Answers change more often than the noise floor, even where accuracy is unchanged.
+\item[\textbf{H2}] Tokens per pass overstate the speed-up, because relaxed answers are longer.
+\item[\textbf{H3}] A few relaxed tokens with recognisable features (digits, low target probability, high disagreement) cause most changes.
+\item[\textbf{H4}] The judges are still far from a perfect judge.
+\end{enumerate}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{1mm}
+{\footnotesize\color{black!65}``Noise floor'' and ``perfect judge'' are defined on the next slides, with the metric that goes with each question.\par}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Setup: one loop, seven rules, one main model pair}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.47\textwidth}
-      \small
-      \textbf{Models.} Llama-3.2-1B drafts for Llama-3.1-8B.\\
-      {\footnotesize\color{darkgray}Second pair if time allows: Qwen2.5-0.5B → 7B.\par}
-      \vspace{1.6mm}
-      \textbf{Tasks.} GSM8K (1,319 test problems), then MATH500 or MBPP. Greedy decoding.\par
-      \vspace{1.6mm}
-      \textbf{Rules.} Exact, top-$k$, entropy, FLy, JuDi, AutoJudge, SelfJudge. ASD if time allows.\par
-      \vspace{1.6mm}
-      \textbf{Out of scope.} Judge Decoding (nothing released), retraining any model, wall-clock speed.\par
-      \vspace{1.6mm}
-      \textbf{Why this pair.} Everything it needs is public: AutoJudge's mined labels, SelfJudge's trained
-      heads, the code of JuDi and FLy.\par
-    \end{column}
-    \begin{column}{0.49\textwidth}
-      \begin{block}{One decoding loop, ours}
-        \footnotesize
-        \begin{algorithmic}
-          \While{the answer is not finished}
-            \State draft $\gamma$ tokens with $q$
-            \State score them with $p$, in one pass
-            \ForAll{drafted tokens $x$, in order}
-              \If{$x$ is $p$'s first choice \textbf{or} \Call{Accept}{$x$}}
-                \State keep $x$
-              \Else
-                \State write $p$'s token, end the block
-              \EndIf
-            \EndFor
-          \EndWhile
-        \end{algorithmic}
-      \end{block}
-      {\footnotesize A rule is the function \texttt{Accept}, nothing else. Logged for every answer: target
-       passes, length, final answer, every token kept by \texttt{Accept}.\par}
-    \end{column}
-  \end{columns}
-  \vfill
-  \src{Released material as listed by our team on 1 December 2026 (backup slide). Loading these files is the first task of December.}
+\begin{frame}{Metric 1: answer fidelity (Q1)}
+For problem $n$, let $y_n$ be the answer the target writes \textbf{alone}, and $\hat y_n$ the answer written with a judge.
+\[
+\mathrm{Flip}=\frac1N\sum_{n=1}^{N}\1\big[\Ans(\hat y_n)\neq\Ans(y_n)\big],
+\qquad
+\mathrm{Flip}_0=\frac1N\sum_{n=1}^{N}\1\big[\Ans(y'_n)\neq\Ans(y_n)\big],
+\]
+\where{$N$ is the number of problems, $\Ans$ extracts the final answer, and $y'_n$ is the answer written with the \textbf{exact} rule.}
+
+\smallskip
+In theory $\mathrm{Flip}_0=0$. In practice the parallel pass does not round numbers exactly like the token-by-token one, and a near-tie between two tokens can turn. $\mathrm{Flip}_0$ is the \alert{noise floor}: below it, a difference means nothing.
+\begin{itemize}
+\item \textbf{Maths} (GSM8K, MATH500): $\Ans$ = final number or expression, compared up to equivalence.
+\item \textbf{Code} (MBPP): $\Ans$ = the vector of pass/fail results on the unit tests.
+\item \textbf{Open-ended} (CNN/DailyMail summaries): no discrete answer; ROUGE-L similarity between $\hat y_n$ and $y_n$.
+\end{itemize}
+A judge is faithful if $\mathrm{Flip}$ stays close to $\mathrm{Flip}_0$. Accuracy is reported next to it.
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Five conventions, each answering a documented pitfall}
-  \vspace{1mm}
-  {\footnotesize
-  \renewcommand{\arraystretch}{1.32}
-  \setlength{\tabcolsep}{2mm}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{69mm}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    \textbf{What the literature shows} & \textbf{What we do}\\
-    \midrule
-    Under one relaxed rule, more than 95\% of texts differ from exact decoding.
-      {\scriptsize\color{gray}(ASD)}
-      & Compare the \textbf{final answer}, extracted as the benchmark does.\\
-    At their loosest, relaxed rules keep 1.34× more tokens per round and write 1.54× longer answers.
-      {\scriptsize\color{gray}(Acceptance Is Not Speed)}
-      & Speed is \textbf{target passes per answer}, and the length is reported.\\
-    Two 16-bit number formats give different greedy outputs on 49–100\% of prompts.
-      {\scriptsize\color{gray}(Du et al., TMLR 2026)}
-      & \textbf{Noise floor} first: exact rule against plain decoding, 16-bit against 32-bit.\\
-    Draft length has “comparable or greater impact than relaxation”.
-      {\scriptsize\color{gray}(Xia, Ribar, Balanca)}
-      & \textbf{Matched operating points}: sweep each knob, compare at equal passes.\\
-    Each method ships in its own code base, with its own baseline.
-      {\scriptsize\color{gray}(the six judge papers)}
-      & \textbf{Validate} each rule on one published number (JuDi: 10.61 → 17.35 accepted tokens).\\
-    \bottomrule
-  \end{tabularx}}
-  \vfill
-  \src{Running greedy decoding twice gives identical output and measures nothing: the floor must come from a change of rule or of precision.}
+\begin{frame}{Metric 2: speed per answer (Q2)}
+\[
+\bar n=\frac1N\sum_{n=1}^{N}\#\{\text{target passes used for }\hat y_n\},
+\qquad
+\Lambda=\frac{\sum_n|\hat y_n|}{\sum_n|y_n|},
+\qquad
+\bar\tau=\frac{\sum_n|\hat y_n|}{N\,\bar n},
+\]
+\where{$|y|$ is the length of an answer in tokens, $\bar n$ the mean number of target passes per answer, $\Lambda$ the \textbf{length inflation} and $\bar\tau$ the usual ``tokens per pass''.}
+\vspace{2mm}
+\begin{itemize}
+\item $\bar n$ is the honest speed measure: it counts what the user waits for, and does not depend on the GPU.
+\item $\bar\tau$ is what papers report. Since $\bar\tau\propto\Lambda/\bar n$, a judge that lengthens answers looks faster than it is.
+\item Wall-clock time is reported as a secondary result, all rules running in the same code.
+\end{itemize}
+\vspace{1mm}
+\begin{block}{Example}
+An answer of 100 tokens written at 5 tokens per pass costs 20 target passes. A judge that reaches 8 tokens per pass looks 1.6 times faster; if its answer is 150 tokens long, it costs about 19 passes: almost no gain.
+\end{block}
 \end{frame}
 
-% =====================================================================
-\section{Work packages}
-\begin{frame}{WP1 · Audit: how many answers change, and at what cost?}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.50\textwidth}
-      \sketch{0}\par
-      \vspace{0.5mm}
-      {\scriptsize\color{darkgray}Sketch, no data yet. Noise floor: the answers that change even with the exact
-       rule.\par}
-    \end{column}
-    \begin{column}{0.47\textwidth}
-      {\footnotesize\textbf{The table we fill, one line per rule and setting}\par}
-      \vspace{1.2mm}
-      {\scriptsize
-      \renewcommand{\arraystretch}{1.12}
-      \setlength{\tabcolsep}{1mm}
-      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\centering\arraybackslash}p{9mm}>{\centering\arraybackslash}p{8.6mm}>{\centering\arraybackslash}p{8.6mm}>{\centering\arraybackslash}p{8.6mm}>{\centering\arraybackslash}p{8.4mm}@{}}
-        \toprule
-        rule & target passes & accu\-racy & right → wrong & wrong → right & length\\
-        \midrule
-        exact & 1.00 & -- & floor & floor & 1.00\\
-        JuDi & -- & -- & -- & -- & --\\
-        FLy & -- & -- & -- & -- & --\\
-        AutoJudge & -- & -- & -- & -- & --\\
-        SelfJudge & -- & -- & -- & -- & --\\
-        \bottomrule
-      \end{tabularx}\par}
-      \vspace{2.4mm}
-      {\footnotesize A \hl{changed answer} is a final answer that is not the one the target gives alone. Both
-       directions are counted: they cancel in the accuracy.\par}
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway{Either outcome is a result. Judges keep the answers: a validation nobody has published. Or they
-    change them at equal accuracy: the effect seen in model compression.}
+\begin{frame}{The main figure of the study}
+\begin{columns}[c]
+\begin{column}{0.52\textwidth}
+\centering
+\mainfig{0}
+
+{\scriptsize\color{black!65}Sketch of the expected figure. No data yet.}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{itemize}
+\item \textbf{Vertical}: $\mathrm{Flip}$, the share of answers that are no longer the target's (metric 1).
+\item \textbf{Horizontal}: target passes saved, relative to the exact rule (metric 2).
+\item \textbf{One curve per judge}: each judge has a threshold; sweeping it from strict to loose traces the curve.
+\item \textbf{The grey band} is the noise floor. A judge inside it changes nothing that we can detect.
+\item \textbf{Comparison}: at the same cost (dotted line), which judge changes fewer answers?
+\end{itemize}
+\end{column}
+\end{columns}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{WP2 · Which signal knows that a mismatch is harmful?}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.44\textwidth}
-      \begin{tikzpicture}
-        \begin{axis}[
-          width=60mm, height=48mm, font=\footnotesize,
-          xmin=0, xmax=1, ymin=0, ymax=1, xtick={0,0.5,1}, ytick={0,0.5,1},
-          xlabel={false positive rate}, ylabel={true positive rate},
-          legend pos=south east, legend cell align=left, legend style={font=\scriptsize}]
-          \addplot[blue, thick, domain=0:1, samples=100] {x^0.25};
-          \addlegendentry{good signal}
-          \addplot[red, thick, domain=0:1, samples=50] {x^0.8};
-          \addlegendentry{poor signal}
-          \addplot[gray, dashed, domain=0:1, samples=2] {x};
-          \addlegendentry{chance}
-        \end{axis}
-      \end{tikzpicture}\par
-      \vspace{-1mm}
-      {\scriptsize\color{darkgray}Sketch, no data yet. Positive: a harmful mismatch.\par}
-    \end{column}
-    \begin{column}{0.53\textwidth}
-      \small
-      \textbf{Labels exist.} AutoJudge released its mined mismatches: on GSM8K the paper reports about 130,000,
-      some 20\% of them harmful.\par
-      \vspace{2.2mm}
-      \textbf{Each signal scores each mismatch.} KL divergence, target entropy, target margin, the AutoJudge
-      head, the SelfJudge head.\par
-      \vspace{2.2mm}
-      \textbf{One number per signal:} the area under its ROC curve, on held-out problems. Does it rank harmful
-      mismatches above harmless ones?\par
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway{This puts a number on JuDi's claim, and tells whether a learned head adds anything to signals that
-    cost nothing.}
-  \src{Forward passes only, no new search. Labels: Garipov et al., AutoJudge, NeurIPS 2025.}
+\begin{frame}{Metric 3: which relaxed tokens caused the change (Q3)}
+For every flipped answer $\hat y_n$, list its relaxed tokens $r_1,\dots,r_m$ in order (accepted with $c_i=0$, $J_i=1$).
+\begin{block}{Swap-back test}
+For $j=1,\dots,m$: keep the flipped answer up to and including $r_j$, then switch the judge off and let the \textbf{exact} rule finish, so that every later relaxed token is swapped back to the target's choice. The \textbf{culprit} is the first $r_j$ after which the target's answer $\Ans(y_n)$ no longer comes back.
+\end{block}
+This is AutoJudge's test (change one token, complete, compare the final answers), applied \textbf{after decoding to what a judge actually accepted}, not before decoding to build training labels. Cost: at most $m$ completions, and only for flipped answers.
+
+\vspace{1mm}
+\textbf{Features recorded for each relaxed token} (culprit or not):
+\begin{itemize}
+\item position in the block and in the answer; token class (digit, operator, word, formatting);
+\item target probability of the token, target entropy, $\KL(p\Vert q)$ at that position, score of the judge.
+\end{itemize}
+Comparing culprits with harmless relaxed tokens answers Q3 and tests H3.
 \end{frame}
 
-% =====================================================================
-\begin{frame}{WP3 · How far are the judges from a perfect judge?}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.50\textwidth}
-      \sketch{1}
-    \end{column}
-    \begin{column}{0.47\textwidth}
-      \small
-      \textbf{The labels are not the judge.} The labels come from a search that writes the whole answer and
-      checks it (65.6 s per problem). The judge is a classifier that guesses them.\par
-      \vspace{1.1mm}
-      \textbf{The oracle} reads the labels: it keeps every harmless mismatch and no harmful one.\par
-      \vspace{1.1mm}
-      \textbf{The gap is horizontal.} Changing no more answers than the exact rule does, how many target
-      passes does the oracle save over the best judge?\par
-      \vspace{1.1mm}
-      \textbf{Decision.} Small gap: we stop and report it. Wide gap: method work has a target.\par
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway{This is the one number that decides whether we build a method.}
-  \src{Sketch, no data yet. “Harmless” as AutoJudge's greedy search defines it: a reference that can be reached, not a proven optimum.}
+\begin{frame}{Q4, first part: which signal knows that a mismatch is harmful?}
+\sofar{AutoJudge's offline search labels each mismatch as harmful or harmless; its classifier, like every other judge, has to guess that label during decoding.}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item \textbf{The reference.} AutoJudge published the labels of its search on GSM8K: our truth about ``harmful''.
+\item \textbf{The signals.} Each judge relies on one number computed at the mismatch (table).
+\item \textbf{The test.} Sort the labelled mismatches by a signal: are the harmful ones on the same side? Measured by the area under the ROC curve (0.5: chance, 1: perfect), on problems kept apart.
+\end{itemize}
+\end{column}
+\begin{column}{0.37\textwidth}
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Signal & Used by\\
+\midrule
+$\KL(p\Vert q)$ & JuDi\\
+target entropy & FLy\\
+target probability & top-$k$\\
+trained classifier & AutoJudge\\
+trained classifier & SelfJudge\\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{What it answers}
+JuDi claims that the trained judge only rediscovers the KL, on the evidence of one plot. This test gives a number, and tells whether training adds anything to signals that cost nothing.
+\end{block}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{WP4 · Error analysis: which accepted token broke the answer?}
-  \begin{center}
-  \begin{tikzpicture}[x=1mm, y=1mm, font=\small]
-    % the run of a rule
-    \node[anchor=west] at (0,16) {run of a rule};
-    \draw (40,16) -- (102,16);
-    \foreach \x/\n in {54/1,72/2,90/3} {
-      \fill (\x,16) circle (0.9);
-      \node[above=0.6mm] at (\x,16) {$t_\n$};
-    }
-    \node[anchor=west] at (106,16) {answer 13 (target: 12)};
-    % replay with t1 rejected
-    \node[anchor=west] at (0,8.5) {replay, $t_1$ rejected};
-    \draw (40,8.5) -- (54,8.5);
-    \draw[dashed] (54,8.5) -- (102,8.5);
-    \draw[fill=white] (54,8.5) circle (0.9);
-    \foreach \x in {75,94} \fill (\x,8.5) circle (0.9);
-    \node[anchor=west] at (106,8.5) {answer 13: still changed};
-    % replay with t2 rejected
-    \node[anchor=west] at (0,1) {replay, $t_2$ rejected};
-    \draw (40,1) -- (72,1);
-    \draw[dashed] (72,1) -- (102,1);
-    \fill (54,1) circle (0.9);
-    \draw[fill=white] (72,1) circle (0.9);
-    \fill (88,1) circle (0.9);
-    \node[anchor=west] at (106,1) {answer 12: $t_2$ did it};
-  \end{tikzpicture}
-  \end{center}
-  \vspace{-2mm}
-  {\scriptsize\color{darkgray}$\bullet$ accepted only by the relaxed rule \quad $\circ$ put back to the target's choice \quad dashed: decoded again\par}
-  \vspace{1.5mm}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.485\textwidth}
-      {\footnotesize\textbf{AutoJudge's test, the other way round.} AutoJudge swaps drafted tokens \emph{into} the
-       target's answer to build its labels. We take accepted tokens \emph{out} of the answers a rule
-       changed.\par}
-    \end{column}
-    \begin{column}{0.485\textwidth}
-      {\footnotesize\textbf{What it tells us.} One guilty token: a better score would have caught it. Several,
-       each needed: the harm is joint, so the threshold must count the risk already taken.\par}
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway{An error analysis, not a method. It says what WP5 should be: a better score, or a threshold that
-    counts what was already accepted.}
-  \src{AutoJudge itself searches for “combinations of tokens that jointly affect the final answer” (Garipov et al., NeurIPS 2025).}
+\begin{frame}{Q4, second part: how far from a perfect judge?}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\mainfig{1}
+
+{\scriptsize\color{black!65}Sketch of the expected figure. No data yet.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item \textbf{The oracle} is a judge that \emph{reads} AutoJudge's labels instead of guessing them: it accepts every harmless mismatch and no harmful one.
+\item It cannot be used in practice (the labels need the whole answer). It is a \textbf{reference point} on the main figure.
+\item \textbf{The gap is horizontal}: with no more flips than the noise floor, how many more target passes does the oracle save than the best judge?
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{What it decides}
+Small gap: the judges are near their limit, and we report it. Wide gap: a better acceptance rule is possible.
+\end{block}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Only if the gap is wide: a context-dependent threshold}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.53\textwidth}
-      \begin{tikzpicture}[x=4.4mm, y=4.4mm, font=\footnotesize]
-        \foreach \i in {1,...,16} \draw (\i,0) rectangle ++(0.8,0.8);
-        \foreach \i in {3,5,14} \draw[fill=gray!60] (\i,0) rectangle ++(0.8,0.8);
-        \draw[decorate,decoration={brace,amplitude=3pt}] (3,1.05) -- (4.8,1.05) node[midway,above=3pt] {$g_1=2$};
-        \draw[decorate,decoration={brace,amplitude=3pt}] (5,1.05) -- (13.8,1.05) node[midway,above=3pt] {$g_2=9$};
-        \draw[decorate,decoration={brace,amplitude=3pt}] (14,1.05) -- (16.8,1.05) node[midway,above=3pt] {$g_3=3$};
-        \node[below] at (3.4,-0.1) {$0.05$};
-        \node[below] at (5.4,-0.1) {$0.30$};
-        \node[below] at (14.4,-0.1) {$0.10$};
-        \node[below, anchor=north west] at (0.6,-0.1) {$s_i$:};
-      \end{tikzpicture}\par
-      \vspace{1mm}
-      {\footnotesize A drafted block of 16 tokens. Grey: the three mismatches, with their risk scores $s_i$.
-       $g_i$: tokens unlocked by keeping mismatch $i$.\par}
-      \vspace{2mm}
-      {\small
-      \begin{tabular}{@{}ll@{}}
-        \toprule
-        constant $\tau=0.2$ & stops at mismatch 2: 5 tokens\\
-        $\tau$ growing with $g_i$ & keeps all three: whole block\\
-        \bottomrule
-      \end{tabular}}
-    \end{column}
-    \begin{column}{0.44\textwidth}
-      \small
-      \textbf{AutoJudge:} keep a mismatch if its risk score $s\leq\tau$, with $\tau$ constant.\par
-      \vspace{1.1mm}
-      \textbf{Our idea:} $\tau$ reads the context: tokens unlocked, position in the block, risk already
-      taken in the answer.\par
-      \vspace{1.1mm}
-      \textbf{Guard-rail:} a constant $\tau$ is a special case. Start from AutoJudge, add one signal at a
-      time.\par
-      \vspace{1.1mm}
-      \textbf{Fitting:} direct search first (few parameters, deterministic runs); reinforcement learning
-      only if needed.\par
-    \end{column}
-  \end{columns}
-  \vfill
-  \takeaway{To beat: ASD, which keeps the longest prefix within a risk budget, without training. The effect
-    may be small: DIVERSED's learned rule gains 3 points of acceptance.}
-  \src{Feng et al., ASD, 2026 \sep\ Wang, Kasa et al., DIVERSED, AISTATS 2026 (72.61\% against 69.49\% on GSM8K)
-    \sep\ also close: CoSpec, 2026}
+\begin{frame}{Experimental grid}
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}p{2.3cm}X@{}}
+\toprule
+Model pairs & \texttt{meta-llama/Llama-3.2-1B-Instruct} $\to$ \texttt{Llama-3.1-8B-Instruct} (main)\\
+(draft $\to$ target) & \texttt{Qwen/Qwen2.5-0.5B-Instruct} $\to$ \texttt{Qwen2.5-7B-Instruct}\\
+\midrule
+Tasks & GSM8K (maths) first; then MATH500 (harder maths), MBPP (code), CNN/DailyMail (summaries)\\
+\midrule
+Rules & exact (reference); top-$k$; target-entropy gate; FLy; JuDi (KL); AutoJudge; SelfJudge\\
+\midrule
+Thresholds & each rule swept over 4 to 6 values to trace a curve (e.g.\ top-$k$: $k\in\{2,4,8\}$; JuDi: $\tau$ from 0.1 to 0.9; FLy around $\theta=0.3$, $W=6$)\\
+\midrule
+Decoding & greedy (temperature 0), common draft window $\gamma=16$ for all rules (our choice; $\gamma$ varied in an ablation), 32-bit floats where memory allows\\
+\midrule
+Logged & per answer: rule, threshold, final answer, correctness, length, target passes, list of relaxed tokens with their features\\
+\bottomrule
+\end{tabularx}
+\vspace{2mm}
+
+\raggedright
+Judge Decoding is excluded: neither its code nor its data are public (AutoJudge, FLy and JuDi exclude it for the same reason). Pivot-aware SD needs its own sampled continuations and is kept as optional.
 \end{frame}
 
-% =====================================================================
+% ============================================================
+\section{Resources}
+% ============================================================
+
+\begin{frame}{Code: what exists and what we reuse}
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.1cm}@{}}
+\toprule
+Method & GitHub repository & What it provides & Training\\
+\midrule
+JuDi & \texttt{sunshy-1/JuDi} & transformers and vLLM code, Llama 1B/8B, GSM8K and LiveCodeBench; data on Google Drive & none\\\addlinespace[0.7mm]
+FLy & \texttt{AMD-AGI/FLy} & transformers code, \texttt{fly} command line, built on lm-evaluation-harness & none\\\addlinespace[0.7mm]
+AutoJudge & \texttt{garipovroma/autojudge} & search, training and evaluation code; \textbf{output of the search} on Hugging Face: \texttt{mightyneighbor/Autojudge} (about 129\,GB); no trained classifier & logistic regression\\\addlinespace[0.7mm]
+SelfJudge & \texttt{naver-aics/SelfJudge} & code for Llama 1B/8B and Qwen2.5 0.5B/7B; \textbf{trained classifiers}: \texttt{*-self-logistic-num20.pkl}, and AutoJudge-style \texttt{*-auto-logistic.pkl} & none\\\addlinespace[0.7mm]
+Pivot-aware SD & \texttt{amir-zsh/PAD} & partial code (dataset generation, classifier, decoding); no models named, no weights & continuations and a small network\\\addlinespace[0.7mm]
+Judge Decoding & none & nothing & excluded\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2mm}
+\raggedright\small
+\textbf{No LLM is retrained.} The only training is a logistic regression for AutoJudge, on labels that already exist.
+\end{frame}
+
+\begin{frame}{Data, models and compute}
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Dataset & Hugging Face id & Use\\
+\midrule
+GSM8K & \texttt{openai/gsm8k} & test, 1,319 problems: main task\\
+MATH500 & \texttt{HuggingFaceH4/MATH-500} & 500 problems: harder maths\\
+MBPP & \texttt{google-research-datasets/mbpp} & test, 500 problems, unit tests: code\\
+CNN/DailyMail & \texttt{abisee/cnn\_dailymail} & 500 articles sampled from test: open-ended\\
+LiveCodeBench & \texttt{livecodebench/code\_generation\_lite} & only to reproduce JuDi and AutoJudge numbers\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2mm}
+\raggedright\small
+\begin{itemize}
+\item \textbf{Models}: the four checkpoints of the grid, all on Hugging Face; the Llama licence must be accepted there.
+\item \textbf{Why Llama 1B/8B as main pair}: it is the only pair for which AutoJudge's labels, SelfJudge's classifiers and JuDi's code all exist.
+\item \textbf{Compute}: the GSM8K grid is 1,319 problems $\times$ 7 rules $\times$ about 4 thresholds $\times$ 2 pairs $\approx$ 74k answers, of the order of 100 to 150 GPU-hours with an 8B target. The swap-back test adds little: only flipped answers.
+\item \textbf{What we avoid}: redoing AutoJudge's search would cost about 136 GPU-hours for this pair (65.6\,s per problem).
+\end{itemize}
+{\footnotesize\color{black!60}Compute figures are our estimates, to be checked on the first 100 problems.\par}
+\end{frame}
+
+\begin{frame}{Methodology: avoiding false comparisons}
+\begin{enumerate}
+\item \textbf{One decoding loop}, where each rule is only the acceptance function $J_i$. The repositories use different engines (transformers, patched vLLM, gpt-fast), so their speeds are not comparable as published.
+\item \textbf{Validate each rule} by reproducing one published number with the authors' code (JuDi: 10.61 $\to$ 17.35 accepted tokens on GSM8K, Llama 1B/8B; SelfJudge: its Table 1; FLy with $W=6$, $\theta=0.3$), then check that our loop gives the same.
+\item \textbf{Measure the noise floor first}: the exact rule against the target alone, with the same flip metric, in 16-bit and in 32-bit floats.
+\item \textbf{Compare whole curves}, not single points, with a paired bootstrap over problems (on GSM8K, an accuracy has a standard error of about 1 point).
+\item \textbf{Report accuracy and flips separately}: a small target is often wrong, so agreement with the target and correctness are different quantities.
+\end{enumerate}
+\end{frame}
+
+% ============================================================
 \section{Plan}
-\begin{frame}{Timeline, gates and outputs}
-  \vspace{1mm}
-  {\small
-  \renewcommand{\arraystretch}{1.25}
-  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{56mm}@{}}
-    \toprule
-    & \textbf{Work} & \textbf{Gate or output}\\
-    \midrule
-    December (8 days) & Our decoding loop. The exact rule. One GSM8K number reproduced for JuDi and for SelfJudge.
-      & Gate: the exact rule equals plain decoding on 100 problems, in 32-bit.\\
-    January (9 days) & All seven rules. Noise floor. Audit on GSM8K (WP1).
-      & First table of changed answers. \textbf{MVA poster.}\\
-    February (8 days) & Signal ranking, oracle point, error analysis (WP2 to WP4).
-      & \textbf{Report and code, 28 February.}\\
-    March (9 days) & Second task. Decision on WP5 from the oracle gap.
-      & Go or no-go on a method. Draft of a workshop paper.\\
-    \bottomrule
-  \end{tabularx}}
-  \vfill
-  \takeaway{If the project continues to June: WP5 or judges on top of EAGLE-3, and the second model pair.}
-  \src{December 2026 to March 2027, two days a week. No measurement before one published number is reproduced.}
+% ============================================================
+
+\begin{frame}{Step by step}
+\small
+\begin{enumerate}
+\item \textbf{Setup}: accept the Llama licence; download the four models, the datasets and AutoJudge's labels.
+\item \textbf{Reproduce}: run JuDi and SelfJudge with their own code on GSM8K, Llama 1B/8B; recover their published numbers.
+\item \textbf{Common loop}: write one greedy speculative decoding loop with pluggable acceptance functions; log every answer with its relaxed tokens.
+\item \textbf{Plug the rules}: exact, top-$k$, entropy, KL (JuDi), SelfJudge; then FLy; then AutoJudge.
+\item \textbf{Noise floor}: exact rule against the target alone, on GSM8K, for both pairs.
+\item \textbf{Main grid}: GSM8K, both pairs, all rules and thresholds; first $\mathrm{Flip}$ versus passes-saved curves (Q1, Q2).
+\item \textbf{Explain}: swap-back test on flipped answers; culprits against harmless relaxed tokens (Q3).
+\item \textbf{Headroom}: ranking of the signals against AutoJudge's labels; oracle point (Q4).
+\item \textbf{Extend}: MATH500, MBPP, CNN/DailyMail.
+\item \textbf{Robustness}: vary $\gamma$, 16-bit versus 32-bit floats, one sampled setting (temperature above 0).
+\item \textbf{Write}: figures, paper draft, release of the code and logs.
+\end{enumerate}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Risks, and what we ask of you}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.478\textwidth}
-      \begin{block}{Risks we see}
-        \parbox[t][49mm][t]{\linewidth}{\raggedright\small
-          \textbf{The effect is small.} Then “judges keep the target's answer” is the result, and it is
-          still unpublished.\par\vspace{1.8mm}
-          \textbf{GSM8K is too easy.} The accuracy gap is known to grow with difficulty; the second task is
-          harder.\par\vspace{1.8mm}
-          \textbf{Someone publishes first.} Three comparison studies appeared in 2026. The audit should be
-          out early.\par\vspace{1.8mm}
-          \textbf{We have read only part of the field.} Four papers to finish before we claim novelty.\par}
-      \end{block}
-    \end{column}
-    \begin{column}{0.478\textwidth}
-      \begin{block}{Decisions we need}
-        \parbox[t][49mm][t]{\linewidth}{\raggedright\small
-          \textbf{1. The order.} A measurement first; a method only if the oracle gap is wide.\par\vspace{1.8mm}
-          \textbf{2. The second task.} MATH500 (harder mathematics) or MBPP (code)?\par\vspace{1.8mm}
-          \textbf{3. Compute.} An 8B target for roughly 100 to 150 GPU-hours over the project.\par\vspace{1.8mm}
-          \textbf{4. Related work.} Do you know of a paper that already compares the answers of judges with
-          the target's?\par\vspace{1.8mm}
-          \textbf{5. The venue}, which sets the March deadline.\par}
-      \end{block}
-    \end{column}
-  \end{columns}
-  \vfill
-  \src{The GPU-hours figure is our estimate, not a measurement. Accuracy gap and difficulty: Wang, Zhou et al., 2026.}
+\begin{frame}{If Q4 shows room: a context-dependent threshold}
+\sofar{AutoJudge keeps a mismatch when its classifier's risk score $s$ is below a threshold $\tau$, and $\tau$ is the same everywhere.}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=4.3mm,y=4.3mm]
+\foreach \i in {1,...,16} \draw (\i,0) rectangle ++(0.8,0.8);
+\foreach \i in {3,5,14} \draw[fill=orange!35] (\i,0) rectangle ++(0.8,0.8);
+\draw[decorate,decoration={brace,amplitude=3pt}] (3,1.05) -- (4.8,1.05) node[midway,above=3pt] {$g_1=2$};
+\draw[decorate,decoration={brace,amplitude=3pt}] (5,1.05) -- (13.8,1.05) node[midway,above=3pt] {$g_2=9$};
+\draw[decorate,decoration={brace,amplitude=3pt}] (14,1.05) -- (16.8,1.05) node[midway,above=3pt] {$g_3=3$};
+\node[below] at (3.4,-0.1) {$0.05$};
+\node[below] at (5.4,-0.1) {$0.30$};
+\node[below] at (14.4,-0.1) {$0.10$};
+\node[anchor=north west] at (0.5,-0.15) {$s_i$:};
+\end{tikzpicture}
+
+\vspace{0.5mm}
+\raggedright\footnotesize
+Orange: the three mismatches of a 16-token block, with their risk scores $s_i$. $g_i$: tokens unlocked by keeping mismatch $i$.
+
+\vspace{1.5mm}
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+constant $\tau=0.2$ & stops at mismatch 2: 5 tokens\\
+$\tau$ growing with $g_i$ & keeps all three: the whole block\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.44\textwidth}
+\textbf{Idea.} Let $\tau$ read the context: tokens unlocked, position in the block, risk already taken in the answer.
+
+\vspace{1.2mm}
+\textbf{Guard-rail.} A constant $\tau$ is a special case: start from AutoJudge, add one signal at a time.
+
+\vspace{1.2mm}
+\textbf{Closest work.} ASD (2026) keeps the longest prefix within a risk budget, without training. DIVERSED (2026) learns its rule and gains 3 points of acceptance.
+\end{column}
+\end{columns}
+\vspace{1mm}
+\textbf{\alert{Only after the audit}}: without Q1 to Q4 there is no trustworthy metric to judge a new rule, and no evidence that one is needed.
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Reading list: 16 papers, 7 to read in full}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.488\textwidth}
-      \fontsize{6.6}{7.9}\selectfont
-      \rhead{Exact speculative decoding}
-      \rf{\full}{Leviathan, Kalman, Matias}{Fast Inference from Transformers via Speculative Decoding}{ICML 2023}
-      \rf{\skim}{Yin, Chen, Huang, Wang}{A Theoretical Perspective for Speculative Decoding Algorithm}{NeurIPS 2024}
-      \rf{\skim}{Li, Wei, Zhang, Zhang}{EAGLE-3: Scaling up Inference Acceleration of LLMs via Training-Time Test}{NeurIPS 2025}
-      \vspace{0.9mm}
-      \rhead{Judges}
-      \rf{\skim}{Bachmann et al}{Judge Decoding: Faster Speculative Sampling Requires Going Beyond Model Alignment}{ICLR 2025}
-      \rf{\full}{Garipov et al}{AutoJudge: Judge Decoding Without Manual Annotation}{NeurIPS 2025}
-      \rf{\skim}{Yoon et al}{SelfJudge: Faster Speculative Decoding via Self-Supervised Judge Verification}{ICML 2026}
-      \rf{\skim}{Ziashahabi et al}{Reject Only Critical Tokens: Pivot-Aware Speculative Decoding}{NeurIPS 2025 workshop}
-      \rf{\full}{Li et al}{Training-Free Loosely Speculative Decoding (FLy)}{ICLR 2026}
-      \rf{\full}{Sun et al}{Revisiting Judge Decoding from First Principles via Training-Free Distributional Divergence (JuDi)}{arXiv 2601.04766, 2026}
-    \end{column}
-    \begin{column}{0.488\textwidth}
-      \fontsize{6.6}{7.9}\selectfont
-      \rhead{Closest relaxed rules}
-      \rf{\full}{Feng et al}{Approximate Speculative Decoding (ASD)}{arXiv 2608.03447, 2026}
-      \rf{\skim}{Wang, Kasa et al}{DIVERSED: Relaxed Speculative Decoding via Dynamic Ensemble Verification}{AISTATS 2026}
-      \vspace{0.9mm}
-      \rhead{Independent evaluations}
-      \rf{\skim}{Xia, Ribar, Balanca}{A Practical Investigation of Training-free Relaxed Speculative Decoding}{arXiv 2607.08690, 2026}
-      \rf{\skim}{Wang, Zhou, Li et al}{Revisiting Lossy Verification in Speculative Decoding}{arXiv 2607.26627, 2026}
-      \rf{\skim}{Zhang, Wang, Gong, Yang}{Secure Speculative Decoding for Large Language Models}{IEEE S\&P 2027}
-      \rf{\full}{Wang, Xu, Gu, Zhang}{Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding}{arXiv 2610.23818, 2026}
-      \vspace{0.9mm}
-      \rhead{The instrument we borrow}
-      \rf{\full}{Dutta, Krishnan, Kwatra, Ramjee}{Accuracy is Not All You Need}{NeurIPS 2024}
-    \end{column}
-  \end{columns}
-  \vfill
-  \src{\full\ read in full \quad \skim\ skim \quad Also to check before we claim novelty: MARS (Findings of ACL 2026).}
+\begin{frame}{Expected outputs and risks}
+\begin{columns}[T]
+\begin{column}{0.46\textwidth}
+\begin{exampleblock}{Outputs}
+\begin{itemize}
+\item Flip rate versus target passes saved, per judge and task.
+\item Length inflation of each judge, and the gap between $\bar\tau$ and real speed.
+\item A description of the tokens that change answers.
+\item The judges placed against an oracle.
+\item An open harness and logs, reusable by others.
+\end{itemize}
+Publishable whatever the result: faithful judges are a validation, unfaithful ones a finding.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.51\textwidth}
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Risk & Mitigation\\
+\midrule
+Flips small, close to noise & measure the noise floor; whole curves; paired bootstrap\\\addlinespace
+GSM8K too easy to show an effect & harder tasks next (MATH500, MBPP)\\\addlinespace
+Our loop differs from the papers & reproduce one number per rule first\\\addlinespace
+Someone publishes it first & our angle: fidelity to the target's answer, the judges, and the swap-back explanation\\\addlinespace
+Small target often wrong & report agreement and accuracy separately\\\addlinespace
+A paper we have not read already does it & a wider search before any claim of novelty\\
+\bottomrule
+\end{tabularx}
+\end{column}
+\end{columns}
 \end{frame}
 
-% =====================================================================
-%  Backup slides
-% =====================================================================
+\begin{frame}{Summary}
+\begin{block}{The story}
+Exact decoding hits a ceiling $\to$ verification is relaxed with judges $\to$ their signal seems to be mostly model disagreement $\to$ they are all judged on speed and accuracy only, never on whether they keep the target's answer.
+\end{block}
+\begin{exampleblock}{What we will do}
+An \textbf{answer-level audit} of the judges (FLy, JuDi, AutoJudge, SelfJudge, against exact, top-$k$ and entropy) under one protocol: how often they change the target's answer, what they really save per answer, which accepted tokens cause the changes, and how far they are from a perfect judge. All code and data needed already exist; no LLM is retrained.
+\end{exampleblock}
+\textbf{To discuss}: access to the DGX; the choice of the open-ended task; whether you know a paper that already compares the answers of judges with the target's; the publication target.
+\end{frame}
+
+% ============================================================
 \appendix
-\section{Backup}
-\begin{frame}{Backup · How each rule decides at a mismatch}
-  \vspace{1mm}
-  {\footnotesize
-  \renewcommand{\arraystretch}{1.2}
-  \setlength{\tabcolsep}{2mm}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{24mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{33mm}@{}}
-    \toprule
-    \textbf{Rule} & \textbf{The drafted token is kept when\dots} & \textbf{Knob}\\
-    \midrule
-    Exact (greedy) & it is the target's first choice & none\\
-    Top-$k$ & it is among the target's $k$ most probable tokens & $k$\\
-    Entropy & the target's entropy is above a threshold: the target hesitates & threshold\\
-    FLy & the target's normalised entropy is at least $\theta$ and the target then agrees with the next $W$ drafted tokens & $\theta=0.3$, $W=6$\\
-    JuDi & the KL divergence between the two distributions is under a threshold (with a confidence mask) & threshold\\
-    AutoJudge & a logistic regression on last-layer hidden states scores it as harmless & threshold, set to catch at least 90\% of harmful tokens\\
-    SelfJudge & a head of the same kind, trained on the target's own likelihood, scores it as harmless & threshold\\
-    \bottomrule
-  \end{tabularx}}
-  \vfill
-  \src{Every rule is called only where the exact rule would reject. The descriptions of top-$k$ and entropy are
-    our baselines; the others follow the papers.}
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: reading list (16 papers, $\bullet$ = read in full first)}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\fontsize{6.9}{8.2}\selectfont
+\rhead{Exact speculative decoding}
+\rf{$\bullet$}{Leviathan, Kalman, Matias}{Fast Inference from Transformers via Speculative Decoding}{ICML 2023}
+\rf{$\circ$}{Yin, Chen, Huang, Wang}{A Theoretical Perspective for Speculative Decoding Algorithm}{NeurIPS 2024}
+\rf{$\circ$}{Li, Wei, Zhang, Zhang}{EAGLE-3: Scaling up Inference Acceleration of LLMs via Training-Time Test}{NeurIPS 2025}
+\vspace{0.8mm}
+\rhead{Judges}
+\rf{$\circ$}{Bachmann et al}{Judge Decoding: Faster Speculative Sampling Requires Going Beyond Model Alignment}{ICLR 2025}
+\rf{$\bullet$}{Garipov et al}{AutoJudge: Judge Decoding Without Manual Annotation}{NeurIPS 2025}
+\rf{$\circ$}{Yoon et al}{SelfJudge: Faster Speculative Decoding via Self-Supervised Judge Verification}{ICML 2026}
+\rf{$\circ$}{Ziashahabi et al}{Reject Only Critical Tokens: Pivot-Aware Speculative Decoding}{NeurIPS 2025 workshop}
+\rf{$\bullet$}{Li et al}{Training-Free Loosely Speculative Decoding (FLy)}{ICLR 2026}
+\rf{$\bullet$}{Sun et al}{Revisiting Judge Decoding from First Principles via Training-Free Distributional Divergence (JuDi)}{EMNLP 2026, arXiv 2601.04766}
+\end{column}
+\begin{column}{0.49\textwidth}
+\fontsize{6.9}{8.2}\selectfont
+\rhead{Closest relaxed rules}
+\rf{$\bullet$}{Feng et al}{Approximate Speculative Decoding (ASD)}{arXiv 2608.03447, 2026}
+\rf{$\circ$}{Wang, Kasa et al}{DIVERSED: Relaxed Speculative Decoding via Dynamic Ensemble Verification}{AISTATS 2026}
+\vspace{0.8mm}
+\rhead{Independent evaluations}
+\rf{$\circ$}{Xia, Ribar, Balanca}{A Practical Investigation of Training-free Relaxed Speculative Decoding}{arXiv 2607.08690, 2026}
+\rf{$\circ$}{Wang, Zhou, Li et al}{Revisiting Lossy Verification in Speculative Decoding}{arXiv 2607.26627, 2026}
+\rf{$\circ$}{Zhang, Wang, Gong, Yang}{Secure Speculative Decoding for Large Language Models}{IEEE S\&P 2027}
+\rf{$\bullet$}{Wang, Xu, Gu, Zhang}{Acceptance Is Not Speed: Length Inflation in Training-Free Lossy Speculative Decoding}{arXiv 2610.23818, 2026}
+\vspace{0.8mm}
+\rhead{The instrument we borrow}
+\rf{$\bullet$}{Dutta, Krishnan, Kwatra, Ramjee}{Accuracy is Not All You Need}{NeurIPS 2024}
+\end{column}
+\end{columns}
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Backup · What is already released}
-  \vspace{1mm}
-  {\footnotesize
-  \renewcommand{\arraystretch}{1.2}
-  \setlength{\tabcolsep}{2mm}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{25mm}>{\raggedright\arraybackslash}p{37mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{27mm}@{}}
-    \toprule
-    \textbf{Method} & \textbf{Public code} & \textbf{Already provided} & \textbf{Left to do}\\
-    \midrule
-    JuDi & \texttt{sunshy-1/JuDi} & code for Llama 1B → 8B, GSM8K & nothing to train\\
-    FLy & \texttt{AMD-AGI/FLy} & code on Hugging Face transformers & nothing to train\\
-    AutoJudge & \texttt{garipovroma/autojudge} & mined labels on Hugging Face; no trained classifier & fit a logistic regression\\
-    SelfJudge & \texttt{naver-aics/SelfJudge} & trained heads for Llama 1B → 8B and Qwen2.5 0.5B → 7B & nothing to train\\
-    Pivot-aware SD & \texttt{amir-zsh/PAD} & partial code & redo ourselves\\
-    Judge Decoding & none & nothing & excluded\\
-    EAGLE-3 & \texttt{SafeAILab/EAGLE} & official drafter for Llama-3.1-8B & Llama 8B only\\
-    \bottomrule
-  \end{tabularx}}
-  \vfill
-  \src{Repositories as listed by our team on 1 December 2026. To confirm in December: that the released heads and
-    labels load, and that the 8B target fits in 32-bit floats on our GPU.}
+\begin{frame}{Appendix: the KL as a quadratic form (JuDi)}
+Let $\ell_t,\ell_d$ be the logits of target and draft, $p=\mathrm{softmax}(\ell_t)$, $q=\mathrm{softmax}(\ell_d)$, $\eta=\ell_t-\ell_d$, $A(\ell)=\log\sum_v e^{\ell_v}$ (log-sum-exp) and $F(q)=\nabla^2A(\ell_d)=\mathrm{diag}(q)-qq^\top$ (Fisher information matrix of the softmax). Then
+\[
+\KL(p\Vert q)=A(\ell_d)-A(\ell_t)+\eta^\top p=\tfrac12\,\eta^\top F(q)\,\eta+O(\|\eta\|^3).
+\]
+Since $\eta^\top F(q)\eta=\mathrm{Var}_q(\eta)=\tfrac12\sum_{i,j}q(i)q(j)(\eta_i-\eta_j)^2$,
+\[
+\KL(p\Vert q)\approx\sum_{i,j}\tfrac14\,q(i)\,q(j)\,\Delta_{ij}^2,\qquad \Delta_{ij}=\eta_i-\eta_j ,
+\]
+\where{$\Delta_{ij}$ says how much more the target prefers token $i$ to token $j$ than the draft does.}
+
+A linear judge on the hidden states computes $\sum_{i,j}\omega_{ij}\Delta_{ij}+b$ \where{($\omega_{ij},b$: learned weights).} Same building blocks, quadratic versus linear. This shows that the two \emph{can} carry the same information; it does not show that they do on real data, which is what Q4 measures.
 \end{frame}
 
-% =====================================================================
-\begin{frame}{Backup · One round is the choice of a prefix}
-  \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.50\textwidth}
-      \small
-      \textbf{Setting.} Greedy decoding, a block of $\gamma$ drafted tokens. One target pass gives the
-      mismatches $j_1<\dots<j_K$ and, from a frozen judge, their risk scores $s_1,\dots,s_K$.\par
-      \vspace{2mm}
-      \textbf{A round is one number} $k$: keep the first $k$ mismatches, reject the next. It writes
-      $n(k)=j_{k+1}$ tokens.\par
-      \vspace{2mm}
-      {\footnotesize
-      \renewcommand{\arraystretch}{1.2}
-      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{19mm}>{\raggedright\arraybackslash}X@{}}
-        \toprule
-        Exact & $k=0$\\
-        AutoJudge & largest $k$ with $s_i\leq\tau$ for all $i\leq k$\\
-        Proposed & largest $k$ with $s_i\leq\tau_\theta(\text{context}_i)$\\
-        \bottomrule
-      \end{tabularx}}
-    \end{column}
-    \begin{column}{0.46\textwidth}
-      \small
-      \textbf{What a simple model predicts.} With calibrated scores and independent harms, keeping
-      mismatch $i$ pays when
-      \[ s_i \;\leq\; c\cdot g_i , \]
-      where $g_i=j_{i+1}-j_i$ is the number of tokens it unlocks and $c$ sets the trade-off.\par
-      \vspace{1mm}
-      \begin{itemize}\setlength{\itemsep}{0.8mm}
-        \item A constant threshold is optimal only if every acceptance unlocks the same number of tokens.
-        \item Position adds nothing once $g_i$ is known.
-        \item Risk already taken barely matters near the target's accuracy.
-      \end{itemize}
-    \end{column}
-  \end{columns}
-  \vfill
-  \src{Our own derivation (PROPOSAL\_adaptive\_threshold.md): predictions to test, not results.}
+\begin{frame}{Appendix: the four independent studies of 2026}
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Study & Compares & Main finding\\
+\midrule
+Xia, Ribar, Balanca: \emph{A Practical Investigation of Training-free Relaxed Speculative Decoding} & 6 training-free rules & method papers ``often neglect the impact of overall generation length on speed-up''\\\addlinespace
+Wang, Zhou et al.: \emph{Revisiting Lossy Verification in Speculative Decoding} & 7 rules, AutoJudge among them & the accuracy lost grows with difficulty: 0.38 points on GSM8K, 6.67 on AIME\\\addlinespace
+Zhang et al.: \emph{Secure Speculative Decoding} (IEEE S\&P 2027) & 6 rules, FLy among them & safety is lost before utility: 0.74 of the target's score kept on attack tests, 0.90 on ordinary tasks\\\addlinespace
+Wang, Xu, Gu, Zhang: \emph{Acceptance Is Not Speed} & 5 training-free rules, 12 model pairs & 1.34$\times$ more tokens accepted per pass, but answers 1.54$\times$ longer (loosest settings)\\
+\bottomrule
+\end{tabularx}
+
+\vspace{3mm}
+\raggedright\small
+None of them compares each answer with the answer the target gives alone.
 \end{frame}
+
+\begin{frame}{Appendix: one round is the choice of a prefix}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Setting.} Greedy decoding, a block of $\gamma$ drafted tokens. One target pass gives the mismatches $j_1<\dots<j_K$ and, from a frozen judge, their risk scores $s_1,\dots,s_K$.
+
+\vspace{2mm}
+\textbf{A round is one number} $k$: keep the first $k$ mismatches, reject the next. It writes $n(k)=j_{k+1}$ tokens.
+
+\vspace{2mm}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Exact rule & $k=0$\\
+AutoJudge & largest $k$ with $s_i\le\tau$ for all $i\le k$\\
+Proposed & largest $k$ with $s_i\le\tau_\theta(\text{context}_i)$\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.47\textwidth}
+\textbf{What a simple model predicts.} With calibrated scores and independent harms, keeping mismatch $i$ pays when
+\[
+s_i\;\le\;c\cdot g_i ,
+\]
+\where{$g_i=j_{i+1}-j_i$ is the number of tokens it unlocks and $c$ sets the trade-off.}
+\begin{itemize}
+\item A constant threshold is optimal only if every acceptance unlocks the same number of tokens.
+\item Position adds nothing once $g_i$ is known.
+\item Risk already taken barely matters near the target's accuracy.
+\end{itemize}
+{\footnotesize\color{black!60}Our own derivation: predictions to test, not results.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
 \end{document}
