@@ -21,7 +21,7 @@
 \usepackage{tabularx}
 \usepackage{array}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,intersections}
 
 % ---------- theme: clickable navigation bullets at the top ----------
 \usetheme{Frankfurt}
@@ -62,28 +62,33 @@
 
 % the main figure of the study; argument 0: plain, 1: with the oracle point
 \newcommand{\mainfig}[1]{%
+% every point is computed as an intersection, so that it lies exactly on its curve
 \begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm,ar/.style={-{Stealth[length=1.6mm]},thick}]
 \fill[black!8] (0,0) rectangle (58,4);
 \node[anchor=east,black!65] at (57.5,2) {noise floor};
 \draw[ar] (0,0) -- (62,0);
 \draw[ar] (0,0) -- (0,34);
 \node[anchor=south west] at (-1,34) {$\mathrm{Flip}$: answers changed (\%)};
-\draw[very thick,bleu] (2,2) .. controls (20,2.6) and (34,9) .. (50,29) node[right] {judge A};
-\draw[very thick,orange] (2,2) .. controls (13,3) and (26,14) .. (38,31) node[above] {judge B};
+\draw[very thick,bleu,name path=judgeA] (2,2) .. controls (20,2.6) and (34,9) .. (50,29) node[right] {judge A};
+\draw[very thick,orange,name path=judgeB] (2,2) .. controls (13,3) and (26,14) .. (38,31) node[above] {judge B};
 \fill (2,2) circle (0.9);
 \node[anchor=north west] at (0,-1) {exact rule};
 \ifnum#1=0
   \node[anchor=north east] at (62,-1) {target passes saved (\%)};
+  \path[name path=samecost] (24,0) -- (24,34);
   \draw[densely dotted,thick] (24,0) -- (24,24) node[above] {same cost};
-  \fill[bleu] (24,5.1) circle (0.9);
-  \fill[orange] (24,12.3) circle (0.9);
+  \fill[bleu,name intersections={of=judgeA and samecost}] (intersection-1) circle (0.9);
+  \fill[orange,name intersections={of=judgeB and samecost}] (intersection-1) circle (0.9);
 \else
   \node[anchor=north east,align=right] at (62,-1) {target passes\\saved (\%)};
-  \fill[bleu] (17,3.6) circle (0.9);
+  % the best judge that stays at the noise floor: where its curve leaves the grey band
+  \path[name path=floor] (0,4) -- (58,4);
+  \path[name intersections={of=judgeA and floor,by=best}];
+  \fill[bleu] (best) circle (0.9);
   \fill[vert] (41,2) circle (1.1);
   \node[anchor=south,vert!70!black] at (41,4.4) {\textbf{oracle}};
-  \draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]},thick] (17,-5.5) -- (41,-5.5) node[midway,below] {gap};
-  \draw[densely dotted] (17,3.6) -- (17,-6.5);
+  \draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]},thick] (best |- 0,-5.5) -- (41,-5.5) node[midway,below] {gap};
+  \draw[densely dotted] (best) -- (best |- 0,-6.5);
   \draw[densely dotted] (41,2) -- (41,-6.5);
 \fi
 \end{tikzpicture}}
