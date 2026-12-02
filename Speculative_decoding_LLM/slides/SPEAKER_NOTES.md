@@ -255,7 +255,8 @@ every word of it will be defined in the next ten minutes.
 - So their rule needs no classifier: accept the mismatch when the KL is small, unless the target is very confident.
 - There is an argument for why (appendix): the KL and a linear judge are built from the same quantities.
 - Result: the number of accepted tokens roughly doubles for one to two points.
-- Flaw: the KL says that the two models disagree at this position; it says nothing about the token that was proposed, nor about the consequence. And the evidence for "the judge was a KL" is one plot.
+- Flaw: the KL measures how much the two models disagree, not what the disagreement does to the answer. Two mismatches with the same KL can be one harmless, one harmful.
+- Keep for later, if asked: the evidence for "the judge was a KL" is one plot, without a correlation coefficient. It comes back on slide 25.
 
 **Must stay.** JuDi claims that the trained judges only rediscover model disagreement. We will test that claim (Q4).
 
