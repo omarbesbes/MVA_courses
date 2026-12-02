@@ -114,14 +114,11 @@
 \titlepage
 \end{frame}
 
-\begin{frame}{Introduction}
-\begin{block}{Main idea}
-A large language model writes slowly, one token at a time. Speculative decoding lets a small model write ahead while the large one only checks. Recent methods, the judges, make this check more tolerant in order to go faster. They are evaluated on speed and on a benchmark score. Nobody measures whether the answers are still the ones the large model would have given, nor which tolerated tokens changed them.
-\end{block}
-\vspace{2mm}
+\begin{frame}{Outline}
 \begin{enumerate}
-\item \textbf{Background}: speculative decoding, and why its exact form has a ceiling.
-\item \textbf{The judges}: six methods that relax the check, with \alert{one major flaw each}.
+\setlength{\itemsep}{2.5mm}
+\item \textbf{Background}: speculative decoding, a way to make a large language model answer faster, and why its exact form has a ceiling.
+\item \textbf{The judges}: six recent methods that give up exactness to go faster, with \alert{one major flaw each}.
 \item \textbf{The gap} they all share.
 \item \textbf{Our study}: an audit of the judges, answer by answer, under one protocol.
 \item \textbf{Expected outputs and risks}.
@@ -181,7 +178,6 @@ The output is \textbf{exactly} the text the target would have written alone, obt
 \begin{frame}{Exact decoding has a ceiling}
 \sofar{the exact rule returns the target's own text, and a drafted token is accepted as often as the two models agree.}
 \begin{itemize}
-\item \textbf{Speed is agreement.} One rejection ends the block, so the number of tokens gained per target pass depends on how often the draft is accepted. With blocks of 5 tokens: about 3.7 tokens per pass if each token is accepted 80\% of the time, 2.4 at 60\%.
 \item \textbf{Optimality}: no rule that preserves the target's output accepts more often. Yin et al.\ (2024): ``any unbiased algorithm cannot have fewer rejections''.
 \item \textbf{Empirical evidence} (Judge Decoding, 2025):
   \begin{itemize}
@@ -239,6 +235,12 @@ The question every judge must answer: \alert{which mismatches can be accepted wi
 % ============================================================
 \section{Judges}
 % ============================================================
+
+\begin{frame}{Main idea}
+\begin{block}{}
+A large language model writes slowly, one token at a time. Speculative decoding lets a small model write ahead while the large one only checks. Recent methods, the judges, make this check more tolerant in order to go faster. They are evaluated on speed and on a benchmark score. Nobody measures whether the answers are still the ones the large model would have given, nor which tolerated tokens changed them.
+\end{block}
+\end{frame}
 
 \begin{frame}{One template for all judges}
 All judges keep the draft model, the target and the parallel pass. They change \textbf{only the acceptance test}. For each drafted token $d_i$:
@@ -326,7 +328,7 @@ s_i=\underbrace{\log\frac{P(y'_i\mid y_{<i})}{P(y_i\mid y_{<i})}}_{\text{prefix}
 \textbf{Result:} on average over four tasks (1B/8B), +2.2 accepted tokens per target pass for $-1.6$ points. In a serving engine: +23\% (GSM8K) and +46\% (MMLU) tokens per second over the exact rule.
 
 \smallskip
-\flaw{``local meaning preserved'' is not ``answer preserved''. The suffix was written after $y_i$, so the test is biased against $y'_i$. The gains are modest, and the label threshold is calibrated on AutoJudge's labels.}
+\flaw{the test is \textbf{local}. It checks that the next 20 tokens stay likely, not that the final answer stays the same. A swapped token can pass it and still change the answer further on, for example an intermediate result that is used again more than 20 tokens later. Also: modest gains, and a label threshold calibrated on AutoJudge's labels.}
 \end{frame}
 
 \begin{frame}{Pivot-aware SD (Ziashahabi et al., 2025)}
@@ -334,19 +336,19 @@ s_i=\underbrace{\log\frac{P(y'_i\mid y_{<i})}{P(y_i\mid y_{<i})}}_{\text{prefix}
 \[
 U\big(p,(x,y_{<t},\tilde y_t)\big)\le U\big(p,(x,y_{<t})\big)-\epsilon ,
 \]
-\where{$U(p,\cdot)$ is the probability that the target, continuing from this prefix, reaches a correct answer, $x$ is the prompt, $y_{<t}$ the text so far, and $\epsilon\ge0$ a tolerance.}
+\where{$U(p,\cdot)$ is the probability that the target, continuing from this prefix, reaches a correct answer, $x$ the prompt, $y_{<t}$ the text so far, $\epsilon\ge0$ a tolerance.}
 
 \smallskip
-\textbf{In practice:} for each drafted token that the exact rule rejects, the target writes $N$ continuations with the token and $N$ without. The token is labelled pivot if the success rate with it falls below a fraction $\alpha$ of the rate without. A small network then predicts pivots during decoding (Lemma 1: if it never misses one, no utility is lost).
+\textbf{In practice:} for each drafted token that the exact rule rejects, the target writes $N$ continuations with the token and $N$ without. The token is a pivot if the success rate with it falls below a fraction $\alpha$ of the rate without. A small network then predicts pivots during decoding.
 
 \smallskip
-\textbf{Against AutoJudge:} AutoJudge writes \emph{one} continuation and asks ``did the answer change?'', compared with the target's own answer. Here: \emph{many} continuations, ``did the chance of a right answer drop?'', compared with the correct answer.
+\textbf{Against AutoJudge:} AutoJudge writes \emph{one} continuation and asks ``did the answer change?''. Here: \emph{many} continuations, and ``did the chance of a right answer drop?''.
 
 \smallskip
 \textbf{Result:} Qwen3 0.6B/8B, GSM8K: 2.46$\times$ (vs 1.57$\times$ for the exact rule) at accuracy 93 (vs 94).
 
 \smallskip
-\flaw{no classifier has perfect recall: on harder problems (AIME24), 2.51$\times$ but accuracy 57 against 73. With a tolerance per token, \alert{the losses add up}: a \textbf{global budget} is missing.}
+\flaw{\textbf{(1)} The guarantee that nothing is lost (Lemma 1) assumes a network that never misses a pivot. A real one misses some. \textbf{(2)} A token counts as harmless while it keeps a fraction $\alpha$ of the success rate. Over the many tokens of an answer, \alert{the losses add up} and nothing limits the total. On harder problems (AIME24): accuracy 57, against 73 for the exact rule.}
 \end{frame}
 
 \begin{frame}{FLy (Li et al., ICLR 2026): training-free}
