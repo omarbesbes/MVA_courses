@@ -178,7 +178,7 @@ class SearchShardWriter:
     job killed at any time loses at most the problems still in the buffer; on restart the ids
     already written are skipped."""
 
-    def __init__(self, directory: Path | str, shard: int, num_shards: int, flush_every: int = 10):
+    def __init__(self, directory: Path | str, shard: int, num_shards: int, flush_every: int = 2):
         self.dir = ensure_dir(directory)
         self.shard, self.num_shards, self.flush_every = shard, num_shards, flush_every
         self.done: set = set()

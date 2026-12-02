@@ -182,3 +182,45 @@ def test_count_rounds_examples():
     assert count_rounds([True] * 4, 5) == 4  # every proposal rejected: one token per round
     assert count_rounds([False, True, False, False], 5) == 2
     assert count_rounds([], 5) == 0
+
+
+def test_a_search_killed_without_warning_resumes_and_loses_only_its_buffer(tmp_path):
+    """The checkpoint of the search job: results reach the disk every `flush_every` problems, a
+    job that starts again skips them, and the merged store is the one an uninterrupted run gives."""
+    from judge_audit.store import SearchShardWriter, merge_shards
+
+    cfg = SearchConfig(gamma=4, bonus=True, max_new_tokens=MAX_NEW)
+
+    def search(pid):
+        pair, prompt = make(pid, disagree=0.3)
+        return label_search(pair.draft, pair.target, pair.tokenizer, prompt, SPEC, cfg, problem_id=pid)
+
+    reference = {pid: search(pid) for pid in range(7)}
+
+    first = SearchShardWriter(tmp_path / "shards", shard=0, num_shards=1, flush_every=2)
+    for pid in range(5):
+        first.add(search(pid))
+    # killed here: no close(). Problems 0-3 are on disk, problem 4 was still in memory.
+    # The kill can also fall between the two files of a part: arrays written, list not yet.
+    (tmp_path / "shards" / "part-s000of001-00002.npz").write_bytes(b"half-written")
+
+    second = SearchShardWriter(tmp_path / "shards", shard=0, num_shards=1, flush_every=2)
+    assert [pid in second for pid in range(7)] == [True] * 4 + [False] * 3
+    for pid in range(7):
+        if pid not in second:
+            second.add(search(pid))
+    second.close()
+
+    # another shard count sees the same problems as done: a restart with more GPUs repeats nothing
+    assert all(pid in SearchShardWriter(tmp_path / "shards", shard=1, num_shards=3) for pid in range(7))
+
+    store = merge_shards(tmp_path / "shards", tmp_path / "store", meta={})
+    assert [p["id"] for p in store.problems()] == list(range(7))
+    records = [r for pid in range(7) for r in reference[pid]["records"]]
+    assert [(m["id"], m["pos"], m["important"]) for m in store.mismatches()] == [
+        (pid, r["pos"], r["important"]) for pid in range(7) for r in reference[pid]["records"]
+    ]
+    assert len(records) > 10
+    for key in ("dd", "dt", "prev_d", "prev_t"):
+        expected = np.concatenate([reference[pid]["hidden"][key] for pid in range(7) if len(reference[pid]["records"])])
+        np.testing.assert_array_equal(np.asarray(store.hidden(key)), expected)

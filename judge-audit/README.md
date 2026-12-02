@@ -40,7 +40,7 @@ cost per answer; length inflation).
 ```
 configs/default.yaml     model pairs, tasks, prompts, published files, rule grids
 src/judge_audit/         the package (module map in __init__.py)
-tests/                   63 tests: toy models, tiny random transformers, file formats
+tests/                   64 tests: toy models, tiny random transformers, file formats
 slurm/                   everything for the cluster; the entry point is slurm/ja.sh
 docs/RUCHE_FOR_AGENTS.md how the Ruche cluster behaves (written from an earlier project)
 HANDOFF.md               state of the work, validation ladder, run order, open questions
@@ -109,8 +109,11 @@ How the jobs behave:
 - Each job has a name and a *ticket* (`work/tickets/<name>.sh`) holding its full `sbatch` line.
 - A job whose GPU refuses to work writes the node's name to `$JA_HOME/bad_gpu_nodes` and submits
   itself again elsewhere.
-- `mine` and `decode` stop cleanly one hour before the time limit, submit their next link and
-  resume; nothing is computed twice.
+- `mine` and `decode` are checkpointed. The search writes its results every 2 problems, the
+  decoding after every answer; a job that starts again skips what is on disk, so nothing is
+  computed twice. Both stop cleanly one hour before the time limit and submit their own
+  continuation. A job killed without warning (node failure, `scancel`) keeps what it saved and
+  shows as `lost` in `status`: `bash slurm/ja.sh retry <job>` continues it.
 - A job that depends on others is submitted when they have all succeeded; if one fails, what
   depends on it simply never starts (`status` shows it as waiting).
 - `status` shows every job and how far each search or decoding run is. `stop` cancels everything

@@ -24,7 +24,7 @@ cluster behaves). Then follow section 2 step by step.
 
 ## 1. What is verified, and how
 
-**By the test suite** (`python -m pytest tests`, 63 tests, about 20 s, no download):
+**By the test suite** (`python -m pytest tests`, 64 tests, about 20 s, no download):
 
 - the exact rule reproduces the target token for token (toy models; tiny random Llama and Qwen2
   transformers; several γ, with and without the bonus token);
@@ -111,7 +111,7 @@ Stops with instructions if the Llama models are not accessible. Ends with the ou
 bash slurm/ja.sh test
 ```
 
-`ja-test` must end with `63 passed`, `ja-selftest` with `SELFTEST PASSED`.
+`ja-test` must end with `64 passed`, `ja-selftest` with `SELFTEST PASSED`.
 
 ### 2.4 Rehearsal of the job chain on toy models (GPU jobs of a minute each)
 
@@ -324,6 +324,7 @@ cluster run on the full files replaces it.
 | decoding logs | `$JA_HOME/decode/<pair>/<task>-<shots>shot-<split>/<rule>/part-*.jsonl` |
 | tables and figures | `$JA_HOME/results/`, copied to `results/ruche/` by `push` |
 
-File count: a search writes two files per ten problems; decoding writes one file per rule and
+File count: a search writes two files per two problems (about 1,300 for GSM8K test, 500 for
+MATH-500; delete `shards/<name>/` once the store is merged and checked); decoding writes one file per rule and
 shard. Nothing here approaches the 400,000-file quota. The Hugging Face cache and the label files
 are the bulk of the disk use (about 50 GB for the Llama pair once everything has run, 85 GB with Qwen).

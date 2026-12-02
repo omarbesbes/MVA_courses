@@ -1032,7 +1032,8 @@ def build_parser() -> argparse.ArgumentParser:
     _add_run_options(p)
     p.add_argument("--name", default=None)
     p.add_argument("--autojudge-compat", action="store_true", help="AutoJudge's exact search: every mismatch tested, stop at an end-of-sequence proposal")
-    p.add_argument("--flush-every", type=int, default=10)
+    p.add_argument("--flush-every", type=int, default=2,
+                   help="write the results to disk every N problems; a job killed without warning loses at most N - 1 finished problems")
     p.set_defaults(func=cmd_mine)
 
     p = sub.add_parser("merge"); p.add_argument("--name", required=True); p.set_defaults(func=cmd_merge)
