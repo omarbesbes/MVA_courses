@@ -276,15 +276,20 @@ every word of it will be defined in the next ten minutes.
 **They know.** The six judges; that each reports more tokens per pass.
 
 **Say.**
-- One row per paper, one column per thing one could measure.
-- Left three columns: tokens kept, speed, benchmark score. Full.
-- Right six columns: what happened to the answer itself. Almost empty.
+- One row per paper, one column per thing one could measure. Go through the columns once; the definitions are under the table.
+- Three columns about speed and score. Tokens per pass: how many drafted tokens are kept each time the target runs. Wall-clock: the speed in seconds. Task score: the benchmark result. These three are full.
+- Six columns about the answer itself. Open-ended: is the quality of free text checked, such as a chat reply or a summary, where there is no single right answer. Answer length: is the answer longer than the target's. Versus the target's answer: is it the answer the target gives alone. What changed: content or style. Safety: does the system still refuse harmful requests. Which tokens and why: which tokens the judge let through and what they did.
+- These six are almost empty.
 - A hollow dot means "partly": one figure, a small sample, or only as a training label.
 - "Our study fills four of these columns."
 
 **Must stay.** Speed and score everywhere; the answer itself almost nowhere.
 
-**If asked.** *How was the table filled?* From our reading of the six papers. A blank means we did not find it, not that it is certainly absent.
+**If asked.**
+- *How was the table filled?* From our reading of the six papers. A blank means we did not find it, not that it is certainly absent.
+- *Why is AutoJudge only "partly" on the target's answer?* It compares with the target's answer to build its training labels, not to evaluate the finished method.
+- *Why "partly" under "which tokens"?* Five papers show something about the tokens they accept (examples, a figure), but none links those tokens to a changed answer.
+- *Why is safety there if you do not study it?* To be complete: it is another property that accuracy does not cover, measured by one independent study only.
 
 ## 18 · Same accuracy does not mean same answers  *(take your time)*
 
