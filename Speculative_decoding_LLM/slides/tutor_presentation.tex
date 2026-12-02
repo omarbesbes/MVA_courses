@@ -62,34 +62,43 @@
 
 % the main figure of the study; argument 0: plain, 1: with the oracle point
 \newcommand{\mainfig}[1]{%
-% every point is computed as an intersection, so that it lies exactly on its curve
-\begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm,ar/.style={-{Stealth[length=1.6mm]},thick}]
+% small filled dots: runs (one judge, one threshold); they are placed on the curves by `pos'.
+% open circles: values read off a curve, computed as intersections.
+\begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm,ar/.style={-{Stealth[length=1.6mm]},thick},
+  run/.style={circle,fill=##1,inner sep=0pt,minimum size=1.5mm},
+  readoff/.style={circle,draw=##1,very thick,fill=white,inner sep=0pt,minimum size=2mm}]
 \fill[black!8] (0,0) rectangle (58,4);
 \node[anchor=east,black!65] at (57.5,2) {noise floor};
 \draw[ar] (0,0) -- (62,0);
 \draw[ar] (0,0) -- (0,34);
 \node[anchor=south west] at (-1,34) {$\mathrm{Flip}$: answers changed (\%)};
-\draw[very thick,bleu,name path=judgeA] (2,2) .. controls (20,2.6) and (34,9) .. (50,29) node[right] {judge A};
-\draw[very thick,orange,name path=judgeB] (2,2) .. controls (13,3) and (26,14) .. (38,31) node[above] {judge B};
+\draw[very thick,bleu,name path=judgeA] (2,2) .. controls (20,2.6) and (34,9) .. (50,29)
+  node[pos=0.28,run=bleu]{} node[pos=0.47,run=bleu]{} node[pos=0.65,run=bleu]{} node[pos=0.82,run=bleu]{} node[pos=1,run=bleu]{}
+  node[right=1mm] {judge A};
+\draw[very thick,orange,name path=judgeB] (2,2) .. controls (13,3) and (26,14) .. (38,31)
+  node[pos=0.28,run=orange]{} node[pos=0.47,run=orange]{} node[pos=0.65,run=orange]{} node[pos=0.82,run=orange]{} node[pos=1,run=orange]{}
+  node[above=1mm] {judge B};
 \fill (2,2) circle (0.9);
 \node[anchor=north west] at (0,-1) {exact rule};
 \ifnum#1=0
   \node[anchor=north east] at (62,-1) {target passes saved (\%)};
-  \path[name path=samecost] (24,0) -- (24,34);
-  \draw[densely dotted,thick] (24,0) -- (24,24) node[above] {same cost};
-  \fill[bleu,name intersections={of=judgeA and samecost}] (intersection-1) circle (0.9);
-  \fill[orange,name intersections={of=judgeB and samecost}] (intersection-1) circle (0.9);
+  \path[name path=samecost] (21.5,0) -- (21.5,34);
+  \draw[densely dotted,thick] (21.5,0) -- (21.5,22) node[above] {same cost};
+  \path[name intersections={of=judgeA and samecost,by=costA}];
+  \path[name intersections={of=judgeB and samecost,by=costB}];
+  \node[readoff=bleu] at (costA) {};
+  \node[readoff=orange] at (costB) {};
 \else
   \node[anchor=north east,align=right] at (62,-1) {target passes\\saved (\%)};
   % the best judge that stays at the noise floor: where its curve leaves the grey band
   \path[name path=floor] (0,4) -- (58,4);
   \path[name intersections={of=judgeA and floor,by=best}];
-  \fill[bleu] (best) circle (0.9);
+  \draw[densely dotted] (best) -- (best |- 0,-6.5);
+  \draw[densely dotted] (41,2) -- (41,-6.5);
+  \node[readoff=bleu] at (best) {};
   \fill[vert] (41,2) circle (1.1);
   \node[anchor=south,vert!70!black] at (41,4.4) {\textbf{oracle}};
   \draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]},thick] (best |- 0,-5.5) -- (41,-5.5) node[midway,below] {gap};
-  \draw[densely dotted] (best) -- (best |- 0,-6.5);
-  \draw[densely dotted] (41,2) -- (41,-6.5);
 \fi
 \end{tikzpicture}}
 
@@ -573,19 +582,19 @@ An answer of 100 tokens written at 5 tokens per pass costs 20 target passes. A j
 
 \begin{frame}{The main figure of the study}
 \begin{columns}[c]
-\begin{column}{0.52\textwidth}
+\begin{column}{0.5\textwidth}
 \centering
 \mainfig{0}
 
 {\scriptsize\color{black!65}Sketch of the expected figure. No data yet.}
 \end{column}
-\begin{column}{0.46\textwidth}
+\begin{column}{0.48\textwidth}
 \begin{itemize}
-\item \textbf{Vertical}: $\mathrm{Flip}$, the share of answers that are no longer the target's (metric 1).
-\item \textbf{Horizontal}: target passes saved, relative to the exact rule (metric 2).
-\item \textbf{One curve per judge}: each judge has a threshold; sweeping it from strict to loose traces the curve.
-\item \textbf{The grey band} is the noise floor. A judge inside it changes nothing that we can detect.
-\item \textbf{Comparison}: at the same cost (dotted line), which judge changes fewer answers?
+\item \textbf{One dot = one run}: one judge with one threshold, on all the problems. Its height: the share of answers that changed (metric 1). Its position: the share of target passes it saved (metric 2).
+\item \textbf{One curve per judge}: its thresholds, from strict (left) to loose (right).
+\item \textbf{Black dot}: the exact rule. Nothing saved; its height is the noise floor (grey band).
+\item \textbf{Good is bottom right}: many passes saved, no answer changed.
+\item \textbf{Comparison}: at the same cost (dotted line), which curve is lower?
 \end{itemize}
 \end{column}
 \end{columns}
@@ -639,22 +648,20 @@ JuDi claims that the trained judge only rediscovers the KL, on the evidence of o
 \end{frame}
 
 \begin{frame}{Q4, second part: how far from a perfect judge?}
+\sofar{the main figure again, with one more point: the oracle. Still a sketch, no data yet.}
 \begin{columns}[c]
 \begin{column}{0.5\textwidth}
 \centering
-\mainfig{1}
-
-{\scriptsize\color{black!65}Sketch of the expected figure. No data yet.}
+\scalebox{0.93}{\mainfig{1}}
 \end{column}
 \begin{column}{0.48\textwidth}
 \begin{itemize}
-\item \textbf{The oracle} is a judge that \emph{reads} AutoJudge's labels instead of guessing them: it accepts every harmless mismatch and no harmful one.
-\item It cannot be used in practice (the labels need the whole answer). It is a \textbf{reference point} on the main figure.
-\item \textbf{The gap is horizontal}: with no more flips than the noise floor, how many more target passes does the oracle save than the best judge?
+\item \textbf{The oracle} (green) \emph{reads} AutoJudge's labels instead of guessing them: it accepts every harmless mismatch and no harmful one.
+\item Not usable in practice (the labels need the whole answer): a \textbf{reference point}.
+\item \textbf{The gap is horizontal}: at the noise floor, how many more target passes does the oracle save than the best judge (open circle)?
 \end{itemize}
 \end{column}
 \end{columns}
-\vspace{1mm}
 \begin{block}{What it decides}
 Small gap: the judges are near their limit, and we report it. Wide gap: a better acceptance rule is possible.
 \end{block}

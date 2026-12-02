@@ -369,14 +369,29 @@ every word of it will be defined in the next ten minutes.
 
 **Say.**
 - "This is the figure the whole study produces. It is a sketch; there is no data yet."
-- Vertical: flips, the answers that are no longer the target's. Lower is better.
-- Horizontal: target passes saved compared with the exact rule. Further right is faster.
-- The exact rule is the black dot at the origin: nothing saved, flips at the noise floor.
-- Each judge has a threshold. Strict threshold: close to the exact rule. Loose threshold: faster, more flips. Sweeping it draws one curve per judge.
-- The grey band is the noise floor.
-- How to compare two judges: at the same cost, on the dotted line, which one changes fewer answers?
+- Start with one dot. One dot is one run: one judge, with one value of its threshold, on all the problems of the benchmark. From that run we get two numbers. How many final answers differ from the target's: that is its height. How many target passes it saved compared with the exact rule: that is its position to the right.
+- The black dot is the exact rule: nothing saved, and its height is the noise floor, drawn as the grey band.
+- Each judge has a threshold. A strict threshold gives a dot close to the exact rule. A loose one gives a dot further right and higher: faster, more answers changed. Joining the dots of one judge gives its curve.
+- Where do we want to be? Bottom right: many passes saved, no answer changed.
+- How to compare two judges: at the same cost, on the dotted line, the lower curve is the better judge. The open circles are read off the curves; they are not runs.
 
-**Must stay.** One curve per judge: flips against passes saved.
+**Must stay.** One dot = one run; one curve per judge; lower and further right is better.
+
+**How a dot is computed** (invented numbers, in case someone asks):
+
+| Run | Target passes per answer | Passes saved | Answers changed |
+|---|:-:|:-:|:-:|
+| exact rule | 20 | 0% | 0.5% (noise floor) |
+| judge A, strict threshold | 18 | 10% | 0.6% |
+| judge A, medium threshold | 15 | 25% | 2% |
+| judge A, loose threshold | 12 | 40% | 6% |
+
+Passes saved = 1 − 15 / 20 = 25%. Answers changed = number of problems whose final answer differs from the
+target's, divided by the number of problems.
+
+**If asked.**
+- *Why a sketch with these shapes?* We expect a curve to stay flat near the exact rule and to rise when the threshold loosens. If the real curves stay inside the grey band, the judges keep the answers: that is also a result.
+- *Why does the same figure come back on slide 27?* On purpose: there we add one point to it, the oracle.
 
 ## 25 · Metric 3: which relaxed tokens caused the change (Q3)
 
@@ -416,11 +431,12 @@ every word of it will be defined in the next ten minutes.
 **They know.** The main figure (24); labels against classifier (12).
 
 **Say.**
-- "Same figure as before, with one more point."
-- The oracle is a judge that reads AutoJudge's labels instead of guessing them. It accepts every harmless mismatch and rejects every harmful one.
+- "You have seen this figure three slides ago. It is the same one, with one more point." Say it explicitly, so that nobody looks for a difference in the curves.
+- The new point is the oracle, in green. It is one more run: a judge that reads AutoJudge's labels instead of guessing them. It accepts every harmless mismatch and rejects every harmful one.
 - Nobody can use it in practice: the labels need the complete answer. It is a reference.
-- Where is it on the figure? No more flips than the noise floor, and as many passes saved as these labels allow: the green point.
-- The gap is horizontal. Take the best judge that stays at the noise floor, the blue point. The distance to the green point is what a better judge could still gain.
+- Where does it land? No more flips than the noise floor, and as many passes saved as these labels allow.
+- On slide 24 we read the figure vertically: at the same cost, who changes fewer answers. Here we read it horizontally: at the same damage, none, who saves more passes.
+- The open circle is the best a real judge does while staying at the noise floor. The distance from it to the green point is what a better judge could still gain.
 - Small gap: the judges are near their limit, and that is the result. Wide gap: a better acceptance rule is possible.
 
 **Must stay.** The oracle is the best a judge could do; the gap to it says whether a new method is worth building.
