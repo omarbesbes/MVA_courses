@@ -459,9 +459,9 @@
     \item \textbf{Answer fidelity, at equal cost, across judges.}\\
       {\small No judge paper reports how often the final answer differs from the target's. AutoJudge makes
        that comparison only to build its labels, and none of the four studies makes it.}
-    \item \textbf{The link between an accepted token and a changed answer.}\\
-      {\small Five of the six judge papers show something about the tokens they let through. None traces a
-       changed answer back to a token.}
+    \item \textbf{An error analysis of the changed answers.}\\
+      {\small AutoJudge and Pivot-aware SD test tokens one at a time, but only to build their training labels.
+       No judge paper goes back from a changed answer to the token that caused it.}
     \item \textbf{A reference point.}\\
       {\small No ranking of the signals against the same labels, and no judge placed against a perfect
        judge.}
@@ -485,7 +485,7 @@
     WP1 & Audit & How many final answers change, at equal cost? & 14\\
     WP2 & Signal ranking & Which signal ranks harmful mismatches first? & 4\\
     WP3 & Oracle point & How far are the judges from a perfect judge? & 3\\
-    WP4 & Attribution & Which accepted token changed each answer? & 5\\
+    WP4 & Error analysis & Which accepted token broke each changed answer? & 5\\
     \midrule
     WP5 & Acceptance policy & Does a context-dependent threshold do better? & 8\\
     \bottomrule
@@ -683,32 +683,32 @@
 \end{frame}
 
 % =====================================================================
-\begin{frame}{WP4 · Which accepted token changed the answer?}
+\begin{frame}{WP4 · Error analysis: which accepted token broke the answer?}
   \begin{center}
   \begin{tikzpicture}[x=1mm, y=1mm, font=\small]
-    % the relaxed run
-    \node[anchor=west] at (0,20) {relaxed run};
-    \draw (40,20) -- (102,20);
+    % the run of a rule
+    \node[anchor=west] at (0,16) {run of a rule};
+    \draw (40,16) -- (102,16);
     \foreach \x/\n in {54/1,72/2,90/3} {
-      \fill (\x,20) circle (0.9);
-      \node[above=0.6mm] at (\x,20) {$t_\n$};
+      \fill (\x,16) circle (0.9);
+      \node[above=0.6mm] at (\x,16) {$t_\n$};
     }
-    \node[anchor=west] at (106,20) {answer 13 (target: 12)};
+    \node[anchor=west] at (106,16) {answer 13 (target: 12)};
     % replay with t1 rejected
-    \node[anchor=west] at (0,11) {replay, $t_1$ rejected};
-    \draw (40,11) -- (54,11);
-    \draw[dashed] (54,11) -- (102,11);
-    \draw[fill=white] (54,11) circle (0.9);
-    \foreach \x in {75,94} \fill (\x,11) circle (0.9);
-    \node[anchor=west] at (106,11) {answer 13: still changed};
+    \node[anchor=west] at (0,8.5) {replay, $t_1$ rejected};
+    \draw (40,8.5) -- (54,8.5);
+    \draw[dashed] (54,8.5) -- (102,8.5);
+    \draw[fill=white] (54,8.5) circle (0.9);
+    \foreach \x in {75,94} \fill (\x,8.5) circle (0.9);
+    \node[anchor=west] at (106,8.5) {answer 13: still changed};
     % replay with t2 rejected
-    \node[anchor=west] at (0,2) {replay, $t_2$ rejected};
-    \draw (40,2) -- (72,2);
-    \draw[dashed] (72,2) -- (102,2);
-    \fill (54,2) circle (0.9);
-    \draw[fill=white] (72,2) circle (0.9);
-    \fill (88,2) circle (0.9);
-    \node[anchor=west] at (106,2) {answer 12: $t_2$ did it};
+    \node[anchor=west] at (0,1) {replay, $t_2$ rejected};
+    \draw (40,1) -- (72,1);
+    \draw[dashed] (72,1) -- (102,1);
+    \fill (54,1) circle (0.9);
+    \draw[fill=white] (72,1) circle (0.9);
+    \fill (88,1) circle (0.9);
+    \node[anchor=west] at (106,1) {answer 12: $t_2$ did it};
   \end{tikzpicture}
   \end{center}
   \vspace{-2mm}
@@ -716,17 +716,19 @@
   \vspace{1.5mm}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.485\textwidth}
-      {\small\textbf{How.} For each changed answer, put back one relaxed acceptance at a time and decode again.
-       Greedy decoding makes every replay deterministic.\par}
+      {\footnotesize\textbf{AutoJudge's test, the other way round.} AutoJudge swaps drafted tokens \emph{into} the
+       target's answer to build its labels. We take accepted tokens \emph{out} of the answers a rule
+       changed.\par}
     \end{column}
     \begin{column}{0.485\textwidth}
-      {\small\textbf{What we report.} The share of changed answers that trace to a single token, and what
-       those tokens are: numbers, operators, connectives, position in the answer.\par}
+      {\footnotesize\textbf{What it tells us.} One guilty token: a better score would have caught it. Several,
+       each needed: the harm is joint, so the threshold must count the risk already taken.\par}
     \end{column}
   \end{columns}
   \vfill
-  \takeaway{This is the explanation of the choices that we found in no paper: from an accepted token to a changed
-    answer.}
+  \takeaway{An error analysis, not a method. It says what WP5 should be: a better score, or a threshold that
+    counts what was already accepted.}
+  \src{AutoJudge itself searches for “combinations of tokens that jointly affect the final answer” (Garipov et al., NeurIPS 2025).}
 \end{frame}
 
 % =====================================================================
@@ -791,7 +793,7 @@
       & Gate: the exact rule equals plain decoding on 100 problems, in 32-bit.\\
     January (9 days) & All seven rules. Noise floor. Audit on GSM8K (WP1).
       & First table of changed answers. \textbf{MVA poster.}\\
-    February (8 days) & Signal ranking, oracle point, attribution (WP2 to WP4).
+    February (8 days) & Signal ranking, oracle point, error analysis (WP2 to WP4).
       & \textbf{Report and code, 28 February.}\\
     March (9 days) & Second task. Decision on WP5 from the oracle gap.
       & Go or no-go on a method. Draft of a workshop paper.\\

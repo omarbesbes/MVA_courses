@@ -8,7 +8,7 @@ Budget assumed: four months at two days a week, about 35 working days, one A100 
 **Do a measurement study first, and decide on a new method only after one number is known.**
 
 - **Core, in this order:** an answer-fidelity audit of the judges, a ranking of the signals they use, an oracle
-  reference point, and an attribution of the changed answers.
+  reference point, and an error analysis of the changed answers.
 - **Conditional:** a new acceptance policy (the context-dependent threshold or the block-level rule) only if
   the oracle point shows room above the existing judges.
 - **One sentence for the project:** *Do judges keep the target's answer, and which signal knows when they will not?*
@@ -20,7 +20,7 @@ Budget assumed: four months at two days a week, about 35 working days, one A100 
 | 1 | **Answer-fidelity audit** | At equal target passes, how many final answers differ from the target's, for each judge? | 14 | very low | "judges preserve answers" is a validation nobody has published |
 | 2 | **Signal ranking** | Do learned heads rank mismatches better than free signals (KL, entropy, margin)? | 4 | low | a number for JuDi's claim, which rests on one plot without a coefficient [30] |
 | 3 | **Oracle judge point** | How far are the judges from a judge that knows which mismatches are harmless? | 3 | low | tells whether method work is worth doing at all |
-| 4 | **Flip attribution** | Which accepted token caused each changed answer? | 5 | low | the explanation of choices that no paper gives |
+| 4 | **Error analysis of the changed answers** | Which accepted token caused each changed answer: one token, or several together? | 5 | low | an error analysis no judge paper reports; the test itself is AutoJudge's, applied to failures |
 | 5 | New acceptance policy | Does a context-dependent threshold or a block-level prefix rule beat a constant one? | 8 | medium to high | weak: a small gain is hard to separate from noise, and ASD [21] and CoSpec [34] are close prior work |
 | 6 | Judges on top of EAGLE-3 | Is there anything left to relax with a strong drafter? | 8 | medium | one extra table; needs the official drafter, Llama 8B only |
 | 7 | Second model pair, open-ended task | Does it hold elsewhere? | 5 + 4 | low | generality |
@@ -73,7 +73,7 @@ Options 1 to 4 total 26 days and share one decoding loop. With report and poster
 |---|---|---|
 | December (8 days) | Decoding loop; exact rule; reproduce JuDi's and SelfJudge's GSM8K numbers | exact rule equals plain decoding in 32-bit on 100 problems; one published number reproduced |
 | January (9 days) | All rules; noise floor; audit on GSM8K | first table of changed answers; poster |
-| February (8 days) | Signal ranking against AutoJudge's released labels (held-out split); oracle point; flip attribution | report and code for 28 February |
+| February (8 days) | Signal ranking against AutoJudge's released labels (held-out split); oracle point; error analysis | report and code for 28 February |
 | March (9 days) | Second task; decision on option 5 from the oracle gap; draft of the paper | go or no-go on a method; workshop draft |
 
 **How options 2, 3 and 4 are done.**
@@ -82,9 +82,12 @@ Options 1 to 4 total 26 days and share one decoding loop. With report and poster
   answer; report the ranking quality of each signal. No rollouts needed.
 - *Oracle point.* Decode while accepting exactly the mismatches the released labels mark harmless. This is a
   point reached by real decoding, not a model: the acceptance a perfect judge would get with no changed answer.
-- *Flip attribution.* For each changed answer, revert the relaxed acceptances one at a time and decode again.
-  Greedy decoding makes this deterministic. Report how many changes trace to a single token and what those
-  tokens are.
+- *Error analysis.* For each changed answer, revert the relaxed acceptances one at a time and decode again.
+  Greedy decoding makes this deterministic. This is the test AutoJudge uses to build its labels, run the
+  other way and after decoding: AutoJudge swaps a drafted token into the target's own answer, here an
+  accepted token is taken back out of an answer that a rule changed. Report whether a change comes from one
+  token (a better score would have caught it) or from several that are each needed (the harm is joint, the
+  case where a threshold that counts the risk already accepted can help), and what those tokens are.
 
 ## 5. What to present to the tutor
 
