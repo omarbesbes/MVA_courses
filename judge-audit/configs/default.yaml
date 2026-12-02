@@ -1,0 +1,94 @@
+# Default configuration. Every command reads this file (or the one given with --config);
+# command-line flags override single values.
+
+# Where everything large lives (models, datasets, stores, decoding logs).
+# null -> $JA_HOME, else $WORKDIR/judge-audit-data (Ruche), else ./work.
+home: null
+
+pairs:
+  llama:
+    draft: meta-llama/Llama-3.2-1B-Instruct
+    target: meta-llama/Llama-3.1-8B-Instruct
+    family: llama3
+    # float32 needs about 35 GiB for the two models: an A100 (40 GB). Use float16 on a V100.
+    # If 40 GB is too tight, `draft_dtype: bfloat16` here keeps the target in float32 (saves 2.3 GiB).
+    dtype: float32
+    assistant_header_text: "<|start_header_id|>assistant<|end_header_id|>"
+  qwen:
+    draft: Qwen/Qwen2.5-0.5B-Instruct
+    target: Qwen/Qwen2.5-7B-Instruct
+    family: qwen
+    dtype: float32
+    assistant_header_text: "<|im_start|>assistant\n"
+    target_repetition_penalty: 1.0   # plain greedy target, the definition used for every pair
+  # The same models as AutoJudge's search ran them. Their search calls `generate`, which applies
+  # the penalty of Qwen2.5-7B's generation_config.json (1.05) to the target even when greedy.
+  # Their published Qwen labels describe THIS target; verified on the released file (HANDOFF.md).
+  # Runs of this pair are stored under the name `qwen-rp`, so they never mix with `qwen`.
+  qwen-rp:
+    draft: Qwen/Qwen2.5-0.5B-Instruct
+    target: Qwen/Qwen2.5-7B-Instruct
+    family: qwen
+    dtype: float32
+    assistant_header_text: "<|im_start|>assistant\n"
+    target_repetition_penalty: 1.05
+
+tasks:
+  gsm8k:
+    shots: 0                # 0 or 8. Labels are tied to their prompt: see `release` below.
+    max_new_tokens: 2048    # AutoJudge's value
+    answer_mode: lm_eval    # string comparison, as in AutoJudge's search; `numeric` compares values
+  math500:
+    shots: 0
+    max_new_tokens: 2048
+    answer_mode: sympy      # falls back to string comparison when sympy cannot parse LaTeX
+    prompt_style: chat
+
+datasets:
+  gsm8k:
+    hf: openai/gsm8k
+    hf_config: main
+    splits: [train, test]
+    # same files as AutoJudge downloads; used when the Hugging Face dataset is unreachable
+    urls:
+      train: https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/train.jsonl
+      test: https://raw.githubusercontent.com/openai/grade-school-math/master/grade_school_math/data/test.jsonl
+  math500:
+    hf: HuggingFaceH4/MATH-500
+    splits: [test]
+
+decoding:
+  gamma: 16      # drafted tokens per round, common to every rule
+  bonus: true    # the target's free token after a fully kept block (see decoding.py)
+
+# AutoJudge's published search output (Hugging Face dataset). One file per (pair, task, shots).
+release:
+  repo: mightyneighbor/AutoJudge
+  files:
+    llama-gsm8k-0shot: {file: gsm8k_llama_1b_8b_0shots.pt, pair: llama, task: gsm8k, shots: 0, split: train}
+    llama-gsm8k-8shot: {file: gsm8k_llama_1b_8b_8shots.pt, pair: llama, task: gsm8k, shots: 8, split: train}
+    qwen-gsm8k-8shot: {file: qwen-2.5-0.5B_qwen_2.5-7B_gsm8k_8shots.pt, pair: qwen-rp, task: gsm8k, shots: 8, split: train}
+
+# Thresholds swept for each rule in the decoding grid (one curve per rule).
+grids:
+  main:
+    - exact
+    - topk:k=2
+    - topk:k=4
+    - topk:k=8
+    - entropy:theta=0.5
+    - entropy:theta=0.3
+    - entropy:theta=0.15
+    - fly:theta=0.5,win_len=6
+    - fly:theta=0.3,win_len=6
+    - fly:theta=0.15,win_len=6
+    - fly:theta=0.0,win_len=6
+    - judi:tau=0.1
+    - judi:tau=0.3
+    - judi:tau=0.5
+    - judi:tau=0.7
+    - judi:tau=0.9
+  smoke:
+    - exact
+    - topk:k=4
+    - judi:tau=0.5
