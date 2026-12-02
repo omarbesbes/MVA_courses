@@ -19,13 +19,18 @@ checks (run them in this order the first time)
   test                        unit tests, then the whole pipeline on toy models       (cpu_short, 5 min)
   smoke [pair] [task] [shots] 5 problems on the real models: memory, speed, exact rule (1 GPU, 15 min)
 
-the course project, end to end (README.md, "What the course project runs")
-  course [pair] [shots]       default: llama 0. Submits every job below with its dependencies:
-                              published labels -> judge -> ranking; own search on GSM8K test and
-                              MATH-500 -> judges -> rankings, oracle cost; label agreement
-  course toy                  rehearsal of the same chain on toy models (minutes): do it first
-the larger audit (answer flips and cost of every rule)
-  audit <pair> <task> [shots] decoding grid + judge thresholds + oracle, then the summary
+the project, in two phases (README.md, "What runs, in which order")
+  course [pair] [shots]       PHASE 1, what the course project needs (default: llama 0):
+                              published labels -> judge -> ranking; their search re-run on 100
+                              training problems; our search on 300 GSM8K test problems; then our
+                              search on MATH-500 -> judge, ranking, oracle cost
+  extra [pair] [shots]        PHASE 2, heavy and useful for the larger audit. Submitted now, it
+                              starts by itself when every job of phase 1 has succeeded: our search
+                              on the rest of GSM8K test; every rule decoded on GSM8K test, then
+                              on MATH-500
+  all [pair] [shots]          course, then extra
+  course toy | all toy        rehearsal of the same chains on toy models (minutes): do it first
+  audit <pair> <task> [shots] the decoding of every rule alone (part of `extra`)
 
 single steps (what `course` and `audit` are made of)
   release <key>                         convert a published file into the store release-<key>
@@ -47,10 +52,13 @@ watching
   where             print the directories in use
 
 settings (environment variables, all optional)
-  JA_SHARDS=4               GPU jobs per search or decoding run (gpua100 allows 4 GPUs per user)
+  JA_SHARDS=4               GPUs used at once (gpua100 allows 4 per user)
+  JA_GSM8K_FIRST=300        GSM8K test problems searched in phase 1 (the rest in phase 2)
+  JA_AGREEMENT_FIRST=100    training problems on which AutoJudge's search is re-run
   JA_DTYPE=                 float32 (default of the pair) | bfloat16 | float16
   JA_GPU_PARTITION=gpua100  e.g. gpu (V100 32 GB: needs JA_DTYPE=float16) or gpu,gpua100
   JA_GPU_HOURS=24           time limit of GPU jobs; commands stop one hour before and resubmit
+  JA_SMALL_GPU_HOURS=6      the same for the two small searches of phase 1
   JA_FORCE=1                run again a job that is already done
 TXT
 }
@@ -110,16 +118,20 @@ join() {  # join a b c -> a,b,c (empty words dropped)
     echo "$out"
 }
 
-submit_mine() {  # submit_mine <name> <after|-> <options of judge_audit mine...>  -> shard jobs, then merge
-    local name="$1" after="$2"; shift 2
-    local i deps=""
+submit_mine() {  # submit_mine <store> <search> <first N problems|all> <after|-> <options of judge_audit mine...>
+    # Jobs mine-<store>-s<i>, then merge-<store>. <search> names the raw output: two calls with the
+    # same <search> continue one search (problems already done are skipped), so a store of the first
+    # N problems can be made first and the full store later, without computing anything twice.
+    local store="$1" search="$2" first="$3" after="$4"; shift 4
+    local i deps="" lim=()
+    [ "$first" != all ] && lim=(--limit "$first")
     for ((i = 0; i < SHARDS; i++)); do
         # shellcheck disable=SC2046
-        ja_submit gpu "mine-$name-s$i" "$after" mine --name "$name" --shard "$i" --num-shards "$SHARDS" \
-            --time-budget-h "$(ja_budget_hours)" $(dt) "$@"
-        deps="${deps:+$deps,}mine-$name-s$i"
+        ja_submit gpu "mine-$store-s$i" "$after" mine --name "$search" --shard "$i" --num-shards "$SHARDS" \
+            --time-budget-h "$(ja_budget_hours)" $(dt) ${lim[@]+"${lim[@]}"} "$@"
+        deps="${deps:+$deps,}mine-$store-s$i"
     done
-    ja_submit cpu "merge-$name" "$deps" merge --name "$name"
+    ja_submit cpu "merge-$store" "$deps" merge --name "$search" --store "$store" ${lim[@]+"${lim[@]}"}
 }
 
 submit_decode() {  # submit_decode <label> <after|-> <options of judge_audit decode...> -> sets DECODE_JOBS
@@ -138,6 +150,123 @@ rank_args() {  # rank_args <held-out|-> <applied|->  -> options of judge_audit r
     [ "$1" != "-" ] && [ -n "$1" ] && printf -- '--oof\n%s\n' "$1"
     [ "$2" != "-" ] && [ -n "$2" ] && printf -- '--apply\n%s\n' "$2"
     return 0
+}
+
+plan() {  # plan <pair> [shots]: every name used by `course`, `extra` and `all`
+    pair_settings "$1" "${2:-}"
+    PAIR="$1"
+    if [ "$PAIR" = toy ]; then   # rehearsal: toy models, short jobs
+        G_TASK=toy; M_TASK=""; G_FIRST=30; AJ_FIRST=0; export JA_GPU_HOURS=1
+    else
+        G_TASK=gsm8k; M_TASK=math500; G_FIRST="${JA_GSM8K_FIRST:-300}"; AJ_FIRST="${JA_AGREEMENT_FIRST:-100}"
+    fi
+    G_SHOTS=(); [ "$G_TASK" = gsm8k ] && G_SHOTS=(--shots "$SHOTS")
+    G_STORE=$(store_name "$PAIR" "$G_TASK" "$SHOTS")   # our labels on all of the test split (phase 2)
+    G_SUB="$G_STORE-n$G_FIRST"                          # ... on its first problems (phase 1)
+    M_STORE=""; [ -n "$M_TASK" ] && M_STORE=$(store_name "$PAIR" "$M_TASK" "$SHOTS")
+    JUDGE=""; AGAIN=""; JUDGE_JOB=""; APPLIED="$THIRD"
+    if [ -n "$KEY" ]; then
+        JUDGE="aj-$PAIR-gsm8k-${SHOTS}shot"            # the judge trained on AutoJudge's published labels
+        JUDGE_JOB="head-$JUDGE"
+        APPLIED=$(join "$JUDGE" "$THIRD")
+        AGAIN="$PAIR-gsm8k-${SHOTS}shot-train-aj$AJ_FIRST"
+    fi
+    # the last jobs of phase 1: phase 2 starts when every one of them has succeeded
+    COURSE_LAST="rank-$G_SUB"
+    [ -n "$M_STORE" ] && COURSE_LAST="$COURSE_LAST,rank-$M_STORE"
+    [ -n "$KEY" ] && COURSE_LAST="$COURSE_LAST,rank-release-$KEY,verify-$KEY,agreement-$AGAIN"
+    return 0
+}
+
+submit_judge_and_rank() {  # submit_judge_and_rank <store>: a judge trained on the store, then the ranking
+    local store="$1"
+    # shellcheck disable=SC2046
+    ja_submit cpu "head-own-$store" "merge-$store" train-head --store "$store" --name "own-$store" --features DD-DT $(cg)
+    # shellcheck disable=SC2046
+    ja_submit cpu "rank-$store" "$(join "head-own-$store" "$JUDGE_JOB")" rank --store "$store" $(rank_args "own-$store" "$APPLIED")
+}
+
+phase_course() {  # what the course project needs, cheapest first
+    local all_shards="$SHARDS" small="" all_hours="${JA_GPU_HOURS:-24}" small_hours
+    # the two small searches ask for a short time limit, so that they start sooner; a search that
+    # needs more continues in a second job
+    small_hours="${JA_SMALL_GPU_HOURS:-6}"
+    [ "$all_hours" -lt "$small_hours" ] && small_hours="$all_hours"
+    echo "== PHASE 1, the course project: pair $PAIR, GSM8K ${SHOTS}-shot, published labels: ${KEY:-none}, up to $SHARDS GPUs"
+    if [ -n "$KEY" ]; then
+        echo "-- 1a. AutoJudge's published labels (GSM8K train): store, judge, check of hidden states, ranking   [CPU, 1 short GPU job]"
+        if [ -z "$(ls "$JA_HOME/release" 2>/dev/null)" ]; then
+            echo "   WARNING: $JA_HOME/release is empty. Run first: bash slurm/ja.sh download   (README.md)"
+        fi
+        ja_submit cpu "release-$KEY" - convert-release --key "$KEY"
+        # shellcheck disable=SC2046
+        ja_submit cpu "head-$JUDGE" "release-$KEY" train-head --store "release-$KEY" --name "$JUDGE" --features DD-DT $(cg)
+        # shellcheck disable=SC2046
+        ja_submit gpu_quick "verify-$KEY" "head-$JUDGE" verify-release --key "$KEY" --n 20 --head "$JUDGE" $(dt)
+        # shellcheck disable=SC2046
+        ja_submit cpu "rank-release-$KEY" "head-$JUDGE" rank --store "release-$KEY" $(rank_args "$JUDGE" "$THIRD")
+
+        echo "-- 1b. their search re-run by our code on $AJ_FIRST training problems: do we find their labels again?   [1 GPU]"
+        SHARDS=1
+        export JA_GPU_HOURS="$small_hours"
+        submit_mine "$AGAIN" "$AGAIN" "$AJ_FIRST" - --pair "$PAIR" --task gsm8k --shots "$SHOTS" --split train --autojudge-compat
+        ja_submit cpu "agreement-$AGAIN" "$(join "merge-$AGAIN" "release-$KEY")" agreement --a "release-$KEY" --b "$AGAIN"
+        small="merge-$AGAIN"
+        SHARDS=$((all_shards > 1 ? all_shards - 1 : 1))
+    fi
+
+    echo "-- 1c. our search on the first $G_FIRST problems of $G_TASK test: oracle cost, judge, ranking   [$SHARDS GPUs]"
+    export JA_GPU_HOURS="$small_hours"
+    submit_mine "$G_SUB" "$G_STORE" "$G_FIRST" - --pair "$PAIR" --task "$G_TASK" ${G_SHOTS[@]+"${G_SHOTS[@]}"} --split test
+    submit_judge_and_rank "$G_SUB"
+    small=$(join "$small" "merge-$G_SUB")
+    SHARDS="$all_shards"
+    export JA_GPU_HOURS="$all_hours"
+
+    if [ -n "$M_TASK" ]; then
+        echo "-- 1d. our search on $M_TASK (the dataset the paper does not use): labels, oracle cost, judge, ranking   [$SHARDS GPUs]"
+        echo "       the long one: it starts when the small searches above have succeeded"
+        submit_mine "$M_STORE" "$M_STORE" all "$small" --pair "$PAIR" --task "$M_TASK" --split test
+        submit_judge_and_rank "$M_STORE"
+    fi
+}
+
+submit_audit() {  # submit_audit <task> <extra after, may be empty>: decode every rule on the test split, then summarize
+    local task="$1" extra="$2" store judge judge_job="" shots=() head_args=()
+    store=$(store_name "$PAIR" "$task" "$SHOTS")
+    [ "$task" = gsm8k ] && shots=(--shots "$SHOTS")
+    if [ ! -e "$JA_TICKETS/merge-$store.sh" ]; then
+        echo "the store $store has no merge job yet: run 'course' and 'extra' (or 'mine') first" >&2; exit 2
+    fi
+    # the judge: trained on the published labels when there is one, else trained on this store
+    judge="aj-$PAIR-gsm8k-${SHOTS}shot"
+    [ -e "$JA_HOME/heads/$judge.npz" ] || [ -e "$JA_TICKETS/head-$judge.sh" ] || judge="own-$store"
+    [ -e "$JA_HOME/heads/$judge.npz" ] || [ -e "$JA_TICKETS/head-$judge.sh" ] || judge=""
+    [ -n "$judge" ] && [ -e "$JA_TICKETS/head-$judge.sh" ] && judge_job="head-$judge"
+    [ -n "$judge" ] && head_args=(--head "$judge" --threshold-keys recall_0.8,recall_0.9,recall_0.95,recall_0.99)
+    echo "   audit of $task: judge ${judge:-none}, oracle labels from $store"
+    submit_decode "$store" "$(join "merge-$store" "$judge_job" "$extra")" --pair "$PAIR" --task "$task" ${shots[@]+"${shots[@]}"} --split test \
+        --rule target --grid main ${head_args[@]+"${head_args[@]}"} --oracle-store "$store"
+    ja_submit cpu "summarize-$store" "$DECODE_JOBS" summarize --pair "$PAIR" --task "$task" ${shots[@]+"${shots[@]}"} --split test --oracle-store "$store"
+}
+
+phase_extra() {  # heavy work for the larger audit; starts when phase 1 has fully succeeded
+    local j
+    for j in ${COURSE_LAST//,/ }; do
+        if [ ! -e "$JA_TICKETS/$j.sh" ]; then
+            echo "phase 1 has not been submitted for this pair (no job '$j'): run 'bash slurm/ja.sh course $PAIR' or 'all'" >&2; exit 2
+        fi
+    done
+    echo "== PHASE 2, the larger audit: starts by itself when phase 1 is done"
+    echo "-- 2a. our search extended from the first $G_FIRST problems to all of $G_TASK test: judge, ranking   [$SHARDS GPUs]"
+    submit_mine "$G_STORE" "$G_STORE" all "$COURSE_LAST" --pair "$PAIR" --task "$G_TASK" ${G_SHOTS[@]+"${G_SHOTS[@]}"} --split test
+    submit_judge_and_rank "$G_STORE"
+    echo "-- 2b. every rule decoded end to end on $G_TASK test: flips, cost per answer   [$SHARDS GPUs]"
+    submit_audit "$G_TASK" ""
+    if [ -n "$M_TASK" ]; then
+        echo "-- 2c. the same on $M_TASK, after 2b   [$SHARDS GPUs]"
+        submit_audit "$M_TASK" "summarize-$G_STORE"
+    fi
 }
 
 case "$cmd" in
@@ -187,7 +316,7 @@ case "$cmd" in
     mine)
         name="${1:?usage: mine <name> <pair> <task> <split> [options]}"
         pair="${2:?pair}"; task="${3:?task}"; split="${4:?split}"; shift 4
-        submit_mine "$name" - --pair "$pair" --task "$task" --split "$split" "$@" ;;
+        submit_mine "$name" "$name" all - --pair "$pair" --task "$task" --split "$split" "$@" ;;
 
     agreement)
         a="${1:?usage: agreement <store a> <store b>}"; b="${2:?store b}"
@@ -203,72 +332,31 @@ case "$cmd" in
         ja_submit cpu "summarize-$pair-$task-$split" - summarize --pair "$pair" --task "$task" --split "$split" "$@" ;;
 
     course)
-        pair="${1:-llama}"
-        pair_settings "$pair" "${2:-}"
-        judge="aj-$pair-gsm8k-${SHOTS}shot"     # the judge trained on AutoJudge's published labels
-        tasks=(gsm8k math500)
-        if [ "$pair" = toy ]; then tasks=(toy); export JA_GPU_HOURS=1; fi   # rehearsal: short jobs start sooner
-        echo "== course project: pair $pair, GSM8K ${SHOTS}-shot, published labels: ${KEY:-none}, $SHARDS GPU jobs per search"
+        plan "${1:-llama}" "${2:-}"
+        phase_course
+        echo
+        echo "Submitted. Follow with:  bash slurm/ja.sh status      Send results with:  bash slurm/ja.sh push"
+        echo "The heavy extras (full GSM8K test labels, decoding of every rule) are not submitted: bash slurm/ja.sh extra $PAIR" ;;
 
-        echo "-- AutoJudge's published labels (GSM8K train) -> store, judge, check, ranking"
-        if [ -n "$KEY" ]; then
-            if [ -z "$(ls "$JA_HOME/release" 2>/dev/null)" ]; then
-                echo "   WARNING: $JA_HOME/release is empty. Run first: bash slurm/ja.sh download   (README.md)"
-            fi
-            ja_submit cpu "release-$KEY" - convert-release --key "$KEY"
-            # shellcheck disable=SC2046
-            ja_submit cpu "head-$judge" "release-$KEY" train-head --store "release-$KEY" --name "$judge" --features DD-DT $(cg)
-            # shellcheck disable=SC2046
-            ja_submit gpu_quick "verify-$KEY" "head-$judge" verify-release --key "$KEY" --n 20 --head "$judge" $(dt)
-            # shellcheck disable=SC2046
-            ja_submit cpu "rank-release-$KEY" "head-$judge" rank --store "release-$KEY" $(rank_args "$judge" "$THIRD")
-            applied=$(join "$judge" "$THIRD"); judge_job="head-$judge"
-        else
-            echo "   none for this pair: judges are trained on our own labels only"
-            applied="$THIRD"; judge_job=""
-        fi
+    extra)
+        plan "${1:-llama}" "${2:-}"
+        phase_extra
+        echo
+        echo "Submitted: nothing of phase 2 uses a GPU before phase 1 is done. Follow with:  bash slurm/ja.sh status" ;;
 
-        for task in "${tasks[@]}"; do
-            store=$(store_name "$pair" "$task" "$SHOTS")
-            shots=(); [ "$task" = gsm8k ] && shots=(--shots "$SHOTS")
-            echo "-- our search on $task test -> labels and oracle cost ($store), judge, ranking"
-            submit_mine "$store" - --pair "$pair" --task "$task" ${shots[@]+"${shots[@]}"} --split test
-            # shellcheck disable=SC2046
-            ja_submit cpu "head-own-$store" "merge-$store" train-head --store "$store" --name "own-$store" --features DD-DT $(cg)
-            # shellcheck disable=SC2046
-            ja_submit cpu "rank-$store" "$(join "head-own-$store" "$judge_job")" rank --store "$store" $(rank_args "own-$store" "$applied")
-        done
-
-        if [ -n "$KEY" ]; then
-            echo "-- do we find AutoJudge's labels again? their search, re-run by our code on 300 training problems"
-            again="$pair-gsm8k-${SHOTS}shot-train-aj300"
-            SHARDS_SAVED="$SHARDS"; SHARDS=2
-            submit_mine "$again" - --pair "$pair" --task gsm8k --shots "$SHOTS" --split train --limit 300 --autojudge-compat
-            SHARDS="$SHARDS_SAVED"
-            ja_submit cpu "agreement-$again" "$(join "merge-$again" "release-$KEY")" agreement --a "release-$KEY" --b "$again"
-        fi
+    all)
+        plan "${1:-llama}" "${2:-}"
+        phase_course
+        echo
+        phase_extra
         echo
         echo "Submitted. Follow with:  bash slurm/ja.sh status      Send results with:  bash slurm/ja.sh push" ;;
 
     audit)
         pair="${1:?usage: audit <pair> <task> [shots]}"; task="${2:?task (gsm8k | math500)}"
-        pair_settings "$pair" "${3:-}"
-        store=$(store_name "$pair" "$task" "$SHOTS")
-        shots=(); [ "$task" = gsm8k ] && shots=(--shots "$SHOTS")
-        [ "$pair" = toy ] && export JA_GPU_HOURS=1
-        [ -e "$JA_TICKETS/merge-$store.sh" ] || { echo "the store $store does not exist yet: run 'course' (or 'mine') first" >&2; exit 2; }
-        # the judge: the one trained on the published labels when there is one, else the one trained on this store
-        judge="aj-$pair-gsm8k-${SHOTS}shot"
-        [ -e "$JA_HOME/heads/$judge.npz" ] || [ -e "$JA_TICKETS/head-$judge.sh" ] || judge="own-$store"
-        [ -e "$JA_HOME/heads/$judge.npz" ] || [ -e "$JA_TICKETS/head-$judge.sh" ] || judge=""
-        judge_job=""
-        [ -n "$judge" ] && [ -e "$JA_TICKETS/head-$judge.sh" ] && judge_job="head-$judge"
-        head_args=()
-        [ -n "$judge" ] && head_args=(--head "$judge" --threshold-keys recall_0.8,recall_0.9,recall_0.95,recall_0.99)
-        echo "== audit: pair $pair, task $task, judge ${judge:-none}, oracle labels from $store"
-        submit_decode "$store" "$(join "merge-$store" "$judge_job")" --pair "$pair" --task "$task" ${shots[@]+"${shots[@]}"} --split test \
-            --rule target --grid main ${head_args[@]+"${head_args[@]}"} --oracle-store "$store"
-        ja_submit cpu "summarize-$store" "$DECODE_JOBS" summarize --pair "$pair" --task "$task" ${shots[@]+"${shots[@]}"} --split test --oracle-store "$store" ;;
+        plan "$pair" "${3:-}"
+        submit_audit "$task" ""
+        ;;
 
     status)
         ja_release_waiting

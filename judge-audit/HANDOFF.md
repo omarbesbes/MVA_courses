@@ -55,7 +55,8 @@ cluster behaves). Then follow section 2 step by step.
 | AutoJudge's answer rule is case-sensitive: that model wrote "Therefore, the final answer is $18." and the rule extracts nothing | same run; see section 7, question 3 |
 
 **By a dry run with stand-ins for `sbatch`, `squeue`, `scancel`** (jobs really ran, concurrently,
-on toy models): the whole `course toy` and `audit toy toy` chains; a job landing on a node whose
+on toy models): the whole `all toy` chain, phase 2 starting by itself after phase 1 and extending
+the search without redoing a problem; a job landing on a node whose
 GPU check fails is moved and the node excluded for later jobs; three jobs ending in the same
 second submit their common successor once; a search that hits its time budget submits its next
 link and gives up after `JA_MAX_LINKS`; a failed job blocks only what depends on it; `stop`,
@@ -75,7 +76,7 @@ link and gives up after `JA_MAX_LINKS`; a failed job blocks only what depends on
    answer extraction (`\boxed{}`) has only seen synthetic text.
 6. The real Slurm: partition names, limits, `--exclude` with node names of another partition,
    whether `module` is available as expected, whether compute nodes see the Hugging Face cache.
-   `course toy` is there to find out cheaply (step 2.4).
+   `all toy` is there to find out cheaply (step 2.4).
 7. The time estimates of section 3. They are arithmetic, not measurements.
 
 ## 2. Validation ladder
@@ -116,14 +117,16 @@ bash slurm/ja.sh test
 ### 2.4 Rehearsal of the job chain on toy models (GPU jobs of a minute each)
 
 ```bash
-bash slurm/ja.sh course toy
+bash slurm/ja.sh all toy
 ```
 
-This submits the real chain (3 kinds of job: GPU search shards, CPU merge, CPU judge and ranking)
-on toy models. It tests what could not be tested off the cluster: the `sbatch` lines, the
-partitions, the GPU check on real nodes, the chain. Every job must reach `done`. Read one GPU log
-(`bash slurm/ja.sh logs mine-toy-toy-test-s0`): it must show `gpu_check: ok (<card>, <memory>)`.
-If a node appears under "GPU nodes left out", that is the mechanism working, not an error.
+This submits the real chains of both phases (GPU search jobs, CPU merge, judge and ranking, then
+the extension of the search, the decoding and the summary) on toy models. It tests what could
+not be tested off the cluster: the `sbatch` lines, the partitions, the GPU check on real nodes,
+jobs waiting for one another. Every job must reach `done`, phase 2 after phase 1. Read one GPU
+log (`bash slurm/ja.sh logs mine-toy-toy-test-n30-s0`): it must show
+`gpu_check: ok (<card>, <memory>)`. If a node appears under "GPU nodes left out", that is the
+mechanism working, not an error.
 
 ### 2.5 Smoke test on the real pair (one A100, about 15 minutes)
 
@@ -152,75 +155,109 @@ Check, in `results/smoke-llama-*.json`:
 - under `search`: `target_argmax_ok` true (inside the search, the tokens we swap are the ones the
   target would have chosen).
 
-### 2.6 The course project
+### 2.6 Phase 1: what the course project needs
 
 ```bash
 bash slurm/ja.sh course
 ```
 
-Submits about 20 jobs with their dependencies (`status` shows them; `waiting` is normal). Check
-in this order as results arrive (`bash slurm/ja.sh push` sends them):
+The work is split in two phases so that what the course needs is finished before anything heavy
+that only serves the larger audit touches a GPU. Phase 1, in the order the GPUs see it:
+
+| | What | Why the course needs it | GPUs |
+|---|---|---|---|
+| 1a | AutoJudge's published labels (GSM8K train): store, judge, check of hidden states, ranking of the signals | the paper's object reproduced, and the main table | CPU, one 10-minute GPU job |
+| 1b | their search re-run by our code on 100 training problems, compared with their labels | proof that our search is theirs | 1 |
+| 1c | our search on the first 300 problems of GSM8K test: judge, ranking, oracle cost | oracle cost on GSM8K with our decoding settings | 3 |
+| 1d | our search on MATH-500: judge, ranking, transfer of the GSM8K judge, oracle cost | the dataset the paper does not use | 4 |
+
+1b and 1c start at once and take about two hours. **1d, the long one, starts only when both have
+succeeded**: two small real searches prove the code on the real models before 30 to 50 GPU-hours
+are spent, and their results arrive early. `status` shows the jobs of 1d as `waiting` meanwhile.
+
+Check in this order as results arrive (`bash slurm/ja.sh push` sends them):
 
 1. `store-release-llama-gsm8k-0shot.json`, key `meta.checks`:
    `prompt_match_by_position` must equal the number of problems (7,473 expected). **If it is 0
    and `prompt_from_header` is 7,473, our Llama prompt is not token-identical to theirs.** The
    store is still correct (labels and hidden states do not depend on it), but our own searches
-   would then use a slightly different prompt from the one the judge was trained on. Fix
-   `tasks.llama_gsm8k_prompt` (compare with the decoded `current_response` of one record) before
-   trusting transfer numbers on GSM8K test.
+   would then use a slightly different prompt from the one the judge was trained on. Stop
+   (`bash slurm/ja.sh stop`), fix `tasks.llama_gsm8k_prompt` (compare with the decoded
+   `current_response` of one record), and start the searches again under new names.
    `meta.signal_check`: `target_argmax_match` and `draft_argmax_match` should be above 0.95, with
    logit gaps of a few hundredths where they differ. Much lower with gaps near 1: the target was
    decoded with a processor we do not model (section 4 tells how that was found for Qwen).
-2. `verify-release-llama-gsm8k-0shot-float32.json`: median relative error of our hidden states
+2. `head-aj-llama-gsm8k-0shot.json`: `auroc_out_of_fold`. On the Qwen file it is 0.79 on 1,500
+   problems (section 5); the same order is expected. A value near 0.5 means features and labels
+   are misaligned.
+3. `rank-release-llama-gsm8k-0shot.md` and `.png`: the main table of the course project.
+4. `agreement-llama-gsm8k-0shot-train-aj100.json`: share of mismatches on which our run of their
+   search gives their label. This is the validation of the reimplementation.
+5. `verify-release-llama-gsm8k-0shot-float32.json`: median relative error of our hidden states
    against theirs. Around 1e-3 or less: they used float32, as we do. Around 1e-2: they used
    bfloat16; run `bash slurm/ja.sh verify llama-gsm8k-0shot aj-llama-gsm8k-0shot bfloat16` to
    confirm. `head_probability_abs_diff` says how much the judge's output moves between their
    features and ours; a median below 0.01 means a judge trained on the release can be applied to
    hidden states computed by our loop.
-3. `head-aj-llama-gsm8k-0shot.json`: `auroc_out_of_fold`. On the Qwen file it is 0.79 on 1,500
-   problems (section 5); the same order is expected. A value near 0.5 means features and labels
-   are misaligned.
-4. `rank-release-llama-gsm8k-0shot.md` and `.png`: the main table of the course project.
-5. `store-llama-gsm8k-0shot-test.json` and `store-llama-math500-test.json`: `complete` true,
-   `target_argmax_ok` 1.0, `accuracy_target` plausible (GSM8K: around 0.8; MATH-500: around 0.5
-   for an 8B model; these are orders of magnitude from memory, not references), and the `oracle`
-   block (cost of target alone, exact rule, oracle).
-6. `rank-llama-gsm8k-0shot-test.md`, `rank-llama-math500-test.md`: the judge trained on GSM8K
-   train "applied as is" (transfer) next to the judge trained on the store itself "held-out".
-7. `agreement-*.json`: share of mismatches on which our run of their search gives their label.
+6. `store-llama-gsm8k-0shot-test-n300.json`, then `store-llama-math500-test.json`: `complete`
+   true, `target_argmax_ok` 1.0, `target_answers_not_extracted` small, `accuracy_target`
+   plausible (GSM8K: around 0.8; MATH-500: around 0.5 for an 8B model; these are orders of
+   magnitude from memory, not references), and the `oracle` block (cost of the target alone, of
+   the exact rule, of the oracle). Figures: `costs-*.png`.
+7. `rank-llama-gsm8k-0shot-test-n300.md`, `rank-llama-math500-test.md`: the judge trained on
+   GSM8K train "applied as is" (transfer) next to the judge trained on the store itself
+   "held-out".
 
-### 2.7 The larger audit (only after 2.6)
+### 2.7 Phase 2: heavy work for the larger audit
 
 ```bash
-bash slurm/ja.sh audit llama gsm8k
+bash slurm/ja.sh extra
 ```
 
-Decodes the test set with the target alone, the exact rule, every rule of `grids.main`, the judge
-at four recall levels and the oracle (22 settings), then writes `summary-*.md` and `.png`.
-The exact rule's flip rate in that table is the noise floor; anything a rule claims below it is
-not a result.
+Can be typed right after `course`, or later, or both at once with `bash slurm/ja.sh all`. However
+it is submitted, **no job of phase 2 is given to Slurm before every job of phase 1 has
+succeeded** (they show as `waiting`); a failure in phase 1 therefore holds phase 2 back until
+the failed job has been retried.
+
+| | What | GPUs |
+|---|---|---|
+| 2a | our search extended to all 1,319 problems of GSM8K test (the 300 of phase 1 are not redone): store `llama-gsm8k-0shot-test`, judge, ranking | 4 |
+| 2b | every rule decoded on GSM8K test: target alone, exact rule, the rules of `grids.main`, the judge at four recall levels, the oracle (22 settings); then `summary-*.md` and `.png` | 4 |
+| 2c | the same on MATH-500, after 2b | 4 |
+
+In the summaries, the exact rule's flip rate is the noise floor; anything a rule claims below it
+is not a result.
 
 ## 3. What it costs (estimates to correct after step 2.5)
 
 Assumptions: Llama-3.1-8B in float32 on an A100 generates 30 to 40 tokens per second one at a
 time; a GSM8K answer has 150 to 200 tokens and about 20 mismatches (22.6 in the Qwen file); each
-tested mismatch costs one continuation of the rest of the answer.
+tested mismatch costs one continuation of the rest of the answer. None of this is measured on
+the Llama pair: the smoke test gives the tokens per second and the seconds for one search.
 
-| Run | Arithmetic | GPU-hours | Wall time on 4 A100 |
-|---|---|---|---|
-| search, GSM8K test (1,319 problems) | about 2,000 target tokens per problem | 20 to 30 | 5 to 8 h |
-| search, MATH-500 (500 problems, longer answers, more mismatches) | about 10,000 target tokens per problem | 30 to 50 | 8 to 13 h |
-| their search on 300 training problems (every mismatch tested) | as GSM8K | 5 to 8 | 3 to 4 h on 2 |
-| audit, GSM8K test (22 settings × 1,319) | about 4 s per decode | 30 | 8 h |
-| CPU jobs (convert, judges, rankings) | minutes each; converting the 14.5 GB file is the longest | | under 1 h each |
+| | Run | Arithmetic | GPU-hours | Wall time, GPUs free |
+|---|---|---|---|---|
+| 1a | published labels: convert, judge, ranking | CPU; scaled from runs timed on a fifth of the Qwen file | 0 | 1 to 1.5 h, alongside 1b and 1c |
+| 1a | check of hidden states | 20 problems | 0.2 | 10 min |
+| 1b | their search, 100 training problems | about 2,000 target tokens per problem | 2 to 3 | about 2 h on 1 GPU |
+| 1c | our search, 300 GSM8K test problems | same | 5 to 7 | about 2 h on 3 GPUs |
+| 1d | our search, MATH-500 (longer answers, more mismatches) | about 10,000 target tokens per problem | 30 to 50 | 8 to 13 h on 4 GPUs |
+| | **phase 1** | | **37 to 60** | **10 to 15 h** |
+| 2a | our search, the other 1,019 GSM8K test problems | as 1c | 17 to 22 | 4 to 6 h on 4 GPUs |
+| 2b | decoding, GSM8K test (22 settings × 1,319) | about 4 s per decode | about 30 | about 8 h |
+| 2c | decoding, MATH-500 (22 settings × 500) | about 10 s per decode | about 30 | about 8 h |
+| | **phase 2** | | **75 to 85** | **about 20 h** |
 
-`gpua100` allows 4 GPUs per user: extra jobs wait with a per-user reason in `squeue`, which is
-normal. To use V100 cards as well: `JA_GPU_PARTITION=gpu,gpua100 JA_DTYPE=float16` (the float32
-pair does not fit in 32 GB), but then every run of that store must use float16; the commands
-refuse to mix precisions in one store.
+Waiting in the queue comes on top and cannot be predicted. `gpua100` allows 4 GPUs per user: jobs
+beyond that wait with a per-user reason in `squeue`, which is normal. The small searches of
+phase 1 ask for 6 hours instead of 24 so that they start sooner; if they need more they continue
+in a second job. To use V100 cards as well: `JA_GPU_PARTITION=gpu,gpua100 JA_DTYPE=float16` (the
+float32 pair does not fit in 32 GB), but then every run of that store must use float16; the
+commands refuse to mix precisions in one store.
 
 Measured here: training the judge on 33,839 mismatches × 4,480 features with 6 values of C and
-5 folds took 96 s on 4 cores; the ranking with 200 bootstrap samples, 17 s.
+5 folds took 96 s on 4 cores; the ranking with 200 bootstrap samples, 17 s; converting 1,500
+problems of the Qwen file and recomputing their signals, 8 minutes on 4 cores.
 
 ## 4. Repetition penalty: the one surprise in the published data
 

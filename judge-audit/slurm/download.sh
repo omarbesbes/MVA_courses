@@ -78,4 +78,4 @@ echo
 python -m judge_audit info
 du -sh "$JA_HOME" 2>/dev/null || true
 echo
-echo "Download done. Next: bash slurm/ja.sh test ; then bash slurm/ja.sh course toy ; then bash slurm/ja.sh smoke   (HANDOFF.md, section 2)"
+echo "Download done. Next: bash slurm/ja.sh test ; then bash slurm/ja.sh all toy ; then bash slurm/ja.sh smoke   (HANDOFF.md, section 2)"

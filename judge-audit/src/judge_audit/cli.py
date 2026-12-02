@@ -525,9 +525,13 @@ def cmd_mine(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     run_file = shard_dir / "run.json"
     if run_file.exists():
         previous = read_json(run_file)
-        different = {k for k in run if previous.get(k) != run[k]}
+        # A run started on the first N problems can be extended to more of them (the problems
+        # already searched are skipped). Nothing else may change under one name.
+        different = sorted(k for k in run if k not in ("limit", "n_problems") and previous.get(k) != run[k])
         if different:
-            raise SystemExit(f"{shard_dir} holds a search run with other settings ({sorted(different)}). Use another --name.")
+            raise SystemExit(f"{shard_dir} holds a search run with other settings ({different}). Use another --name.")
+        if run["n_problems"] > int(previous.get("n_problems") or 0):
+            write_json(run_file, {**previous, "limit": run["limit"], "n_problems": run["n_problems"]})
     else:
         write_json(run_file, {**run, "code": git_revision()})
 
@@ -561,11 +565,16 @@ def cmd_merge(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     paths = Paths(cfg)
     shard_dir = paths.shards(args.name)
     run = read_json(shard_dir / "run.json")
-    store = merge_shards(shard_dir, paths.store(args.name), meta={**run, "source": "search"})
+    out_name = args.store or args.name
+    expected = run.get("n_problems")
+    if args.limit is not None and expected is not None:
+        expected = min(int(expected), args.limit)
+    store = merge_shards(shard_dir, paths.store(out_name), meta={**run, "source": "search", "search_name": args.name,
+                                                                 "first_problems": args.limit}, max_problems=args.limit)
     summary = store.summary()
     summary["oracle"] = oracle_summary(store.problems())
-    summary["expected_problems"] = run.get("n_problems")
-    summary["complete"] = summary["n_problems"] == run.get("n_problems")
+    summary["expected_problems"] = expected
+    summary["complete"] = summary["n_problems"] == expected
     for key in ("target_correct", "final_correct", "draft_correct"):
         values = [p[key] for p in store.problems() if key in p]
         if values:
@@ -576,15 +585,15 @@ def cmd_merge(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     summary["target_answers_not_extracted"] = float(np.mean([a in (INVALID_GSM8K, INVALID_MATH, None) for a in answers])) if answers else float("nan")
     argmax_ok = store.column("target_argmax_ok", dtype=np.float64)
     summary["target_argmax_ok"] = float(np.nanmean(argmax_ok)) if len(argmax_ok) else float("nan")
-    write_json(paths.results / f"store-{args.name}.json", summary)
+    write_json(paths.results / f"store-{out_name}.json", summary)
     if summary["oracle"].get("n"):
         from .plots import plot_costs
 
-        plot_costs(summary["oracle"], paths.results / f"costs-{args.name}",
+        plot_costs(summary["oracle"], paths.results / f"costs-{out_name}",
                    subtitle=f"{run['pair']}, {run['task']}, {summary['oracle']['n']} problems, blocks of {run['search']['gamma']} drafted tokens")
     print(summary)
     if not summary["complete"]:
-        print(f"WARNING: {summary['n_problems']} problems merged, {run.get('n_problems')} expected: some shards are unfinished.")
+        print(f"WARNING: {summary['n_problems']} problems merged, {expected} expected: some shards are unfinished.")
     return 0
 
 
@@ -924,6 +933,14 @@ def cmd_selftest(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     run("mine", *common, "--shard", "0", "--num-shards", "2", "--name", "toy-search", "--flush-every", "4")
     run("mine", *common, "--shard", "1", "--num-shards", "2", "--name", "toy-search", "--flush-every", "7")
     run("merge", "--name", "toy-search")
+    # a search started on the first problems, merged as its own store, then extended to all of them
+    run("mine", *common, "--name", "toy-grow", "--limit", "25")
+    run("merge", "--name", "toy-grow", "--store", "toy-grow-n25", "--limit", "25")
+    run("mine", *common, "--name", "toy-grow", "--shard", "0", "--num-shards", "3")
+    run("mine", *common, "--name", "toy-grow", "--shard", "1", "--num-shards", "3")
+    run("mine", *common, "--name", "toy-grow", "--shard", "2", "--num-shards", "3")
+    run("merge", "--name", "toy-grow", "--store", "toy-grow-n25", "--limit", "25")  # again: must still be the first 25
+    run("merge", "--name", "toy-grow")
     run("mine", *common, "--name", "toy-aj", "--autojudge-compat", "--limit", "20")
     run("merge", "--name", "toy-aj")
     run("agreement", "--a", "toy-search", "--b", "toy-aj")
@@ -953,6 +970,10 @@ def cmd_selftest(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     exact_cost = float(np.mean([p["passes_exact"] for p in problems]))
     assert abs(by_tag["exact"]["cost"] - exact_cost) < 1e-9, "the exact rule's cost must match the search's bookkeeping"
     assert by_tag["topk_k4"]["relaxed_per_answer"] >= by_tag["topk_k2"]["relaxed_per_answer"]
+    first, grown = MismatchStore(paths.store("toy-grow-n25")), MismatchStore(paths.store("toy-grow"))
+    assert [p["id"] for p in first.problems()] == list(range(25)) and len(grown.problems()) == 60
+    assert grown.labels().tolist() == store.labels().tolist(), "a search extended in steps must equal a search run at once"
+    assert read_json(paths.results / "store-toy-grow-n25.json")["complete"] and read_json(paths.results / "store-toy-grow.json")["complete"]
     for file in ("rank-toy-search.md", "rank-toy-search.png", "roc-toy-search.png", "costs-toy-search.png",
                  "summary-toy-toy-0shot-test.png", "head-toy-head.json", "agreement-toy-search--toy-aj.json"):
         assert (paths.results / file).exists(), f"missing {file}"
@@ -1036,7 +1057,11 @@ def build_parser() -> argparse.ArgumentParser:
                    help="write the results to disk every N problems; a job killed without warning loses at most N - 1 finished problems")
     p.set_defaults(func=cmd_mine)
 
-    p = sub.add_parser("merge"); p.add_argument("--name", required=True); p.set_defaults(func=cmd_merge)
+    p = sub.add_parser("merge")
+    p.add_argument("--name", required=True, help="the search run (shards/<name>)")
+    p.add_argument("--store", default=None, help="name of the store to write (default: the name of the search)")
+    p.add_argument("--limit", type=int, default=None, help="keep only the first N problems of the search")
+    p.set_defaults(func=cmd_merge)
     p = sub.add_parser("agreement"); p.add_argument("--a", required=True); p.add_argument("--b", required=True); p.set_defaults(func=cmd_agreement)
 
     p = sub.add_parser("train-head")

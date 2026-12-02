@@ -19,21 +19,34 @@ labels each differing token as *important* (swapping it in changes the final ans
 *harmless*, by actually swapping it and letting the target finish, then trains a logistic
 regression on hidden states to predict the label.
 
-## What the course project runs
+## What runs, in which order
 
-| Step | Question | Command behind it | Output (in `results/`) |
+Two phases. Phase 1 is what the course project needs. Phase 2 is heavy and serves the larger
+audit; whenever it is submitted, it starts only when every job of phase 1 has succeeded.
+
+**Phase 1** (`bash slurm/ja.sh course`), about 40 to 60 GPU-hours by estimate:
+
+| | Step | Question | Output (in `results/`) |
 |---|---|---|---|
-| Published labels | Can we read AutoJudge's released GSM8K search output and train their judge on it? | `convert-release`, `train-head` | `store-release-*.json`, `head-aj-*.json` |
-| Check | Do hidden states computed by our code match the released ones? | `verify-release` | `verify-release-*.json` |
-| Ranking | Which signal knows that a mismatch is harmful: KL, entropy, margins, rank, or the trained judge? (AUROC against the labels, intervals by bootstrap over problems) | `rank` | `rank-*.md`, `rank-*.png`, `roc-*.png` |
-| New data | The same search run by our code on GSM8K test and on MATH-500 | `mine`, `merge` | `store-*.json` |
-| Transfer | Does a judge trained on GSM8K train still rank mismatches on GSM8K test and on MATH-500? | `rank --apply` | `rank-*.md` |
-| Oracle | What would a judge that knows every label save? Passes of the target per answer: target alone, exact rule, oracle | `merge` | `costs-*.png`, `store-*.json` |
-| Label noise | Does our search give AutoJudge's labels again on the same problems? | `mine --autojudge-compat`, `agreement` | `agreement-*.json` |
+| 1a | AutoJudge's published GSM8K labels: store, judge | Can we read their released search output and train their judge on it? | `store-release-*.json`, `head-aj-*.json` |
+| 1a | Check | Do hidden states computed by our code match the released ones? | `verify-release-*.json` |
+| 1a | Ranking | Which signal knows that a mismatch is harmful: KL, entropy, margins, rank, or the trained judge? (AUROC against the labels, intervals by bootstrap over problems) | `rank-release-*.md`, `.png`, `roc-*.png` |
+| 1b | Their search re-run by our code on 100 training problems | Do we find their labels again? | `agreement-*.json` |
+| 1c | Our search on 300 GSM8K test problems | What would a judge that knows every label save? Passes of the target per answer: target alone, exact rule, oracle | `store-*-n300.json`, `costs-*.png`, `rank-*.md` |
+| 1d | Our search on MATH-500, a dataset the paper does not use | The same ranking and oracle cost on new data; does the judge trained on GSM8K transfer? | `store-*math500*.json`, `rank-*math500*.md`, `costs-*.png` |
 
-The larger audit adds `decode` (every rule and threshold decoded end to end with one loop) and
-`summarize` (answer flips against the target, split into right→wrong, wrong→right, wrong→wrong;
-cost per answer; length inflation).
+1b and 1c are small and run first; 1d, the long one, starts when they have succeeded.
+
+**Phase 2** (`bash slurm/ja.sh extra`), about 75 to 85 GPU-hours by estimate:
+
+| | Step | Output |
+|---|---|---|
+| 2a | Our search extended to all of GSM8K test (the 300 problems of phase 1 are not redone) | `store-*-test.json`, `rank-*-test.md` |
+| 2b | Every rule and threshold decoded end to end on GSM8K test with one loop: answer flips against the target (right→wrong, wrong→right, wrong→wrong), cost per answer, length inflation | `summary-*.md`, `.png` |
+| 2c | The same on MATH-500 | `summary-*.md`, `.png` |
+
+`bash slurm/ja.sh all` submits both phases at once. `HANDOFF.md`, section 3, has the estimate
+for each step and what it rests on.
 
 ## Layout
 
@@ -82,7 +95,7 @@ bash slurm/ja.sh test
 ```
 
 ```bash
-bash slurm/ja.sh course toy
+bash slurm/ja.sh all toy
 ```
 
 ```bash
@@ -91,6 +104,10 @@ bash slurm/ja.sh smoke
 
 ```bash
 bash slurm/ja.sh course
+```
+
+```bash
+bash slurm/ja.sh extra
 ```
 
 ```bash
@@ -115,7 +132,8 @@ How the jobs behave:
   continuation. A job killed without warning (node failure, `scancel`) keeps what it saved and
   shows as `lost` in `status`: `bash slurm/ja.sh retry <job>` continues it.
 - A job that depends on others is submitted when they have all succeeded; if one fails, what
-  depends on it simply never starts (`status` shows it as waiting).
+  depends on it simply never starts (`status` shows it as waiting). This is also how phase 2
+  waits for phase 1: `extra` can be typed at any time, even right after `course`.
 - `status` shows every job and how far each search or decoding run is. `stop` cancels everything
   and prevents resubmission; `retry <job>` runs a failed or lost job again.
 

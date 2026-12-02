@@ -222,8 +222,9 @@ class SearchShardWriter:
         self.flush()
 
 
-def merge_shards(shard_dir: Path | str, out_dir: Path | str, meta: Dict[str, Any]) -> MismatchStore:
-    """Assemble every part of a search run into one store (problems sorted by id)."""
+def merge_shards(shard_dir: Path | str, out_dir: Path | str, meta: Dict[str, Any], max_problems: Optional[int] = None) -> MismatchStore:
+    """Assemble every part of a search run into one store (problems sorted by id).
+    ``max_problems`` keeps the first N problems only (a search can be extended after such a merge)."""
     shard_dir = Path(shard_dir)
     parts = sorted(shard_dir.glob("part-s*.jsonl"))
     if not parts:
@@ -248,6 +249,8 @@ def merge_shards(shard_dir: Path | str, out_dir: Path | str, meta: Dict[str, Any
             if value.shape[0] != offset:
                 raise ValueError(f"{npz_path}: {key} has {value.shape[0]} rows, the JSONL lists {offset} mismatches")
     entries.sort(key=lambda e: e[0]["id"])
+    if max_problems is not None:
+        entries = entries[:max_problems]
 
     problems, mismatches = [], []
     hidden_all: Dict[str, List[np.ndarray]] = {}
