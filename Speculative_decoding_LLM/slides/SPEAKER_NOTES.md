@@ -346,11 +346,17 @@ every word of it will be defined in the next ten minutes.
 - For each problem we have the answer of the target alone and the answer with a judge. Flip is the share of problems where the final answers differ.
 - Now the noise floor. In theory the exact rule gives exactly the target's text. In practice the computer rounds numbers, and scoring a block in one pass does not round exactly like scoring token by token. When two tokens are almost tied, the winner can change, and the text continues differently.
 - So even the exact rule produces a few flips. That number is the noise floor. A judge whose flip rate is at that level changes nothing we can detect.
-- Then how "final answer" is read on each task: a number in maths, the pass/fail results in code, a similarity score for summaries.
+- "Final answer" means a number in maths and the pass/fail results of the tests in code. For summaries there is no discrete answer; we use a similarity score instead.
+- Last block: not all flips are alike. A flip is one of three kinds. Right to wrong: the judge broke a correct answer; that is the harmful kind. Wrong to right: the answer got better. Wrong to another wrong answer: accuracy does not move, but the answer is still not the target's.
+- We always report the three counts. The change in accuracy is the second minus the first: accuracy only sees the difference, we show both terms.
+- The total is used for one thing: the main figure, as the measure of "is it still the target's answer".
 
-**Must stay.** Flip = changed final answers. Noise floor = the flips of the exact rule, from rounding alone.
+**Must stay.** Flip = changed final answers, split into harmful, beneficial and neutral. Noise floor = the flips of the exact rule, from rounding alone.
 
 **If asked.**
+- *Are the flips towards a right answer not a good thing?* For that answer, yes. The question is whether they can be relied on. If the small draft model really knows something the target does not, they are skill, and they should grow with the judge's tolerance in a stable way. If they are luck (the text drifted and landed well), they will not hold on another benchmark. We can tell the two apart: compare their rate with the rate of the harmful flips across tasks and thresholds, and look at them with the swap-back test. One paper, CoSpec, is built on the idea that the draft can be right against the target.
+- *Then why count them as a loss of fidelity?* Fidelity and quality are two different questions. Fidelity: is this still the large model's answer? Quality: is the answer right? A flip towards a right answer is a loss on the first and a gain on the second. We report both and let the reader choose.
+- *Which number would you put first?* The harmful flips, right to wrong: nobody wants them, whatever they care about.
 - *Why not run the same decoder twice?* In greedy decoding the same run gives the same output; it would measure nothing. The floor has to come from changing the rule (exact against target alone) or the number format.
 - *Is the floor large?* One published case: with exact speculative decoding, an accuracy moved from 93.9% to 95.4% when only the draft window changed (AutoJudge's appendix). We expect it near zero in 32-bit.
 
