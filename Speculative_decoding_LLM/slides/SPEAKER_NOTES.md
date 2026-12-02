@@ -305,7 +305,11 @@ every word of it will be defined in the next ten minutes.
 **Must stay.** Accuracy counts right answers; it cannot see that they are not the same answers.
 
 **If asked.**
-- *Why care, if the score is the same?* A user of the large model is promised that model's behaviour. A change from wrong to right is luck, not quality; a change from right to wrong is a regression hidden by the average.
+- *Why care, if the score is the same?* Three reasons, in this order.
+  1. *"Same accuracy" is a weak statement.* On 1,319 problems an accuracy is known to about one point. A judge can turn 30 right answers wrong and 10 wrong answers right: the score moves by 1.5 points, which looks like noise. Counted answer by answer, 30 against 10 is not noise (paired test, p ≈ 0.002). Flips see what the average hides.
+  2. *The compensation may not last.* The answers that go from wrong to right are luck, not skill. On harder problems the luck goes and the damage stays: Pivot-aware SD is at 93 against 94 on GSM8K but 57 against 73 on AIME24, and an independent study finds 0.38 points lost on GSM8K against 6.67 on AIME. Flips on an easy benchmark may be the early sign of that. This is a hypothesis we can test, not an established fact.
+  3. *Accuracy is one property among others.* An independent study finds that safety drops before accuracy does (0.74 of the target's score kept on attack tests, 0.90 on tasks). "Is the answer still the target's" covers what no benchmark score measures.
+  - And be honest: if someone only wants a good average score on one benchmark, compensated flips do not matter to them. Our claim is not that flips are bad in themselves; it is that accuracy cannot tell whether a judge is harmless, and flips can. If the flip rate comes out at the noise floor, the judges are validated more strongly than any accuracy could do.
 - *Do you compare the texts?* No. The texts almost always differ in wording. We compare the final answer, extracted as the benchmark does.
 
 ## 20 · Four shared blind spots
@@ -519,7 +523,7 @@ The main grid is about 74,000 answers, of the order of 100 to 150 GPU-hours. "Th
 
 | Question | Answer |
 |---|---|
-| Why does it matter if accuracy is the same? | Slide 19. The promise of speculative decoding is the large model's answer. Flips in both directions cancel in the accuracy. |
+| Why does it matter if accuracy is the same? | See the three reasons under slide 19: an accuracy is too coarse to see a judge's effect, the compensation may vanish on harder tasks, and accuracy is only one property. |
 | Is AutoJudge the oracle? | No. Its offline labels are the reference; its classifier guesses them (slides 12 and 27). |
 | What if nothing changes? | Then "judges keep the target's answer" is a result that has not been published for these methods. |
 | Why is GSM8K enough? | It is not: an independent study finds that the accuracy lost grows with difficulty (0.38 points on GSM8K, 6.67 on AIME). GSM8K is first because all released material is for it; harder tasks follow. |
