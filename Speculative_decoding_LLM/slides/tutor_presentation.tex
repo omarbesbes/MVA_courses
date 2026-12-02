@@ -332,19 +332,23 @@ s_i=\underbrace{\log\frac{P(y'_i\mid y_{<i})}{P(y_i\mid y_{<i})}}_{\text{prefix}
 \end{frame}
 
 \begin{frame}{Pivot-aware SD (Ziashahabi et al., 2025)}
-\textbf{Idea.} Change the objective: preserve the target's \textbf{utility} (its chance of being right), not its distribution.
+\textbf{Idea.} Change the objective: preserve the target's \textbf{utility}, its chance of being right, instead of its distribution. A drafted token $\tilde y_t$ is a \textbf{pivot} if it lowers that chance:
 \[
-U(p,x)=\E_{y\sim p(\cdot\mid x)}\big[u(y,x)\big],\qquad
-\tilde y_t \text{ is a pivot}\iff U\big(p,(x,y_{<t},\tilde y_t)\big)\le U\big(p,(x,y_{<t})\big)-\epsilon ,
+U\big(p,(x,y_{<t},\tilde y_t)\big)\le U\big(p,(x,y_{<t})\big)-\epsilon ,
 \]
-\where{$u(y,x)\in\{0,1\}$ says whether answer $y$ to prompt $x$ is correct, $U$ is the success rate when the target writes the rest, and $\epsilon\ge0$ a tolerance. Labels: sampled continuations; a small network then predicts pivots.}
-\begin{block}{Lemma 1}
-A pivot classifier with 100\% recall (it never misses a pivot) gives a decoder with no utility loss.
-\end{block}
+\where{$U(p,\cdot)$ is the probability that the target, continuing from this prefix, reaches a correct answer; $x$ is the prompt, $y_{<t}$ the text so far, and $\epsilon\ge0$ a tolerance.}
+
+\smallskip
+\textbf{In practice.} For each drafted token that the exact rule rejects, the target writes $N$ continuations with the token and $N$ without. The token is labelled pivot if the success rate with it falls below a fraction $\alpha$ of the rate without. A small network then predicts pivots during decoding (Lemma 1: if it never misses one, no utility is lost).
+
+\smallskip
+\textbf{Against AutoJudge.} AutoJudge writes \emph{one} continuation and asks ``did the answer change?'', compared with the target's own answer. Here: \emph{many} continuations, ``did the chance of a right answer drop?'', compared with the correct answer.
+
+\smallskip
 \textbf{Result.} Qwen3 0.6B/8B, GSM8K: 2.46$\times$ (vs 1.57$\times$ for the exact rule) at accuracy 93 (vs 94).
 
-\vspace{1mm}
-\flaw{perfect recall does not exist. On harder problems (AIME24) the same setting gives 2.51$\times$ but accuracy 57 against 73. With a tolerance per token, \alert{the losses add up}: a \textbf{global budget} is missing.}
+\smallskip
+\flaw{no classifier has perfect recall: on harder problems (AIME24), 2.51$\times$ but accuracy 57 against 73. With a tolerance per token, \alert{the losses add up}: a \textbf{global budget} is missing.}
 \end{frame}
 
 \begin{frame}{FLy (Li et al., ICLR 2026): training-free}

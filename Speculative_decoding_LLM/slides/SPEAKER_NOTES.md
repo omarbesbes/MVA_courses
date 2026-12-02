@@ -217,14 +217,27 @@ every word of it will be defined in the next ten minutes.
 
 ## 13 · Pivot-aware SD  *(can be shortened)*
 
+**They know.** AutoJudge's test: put the draft's token, let the target finish once, compare the final answers (11).
+
 **Say.**
-- Idea: stop trying to keep the target's distribution; keep its chance of being right, called utility.
-- A pivot is a token after which the target's success rate drops.
+- Idea: stop trying to keep the target's distribution; keep its chance of being right, called utility. A pivot is a token after which that chance drops.
+- In practice, the labels are built like this. Take a drafted token that the exact rule rejects. Let the target finish the answer many times with this token, and many times without it. Count how often it ends on a correct answer in each case. If the success rate with the token falls clearly below the rate without, the token is a pivot.
+- A small network is then trained to predict pivots, and during decoding it overrules a rejection when it predicts "not a pivot".
+- The difference with AutoJudge, in one sentence: AutoJudge finishes the answer once and asks whether the answer changed; this method finishes it many times and asks whether the chance of a right answer dropped.
 - A lemma: a classifier that never misses a pivot gives a decoder that loses nothing.
 - Result on GSM8K: 2.46× against 1.57×, at 93 against 94.
 - Flaw: no classifier has perfect recall. On harder problems, same setting: accuracy 57 against 73. And the losses of the accepted tokens add up over the answer; nothing bounds the total.
 
-**Must stay.** On an easy benchmark it looks free; on a hard one it is not.
+**Must stay.** Many continuations and "is it still right?", where AutoJudge has one continuation and "is it still the same answer?". On an easy benchmark it looks free; on a hard one it is not.
+
+**Short version.** "Pivot-aware SD labels a token as harmful when it lowers the target's chance of being right, measured over many sampled continuations. It looks free on GSM8K and loses 16 points on AIME24."
+
+**If asked.**
+- *How do the two notions differ on a concrete case?* A token that turns the target's wrong answer into a right one. For AutoJudge the answer changed: the token is important, rejected. For Pivot-aware SD the chance of being right went up: not a pivot, accepted. AutoJudge protects the target's answer; Pivot-aware SD protects correctness.
+- *Which is cheaper?* AutoJudge: one continuation per mismatch. Pivot-aware SD: N continuations with the token and N without, for every rejected token.
+- *What are N and the fraction?* The paper's main text gives only the symbols. A fraction of 0.8 is given in its appendix; we read that through a summary, not the text itself.
+- *What else is in the labelling?* For a token labelled "not a pivot", an LLM reads one successful continuation and can turn the label into "pivot" if the reasoning is unsound. It never does the opposite.
+- *Which is closer to our study?* Our flip metric is AutoJudge's notion (same answer as the target). Accuracy, which we report next to it, is this paper's notion.
 
 ## 14 · FLy
 
@@ -534,6 +547,7 @@ repository or dataset page; **ours** = our own example or estimate.
 | 11 | 2,700 GPU-hours; 25.4% | JuDi, Sec. 3.2 (its measurements of AutoJudge) | paper |
 | 12 | 20 tokens; +2.2 tokens for −1.6 points; +23%, +46% | SelfJudge, Sec. 4 and Tables 1, 3 | paper |
 | 13 | 2.46× against 1.57×, 93 against 94; AIME24: 2.51×, 57 against 73; Lemma 1 | Pivot-aware SD, Table 1 and Sec. 3.2 | paper |
+| 13 | labels from N continuations with and without the token; pivot if the rate with it is below a fraction of the rate without; only tokens the exact rule rejects | Pivot-aware SD, Sec. 3.3 | paper (the values of N and of the fraction are not in the text read) |
 | 14 | θ = 0.3, W = 6; 99%; 2.8× and 5.1×; no extra pass | FLy, abstract, Sec. 2 and Table 1 | paper |
 | 15 | 13.35 → 30.55 (about 1 point); 10.61 → 17.35 (about 2 points); the 0.9 condition; Theorem 4.1 | JuDi, Sec. 4 and 5.2 | paper |
 | 15 | the exact form of the rule (KL below τ) | JuDi, appendix algorithm | read through a summary, not verbatim |
