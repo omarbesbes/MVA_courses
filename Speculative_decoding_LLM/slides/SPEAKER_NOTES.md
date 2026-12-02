@@ -318,7 +318,7 @@ every word of it will be defined in the next ten minutes.
 **They know.** The table of 18 and the example of 19.
 
 **Say.**
-- One: nobody measures fidelity to the target's answer. That was the last slide.
+- One: nobody compares the answers one by one. For each question there are two answers, the target's alone and the one written with a judge. The papers report how many of each are right; none counts how many differ. That count is the flips of the last slide, and "fidelity" is just its opposite: the share of questions where the answer stayed the target's.
 - Two: the usual speed metric is biased. "Tokens per pass" goes up when the answer gets longer, and relaxed rules do write longer answers: 1.54 times longer at their loosest settings, in an independent study.
 - Three: nobody explains which tolerated tokens changed the outcome.
 - Four: no common protocol. Four comparison studies exist; four of the six judges are in none of them.
