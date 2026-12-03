@@ -1,0 +1,767 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 2 (7 October 2026, G. Peyre): Kantorovich's problem,
+%  the discrete case.
+%  Study deck built from the handwritten notes of the lecture
+%  and from exercise sheet 2 ("Discrete Kantorovich formulation").
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+% lecture 2 additions
+\newcommand{\U}{\mathbf{U}}
+\newcommand{\Bn}{\mathcal{B}_n}
+\newcommand{\Pn}{\mathcal{P}_n}
+\DeclareMathOperator{\Ext}{Ext}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\Id}{Id}
+\newcommand{\Prob}{\mathcal{P}}
+
+\title[Lecture 2: discrete Kantorovich]{Lecture 2: Kantorovich's problem, the discrete case}
+\subtitle{Splitting the mass: couplings, a linear program,\\sparse solutions and Birkhoff--von Neumann}
+\author[OT for ML, MVA]{Study deck for the lecture of Gabriel Peyr\'e (7 October 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built from the handwritten notes of the lecture and exercise sheet 2}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Recap}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+Monge sends each grain of mass to \textbf{one} place, so it often has no solution. Kantorovich lets the mass of a point be \textbf{split} between several destinations. A transport plan becomes a table of shipments, a matrix $P$ whose rows and columns have prescribed sums. Finding the best table is a linear program: it always has a solution, a sparse one exists, and for $n$ points to $n$ points with equal weights it gives back the best matching (Birkhoff--von Neumann).
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+\item \textbf{Recap} of Lecture 1.
+\item \textbf{Couplings}: tables of shipments.
+\item \textbf{A linear program}.
+\item \textbf{Vertices}: sparse optimal plans.
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item \textbf{Birkhoff--von Neumann}: Monge $=$ Kantorovich.
+\item \textbf{The line}: the north-west corner rule.
+\item \textbf{General measures}, and existence.
+\item \textbf{Wrap-up}: exercise sheet 2 in two tables.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{What we know from Lecture 1}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{block}{Monge's problem}
+\(
+\inf_{T\push\alpha=\beta}\int c(x,T(x))\,d\alpha(x)
+\)
+\where{$T\push\alpha=\beta$: the map $T$ moves the mass of $\alpha$ onto $\beta$, each grain to one place.}
+\end{block}
+\begin{block}{Solved cases}
+\begin{itemize}
+\item Line: $W_p(\alpha,\beta)=\|C_\alpha^{-1}-C_\beta^{-1}\|_{L^p([0,1])}$.
+\item Gaussians: $W_2^2=\|m_\alpha-m_\beta\|^2+B^2(\Sigma_\alpha,\Sigma_\beta)$.
+\item Brenier ($\|x-y\|^2$, $\alpha$ with density): $T=\nabla\varphi$, $\varphi$ convex.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{block}{Monge--Amp\`ere}
+With densities, $T=\nabla\varphi$ and mass conservation give
+\[
+\rho_\alpha(x)=\det\big(\nabla^2\varphi(x)\big)\,\rho_\beta\big(\nabla\varphi(x)\big),
+\]
+\where{$\nabla^2\varphi$ is the Hessian. A hard nonlinear equation for $\varphi$.}
+\end{block}
+\begin{alertblock}{What goes wrong}
+A map cannot split an atom: $\delta_x\to\frac12\delta_y+\frac12\delta_z$ is impossible. Between point clouds with different weights there is often no admissible map at all.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Couplings}
+% ============================================================
+
+\begin{frame}{Kantorovich's idea: a table of shipments}
+$\alpha=\sum_{i=1}^n a_i\delta_{x_i}$ and $\beta=\sum_{j=1}^m b_j\delta_{y_j}$, with $a_i,b_j\ge0$ and $\sum_ia_i=\sum_jb_j=1$.
+\begin{block}{Couplings (transport plans)}
+\[
+\U(a,b)=\big\{P\in\R_+^{n\times m}:\ P\1_m=a,\ \ P^\top\1_n=b\big\}
+\]
+\where{$P_{ij}\ge0$ is the mass sent from $x_i$ to $y_j$, and $\1_m=(1,\dots,1)\in\R^m$. So $P\1_m=a$ says $\sum_jP_{ij}=a_i$ (row $i$ ships all of $x_i$) and $P^\top\1_n=b$ says $\sum_iP_{ij}=b_j$ (column $j$ receives exactly $b_j$).}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\begin{exampleblock}{Running example (on the line)}
+$\alpha=0.2\,\delta_0+0.5\,\delta_1+0.3\,\delta_2$,\\
+$\beta=0.5\,\delta_{0.5}+0.1\,\delta_{1.5}+0.4\,\delta_{2.5}$.\\
+\textbf{No map} works: a map ships whole atoms, every atom of $\alpha$ weighs $\ge0.2$, and $y_2=1.5$ must receive exactly $0.1$.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.41\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=7mm,y=6mm]
+\foreach \i/\v in {1/0.2,2/0.5,3/0.3} \node[bleu] at (-0.9,-\i) {$x_{\i}$};
+\foreach \j/\v in {1/0.5,2/0.1,3/0.4} \node[rouge] at (\j,0.15) {$y_{\j}$};
+\foreach \i/\j/\v in {1/1/0.2,2/1/0.3,2/2/0.1,2/3/0.1,3/3/0.3} \fill[bleu!40] (\j-0.5,-\i-0.5) rectangle (\j+0.5,-\i+0.5);
+\draw[black!50] (0.5,-3.5) grid (3.5,-0.5);
+\foreach \i/\j/\v in {1/1/0.2,2/1/0.3,2/2/0.1,2/3/0.1,3/3/0.3} \node at (\j,-\i) {$\v$};
+\foreach \i/\v in {1/0.2,2/0.5,3/0.3} \node[bleu] at (4.3,-\i) {$\v$};
+\foreach \j/\v in {1/0.5,2/0.1,3/0.4} \node[rouge] at (\j,-4.1) {$\v$};
+\node[bleu,font=\tiny] at (4.3,-0.4) {$a_i$};
+\node[rouge,font=\tiny,anchor=east] at (0.4,-4.1) {$b_j$};
+\end{tikzpicture}
+
+{\footnotesize a coupling: rows sum to $a$, columns to $b$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The discrete Kantorovich problem}
+\begin{block}{Problem (K)}
+\[
+L_C(a,b)=\min_{P\in\U(a,b)}\ \ip CP=\sum_{i,j}C_{ij}P_{ij}
+\]
+\where{$C_{ij}=c(x_i,y_j)$ is the cost of moving one unit of mass from $x_i$ to $y_j$, and $\ip CP$ the total cost of the plan $P$.}
+\end{block}
+\begin{itemize}
+\item \textbf{Probabilistic reading}: $P_{ij}=\mathbb P(X=x_i,Y=y_j)$ is a joint law with marginals $X\sim\alpha$, $Y\sim\beta$. We choose how $X$ and $Y$ depend on each other so as to minimise $\E[c(X,Y)]$.
+\item \textbf{Symmetric}, unlike Monge: $P$ is optimal for $(a,b,C)$ iff $P^\top$ is optimal for $(b,a,C^\top)$.
+\end{itemize}
+\begin{alertblock}{Trap: the convention}
+Rows are sources, columns are targets: $P\1_m=a$ and $P^\top\1_n=b$. The handwritten notes swap $a$ and $b$ on the first page and correct it later.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Two couplings that always exist}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Independent coupling}
+\(
+P=a\otimes b=ab^\top,\quad P_{ij}=a_ib_j .
+\)
+Admissible: $ab^\top\1_m=a\sum_jb_j=a$, and the same for columns.
+\end{block}
+\begin{itemize}
+\item $X$ and $Y$ independent: knowing $X$ says nothing about $Y$.
+\item Consequence: $\U(a,b)\neq\emptyset$ \textbf{always}, unlike the set of Monge maps.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Couplings from maps}
+If $T(x_i)=y_{\sigma(i)}$, put all of row $i$ in column $\sigma(i)$: $P_{i\sigma(i)}=a_i$, other entries $0$.
+\end{block}
+\begin{itemize}
+\item $Y=T(X)$: $Y$ is fully determined by $X$.
+\item Every Monge map gives a coupling with the same cost, so
+\(
+\text{(K)}\le\text{(M)}.
+\)
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{exampleblock}{Running example, with $c(x,y)=|x-y|^2$}
+The independent plan spreads every row over all columns: cost $\ip C{ab^\top}=1.47$. The plan of the previous table costs $0.45$, and it is optimal (we will see why). Optimal transport picks a clever dependence between these two extremes.
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Linear program}
+% ============================================================
+
+\begin{frame}{Kantorovich's problem is a linear program}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\textbf{Standard form}: with $z=P$ seen as a vector of $\R^{nm}$,
+\[
+\min_{z\in\R^{nm}}\ \big\{\ip cz:\ z\ge0,\ Az=(a,b)\big\},
+\]
+\where{$c=C$ as a vector; $A(P)=(P\1_m,P^\top\1_n)\in\R^{n+m}$ returns the row and column sums.}
+\begin{itemize}
+\item The feasible set $\U(a,b)$ is a \textbf{convex polytope}: linear equalities and $P\ge0$.
+\item It is \textbf{compact}: closed, and bounded since $0\le P_{ij}\le\min(a_i,b_j)$.
+\item Nonempty, convex, compact, linear objective: \alert{(K) always has a solution}.
+\end{itemize}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=7mm]
+\foreach \i/\v/\h in {1/0.2/1.0,2/0.5/0,3/0.3/-1.0} \fill[bleu] (0,\h) circle ({0.5mm+3mm*\v}) coordinate (x\i);
+\foreach \j/\v/\h in {1/0.5/1.0,2/0.1/0,3/0.4/-1.0} \fill[rouge] (2.4,\h) circle ({0.5mm+3mm*\v}) coordinate (y\j);
+\foreach \i/\j/\v in {1/1/0.2,2/1/0.3,2/2/0.1,2/3/0.1,3/3/0.3} \draw[black!55,line width={0.3pt+6pt*\v}] (x\i) -- (y\j);
+\foreach \i in {1,2,3} \node[bleu,left=2.5mm] at (x\i) {$x_{\i}$};
+\foreach \j in {1,2,3} \node[rouge,right=2.5mm] at (y\j) {$y_{\j}$};
+\end{tikzpicture}
+
+{\footnotesize bipartite graph: one edge per $P_{ij}>0$, width $\propto P_{ij}$\par}
+\vspace{2mm}
+{\footnotesize OT $\subset$ network flows $\subset$ linear programs $\subset$ convex optimisation\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+{\footnotesize\textbf{How it is solved.} Exactly: simplex (Dantzig, 1947), network simplex, Hungarian and auction algorithms, interior points, roughly cubic in $n$. Approximately and faster: Sinkhorn (Lecture 7). In Python: \texttt{ot.emd(a, b, C)} (POT).\par}
+\end{frame}
+
+% ============================================================
+\section{Vertices}
+% ============================================================
+
+\begin{frame}{Where does a linear program reach its minimum?}
+\begin{block}{Extreme points}
+$P\in\mathcal C$ is an \textbf{extreme point} of a convex set $\mathcal C$ if it is the midpoint of no segment of $\mathcal C$:
+\[
+P=\tfrac12(Q+R)\ \text{ with } Q,R\in\mathcal C\ \Longrightarrow\ Q=R=P .
+\]
+\where{$\Ext(\mathcal C)$ denotes the set of extreme points.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{block}{Theorem}
+If $\mathcal C$ is convex, compact and nonempty, then $\Ext(\mathcal C)\neq\emptyset$, and every linear function $P\mapsto\ip CP$ reaches its minimum over $\mathcal C$ at an extreme point.
+\end{block}
+{\footnotesize Picture: slide the line $\ip CP=c_0$ until it last touches $\mathcal C$; it touches at a corner (maybe along a whole edge, which contains corners).\par}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=8mm]
+% polygon
+\draw[thick,bleu,fill=bleu!10] (0,0) -- (1.2,-0.4) -- (2,0.5) -- (1.5,1.4) -- (0.3,1.2) -- cycle;
+\foreach \p in {(0,0),(1.2,-0.4),(2,0.5),(1.5,1.4),(0.3,1.2)} \fill[rouge] \p circle (0.9mm);
+\draw[orange,thick] (-0.6,0.45) -- (1.4,-1.0);
+\draw[orange,thick,densely dotted] (0.1,1.4) -- (2.3,-0.2);
+\node[orange,anchor=north] at (1.2,-0.95) {$\ip CP=c_0$};
+\node at (1.0,0.6) {$\mathcal C$};
+% disc
+\draw[thick,bleu,fill=bleu!10] (3.4,0.5) circle (0.7);
+\draw[rouge,very thick] (3.4,0.5) circle (0.7);
+\node[font=\tiny,align=center] at (3.4,-0.5) {disc: the whole\\circle};
+\end{tikzpicture}
+
+{\footnotesize extreme points in red\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Sparse optimal plans: at most $n+m-1$ non-zero entries}
+\begin{block}{Linear programming fact}
+A linear program in standard form with a solution has an optimal \textbf{vertex}, with at most $\rank(A)$ non-zero entries.
+\end{block}
+\begin{itemize}
+\item Here $\rank(A)=n+m-1$: rows and columns both sum to the total mass, $\sum_i(P\1_m)_i=\sum_j(P^\top\1_n)_j$, so one constraint is redundant, and only one.
+\end{itemize}
+\begin{block}{Corollary}
+(K) has an optimal plan with at most $n+m-1$ non-zero entries, instead of $nm$: about two per row. Its bipartite graph has no cycle (a forest).
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Running example}
+$3+3-1=5$ non-zero entries; the graph is the path $x_1-y_1-x_2-y_2$, $x_2-y_3-x_3$: no cycle.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Trap}
+$n+m-1$, not $n+m+1$ (a slip in the notes). A permutation plan has exactly $n$ non-zero entries.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Birkhoff}
+% ============================================================
+
+\begin{frame}{Permutations are couplings}
+\textbf{Setting}: $n=m$ and equal weights $a_i=b_j=\frac1n$. Up to the factor $\frac1n$, the couplings are
+\[
+\Bn=\big\{P\in\R_+^{n\times n}:\ P\1=\1,\ P^\top\1=\1\big\},
+\qquad
+\Pn=\{P_\sigma:\sigma\in\Perm(n)\}=\Bn\cap\{0,1\}^{n\times n},
+\]
+\where{$\Bn$ is the set of \textbf{bistochastic} matrices; $P_\sigma$ is the permutation matrix, $(P_\sigma)_{ij}=1$ if $j=\sigma(i)$ and $0$ otherwise.}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\begin{itemize}
+\item Monge $=$ the assignment problem $=$ minimise over $\Pn$.
+\item Kantorovich $=$ minimise over $\Bn$, a \textbf{relaxation}: $\{0,1\}$ entries become $[0,1]$ entries.
+\item $\Pn\subset\Bn$, hence
+\[
+\text{(M)}=\min_{P\in\Pn}\ip CP\ \ge\ \min_{P\in\Bn}\ip CP=\text{(K)}
+\]
+\where{both with the factor $\frac1n$.}
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=9mm,y=9mm]
+\draw[thick,bleu,fill=bleu!10] (0,0) -- (1.4,-0.5) -- (2.4,0.4) -- (2.1,1.6) -- (0.8,2.0) -- (-0.3,1.1) -- cycle;
+\foreach \p in {(0,0),(1.4,-0.5),(2.4,0.4),(2.1,1.6),(0.8,2.0),(-0.3,1.1)} \fill[rouge] \p circle (1mm);
+\node[rouge,anchor=south] at (0.8,2.05) {$P_\sigma$};
+\fill (1.1,0.8) circle (0.8mm) node[below right=-1pt]{$P$};
+\node[bleu] at (1.4,1.35) {$\Bn$};
+\end{tikzpicture}
+
+{\footnotesize corners: the $n!$ permutation matrices\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Birkhoff--von Neumann: Monge $=$ Kantorovich}
+\begin{block}{Theorem (Birkhoff 1946, von Neumann)}
+The extreme points of the bistochastic matrices are the permutation matrices:
+\(
+\Ext(\Bn)=\Pn .
+\)
+Equivalently, every bistochastic matrix is a convex combination of permutation matrices.
+\end{block}
+\begin{block}{Corollary: for $n$ points to $n$ points with equal weights}
+(K) has a solution that is a permutation matrix, so \textbf{(M) $=$ (K)}. The relaxation loses nothing, and the assignment problem can be solved as a linear program.
+\end{block}
+\vspace{1mm}
+\textbf{Chain of the argument}: (K) is a linear program over a nonempty compact polytope $\Rightarrow$ it has an optimal vertex $\Rightarrow$ the vertices of $\Bn$ are permutations $\Rightarrow$ an optimal permutation.
+\begin{exampleblock}{A bistochastic matrix, decomposed}
+\[
+\begin{pmatrix}0.5&0.5&0\\0&0.5&0.5\\0.5&0&0.5\end{pmatrix}
+=\tfrac12\begin{pmatrix}1&0&0\\0&1&0\\0&0&1\end{pmatrix}
++\tfrac12\begin{pmatrix}0&1&0\\0&0&1\\1&0&0\end{pmatrix}
+\]
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Proof of $\Ext(\Bn)=\Pn$}
+\textbf{(1) Permutations are extreme.} If $P_\sigma=\frac12(Q+R)$ with $Q,R\in\Bn$, every entry is the midpoint of two numbers of $[0,1]$. A midpoint equal to $0$ or $1$ forces both numbers to be equal, since $\Ext([0,1])=\{0,1\}$. So $Q=R=P_\sigma$.
+
+\vspace{1.5mm}
+\textbf{(2) Other matrices are not.} Let $P\in\Bn$ have a fractional entry $0<P_{ij}<1$.
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item Its row sums to $1$, so it has a second fractional entry; the same for its column. Following them (row, column, row, \dots) gives a \textbf{cycle} $(i_1,j_1),(i_1,j_2),(i_2,j_2),\dots$ back to $(i_1,j_1)$.
+\item Add $+\varepsilon$ and $-\varepsilon$ alternately along the cycle: $Q=P+\varepsilon E$, $R=P-\varepsilon E$.
+\item Each row and column of the cycle gets one $+\varepsilon$ and one $-\varepsilon$: sums unchanged. With $\varepsilon\le$ the smallest entry of the cycle, $Q,R\ge0$.
+\item So $Q,R\in\Bn$, $Q\neq R$ and $P=\frac12(Q+R)$: not extreme.
+\end{itemize}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=11mm,y=9mm]
+\draw[black!50] (0,0) grid (3,3);
+\foreach \c/\r in {1/3,2/2,3/1}
+  \node[text=vert!70!black] at (\c-0.5,\r-0.5) {$+\varepsilon$};
+\foreach \c/\r in {2/3,3/2,1/1}
+  \node[text=rouge] at (\c-0.5,\r-0.5) {$-\varepsilon$};
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (0.78,2.5) -- (1.2,2.5);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (1.5,2.3) -- (1.5,1.7);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (1.78,1.5) -- (2.2,1.5);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (2.5,1.3) -- (2.5,0.7);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (2.2,0.5) -- (0.8,0.5);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (0.5,0.7) -- (0.5,2.3);
+\end{tikzpicture}
+
+{\footnotesize the cycle on the example matrix: with $\varepsilon=\frac12$, $Q=I$ and $R$ is the cyclic shift\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{The line}
+% ============================================================
+
+\begin{frame}{On the line: the north-west corner rule}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\textbf{Rule}: fill the table from its top-left (``north-west'') corner.
+\begin{enumerate}
+\item In the current cell $(i,j)$, ship $\min(r_i,s_j)$.
+\where{$r_i$: what $x_i$ still has to send; $s_j$: what $y_j$ still has to receive.}
+\item Row exhausted: go down. Column exhausted: go right. Both: go diagonally.
+\end{enumerate}
+\begin{itemize}
+\item Never uses $C$. Gives at most $n+m-1$ entries, on a staircase, with no cycle.
+\item It is the \textbf{monotone} (quantile) coupling of Lecture 1: sorted mass goes to sorted mass.
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=8mm]
+\foreach \i/\j in {1/1,2/1,2/2,2/3,3/3} \fill[bleu!30] (\j-1,3-\i) rectangle (\j,4-\i);
+\draw[black!50] (0,0) grid (3,3);
+\foreach \i/\j/\v in {1/1/0.2,2/1/0.3,2/2/0.1,2/3/0.1,3/3/0.3} \node at (\j-0.5,3.5-\i) {$\v$};
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (0.5,2.3) -- (0.5,1.7);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (0.8,1.5) -- (1.2,1.5);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (1.8,1.5) -- (2.2,1.5);
+\draw[orange,thick,-{Stealth[length=1.3mm]}] (2.5,1.3) -- (2.5,0.7);
+\foreach \i/\v in {1/0.2,2/0.5,3/0.3} \node[bleu] at (-0.45,3.5-\i) {$\v$};
+\foreach \j/\v in {1/0.5,2/0.1,3/0.4} \node[rouge] at (\j-0.5,3.35) {$\v$};
+\end{tikzpicture}
+
+{\footnotesize running example: the staircase\par}
+\end{column}
+\end{columns}
+\begin{exampleblock}{Running example, step by step}
+$(1,1)$: ship $0.2$, row 1 done $\to$ down. $(2,1)$: ship $0.3$, column 1 done $\to$ right. $(2,2)$: $0.1$ $\to$ right. $(2,3)$: $0.1$, row 2 done $\to$ down. $(3,3)$: $0.3$, both done. Five entries.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{On the line, the north-west plan is optimal}
+\begin{block}{Proposition}
+Points sorted, $x_1\le\dots\le x_n$ and $y_1\le\dots\le y_m$, and cost $c(x,y)=h(x-y)$ with $h$ convex (e.g.\ $|x-y|^p$, $p\ge1$). Then the north-west corner plan is optimal.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{itemize}
+\item Same reason as in Lecture 1: uncrossing two shipments never costs more when $h$ is convex (appendix). Cost: a sort, $O(n\log n)$.
+\end{itemize}
+\begin{exampleblock}{Running example}
+Cost $0.25\,(0.2+0.3+0.1+0.3)+2.25\times0.1=0.45$, as the linear program finds.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=12mm,y=9mm]
+\draw[black!35] (-0.2,1) -- (2.7,1); \draw[black!35] (-0.2,0) -- (2.7,0);
+\foreach \x/\v in {0/0.2,1/0.5,2/0.3} \fill[bleu] (\x,1) circle ({0.6mm+3mm*\v});
+\foreach \y/\v in {0.5/0.5,1.5/0.1,2.5/0.4} \fill[rouge] (\y,0) circle ({0.6mm+3mm*\v});
+\foreach \x/\y/\v in {0/0.5/0.2,1/0.5/0.3,1/1.5/0.1,1/2.5/0.1,2/2.5/0.3} \draw[black!55,line width={0.3pt+5pt*\v},shorten <=1mm,shorten >=1mm] (\x,1) -- (\y,0);
+\foreach \x in {0,1,2} \node[above=2.5mm] at (\x,1) {$\x$};
+\foreach \y in {0.5,1.5,2.5} \node[below=2.5mm] at (\y,0) {$\y$};
+\end{tikzpicture}
+
+{\footnotesize no two shipments cross\par}
+\end{column}
+\end{columns}
+\begin{alertblock}{Trap: convexity is needed}
+Cost $\sqrt{|x-y|}$, $x=(0,1)$, $y=(1,2)$: sorted costs $1+1=2$, crossed ($0\to2$, $1\to1$) costs $\sqrt2\approx1.41$.
+\end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{General}
+% ============================================================
+
+\begin{frame}{Couplings of general measures}
+$\alpha\in\Prob(X)$, $\beta\in\Prob(Y)$ any probability measures. A coupling is a probability measure $\pi$ on $X\times Y$.
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{block}{Definition}
+\[
+\U(\alpha,\beta)=\big\{\pi\in\Prob(X\times Y):\ (P_1)\push\pi=\alpha,\ (P_2)\push\pi=\beta\big\}
+\]
+\where{$P_1(x,y)=x$ and $P_2(x,y)=y$ are the projections, so $(P_1)\push\pi$ and $(P_2)\push\pi$ are the two \textbf{marginals} of $\pi$.}
+\end{block}
+In integrals: for all continuous $f$, $g$,
+\[
+\textstyle\iint f(x)\,d\pi=\int f\,d\alpha,\quad \iint g(y)\,d\pi=\int g\,d\beta .
+\]
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=9mm,y=9mm]
+\draw[black!50] (0,0) rectangle (2.6,2.6);
+\fill[bleu!35,rotate around={40:(1.3,1.3)}] (1.3,1.3) ellipse (1.0 and 0.38);
+\node at (1.55,1.0) {$\pi$};
+\draw[very thick,bleu] plot[domain=0.2:2.4,samples=40] (\x,{-0.05-0.55*exp(-(\x-1.3)^2/0.35)});
+\draw[very thick,rouge] plot[domain=0.2:2.4,samples=40] ({-0.05-0.55*exp(-(\x-1.3)^2/0.35)},\x);
+\node[bleu] at (2.2,-0.45) {$\alpha$};
+\node[rouge] at (-0.45,2.25) {$\beta$};
+\node[anchor=north] at (1.3,-0.65) {$x$}; \node[anchor=east] at (-0.65,1.3) {$y$};
+\end{tikzpicture}
+
+{\footnotesize projecting $\pi$ on each axis gives $\alpha$ and $\beta$\par}
+\end{column}
+\end{columns}
+\begin{itemize}
+\item \textbf{Discrete}: $\pi=\sum_{i,j}P_{ij}\delta_{(x_i,y_j)}$, and $\pi\in\U(\alpha,\beta)\iff P\in\U(a,b)$. The matrix case is a special case.
+\item \textbf{Independent coupling} $\alpha\otimes\beta$, $d(\alpha\otimes\beta)(x,y)=d\alpha(x)\,d\beta(y)$: so $\U(\alpha,\beta)\neq\emptyset$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The general Kantorovich problem}
+\begin{block}{Problem}
+\[
+L_c(\alpha,\beta)=\inf_{\pi\in\U(\alpha,\beta)}\ \iint_{X\times Y}c(x,y)\,d\pi(x,y)=\inf_{X\sim\alpha,\ Y\sim\beta}\E\big[c(X,Y)\big]
+\]
+\where{$c(x,y)$ is the cost; on the right, the infimum is over all pairs of random variables $(X,Y)$ with the given laws, i.e.\ over all ways of making them depend on each other.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\textbf{The two extremes of dependence}:
+\begin{itemize}
+\item $\pi=\alpha\otimes\beta$: $X$ and $Y$ independent.
+\item $\pi=(\Id,T)\push\alpha$, the law of $(X,T(X))$: $Y$ fully determined by $X$, mass on the graph of $T$.
+\end{itemize}
+\textbf{Semi-discrete} ($\beta=\sum_jb_j\delta_{y_j}$): $\pi$ cuts $\alpha$ into pieces, one per $y_j$; a point may now be shared.
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=8mm]
+\draw[black!50] (0,0) rectangle (2,2);
+\fill[bleu!30] (0.2,0.2) rectangle (1.8,1.8);
+\node[align=center] at (1,-0.4) {$\alpha\otimes\beta$};
+\begin{scope}[xshift=26mm]
+\draw[black!50] (0,0) rectangle (2,2);
+\draw[very thick,bleu] plot[domain=0.15:1.85,samples=30] (\x,{0.15+1.7*((\x-0.15)/1.7)^1.6});
+\node at (1,-0.4) {$(\Id,T)\push\alpha$};
+\end{scope}
+\end{tikzpicture}
+
+{\footnotesize spread everywhere vs.\ on a graph\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{An optimal plan always exists}
+\textbf{Weak convergence}: $\alpha_k\rightharpoonup\alpha$ iff $\int f\,d\alpha_k\to\int f\,d\alpha$ for every continuous bounded $f$. Example: $\delta_{x_k}\rightharpoonup\delta_x$ when $x_k\to x$ (while $\|\delta_{x_k}-\delta_x\|_{\TV}=2$).
+\begin{block}{Theorem}
+If $X$ and $Y$ are compact metric spaces and $c$ is continuous, the infimum is a minimum: an optimal coupling exists.
+\end{block}
+\textbf{The three steps} (a proof scheme to know):
+\begin{enumerate}
+\item \textbf{Nonempty}: $\alpha\otimes\beta\in\U(\alpha,\beta)$.
+\item \textbf{Compact}: $\Prob(X\times Y)$ is compact for weak convergence (Prokhorov, or Banach--Alaoglu) and the marginal constraints pass to the limit, so $\U(\alpha,\beta)$ is closed in a compact set.
+\item \textbf{Continuous objective}: $\pi\mapsto\iint c\,d\pi$ is continuous for weak convergence since $c$ is continuous.
+\end{enumerate}
+Then a minimising sequence has a converging subsequence, and its limit is optimal (Weierstrass).
+\end{frame}
+
+\begin{frame}{Monge is a special case, and when nothing is lost}
+\begin{block}{Monge coupling}
+\(
+\pi_T=(\Id,T)\push\alpha,\qquad \iint c\,d\pi_T=\int c\big(x,T(x)\big)\,d\alpha(x)
+\)
+\where{$(\Id,T)(x)=(x,T(x))$. If $T\push\alpha=\beta$, then $\pi_T\in\U(\alpha,\beta)$ with the same cost: always $\text{(K)}\le\text{(M)}$.}
+\end{block}
+\begin{itemize}
+\item If (M) $=$ (K) and $T$ solves Monge, then $\pi_T$ solves Kantorovich.
+\item If $T_1,T_2$ both solve Monge, $(1-\lambda)\pi_{T_1}+\lambda\pi_{T_2}$ is optimal too (the problem is linear), but it splits mass: Kantorovich has solutions that are not maps.
+\end{itemize}
+\vspace{-1mm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Equality cases}
+\begin{itemize}
+\item $n$ to $n$, equal weights: Birkhoff--von Neumann.
+\item Brenier: below.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Brenier, Kantorovich version}
+$c=\|x-y\|^2$ on $\R^d$, $\alpha$ with a density: the optimal plan is \textbf{unique}, $\pi=(\Id,\nabla\varphi)\push\alpha$, $\varphi$ convex.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{Exercise sheet 2 at a glance (1/2)}
+\centering\small
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1 & sorted points, $a=(1.1,0.8,1.1)$, $b=(1,1,1)$, cost $|x-y|^2$ & convex cost on the line: north-west corner, whatever the positions & $P=\left(\begin{smallmatrix}1&0.1&0\\0&0.8&0\\0&0.1&1\end{smallmatrix}\right)$, five entries\\
+2.1 & $a=(1+\varepsilon,1-\varepsilon)$, $b=(1,1)$ & north-west corner & $\varepsilon\ge0$: $\left(\begin{smallmatrix}1&\varepsilon\\0&1-\varepsilon\end{smallmatrix}\right)$; \quad $\varepsilon<0$: $\left(\begin{smallmatrix}1+\varepsilon&0\\-\varepsilon&1\end{smallmatrix}\right)$\\
+2.2 & $a=(1+\varepsilon,1+\eta,1-\varepsilon-\eta)$, $b=(1,1,1)$ & north-west corner & (i) $\varepsilon,\eta>0$: $\left(\begin{smallmatrix}1&\varepsilon&0\\0&1-\varepsilon&\varepsilon+\eta\\0&0&1-\varepsilon-\eta\end{smallmatrix}\right)$\\
+2.2 (ii) & $\varepsilon<0<\eta$ & case (ii) splits on the sign of $\varepsilon+\eta$ & $\varepsilon+\eta\ge0$: $\left(\begin{smallmatrix}1+\varepsilon&0&0\\-\varepsilon&1&\varepsilon+\eta\\0&0&1-\varepsilon-\eta\end{smallmatrix}\right)$\\
+& & & $\varepsilon+\eta<0$: $\left(\begin{smallmatrix}1+\varepsilon&0&0\\-\varepsilon&1+\varepsilon+\eta&0\\0&-\varepsilon-\eta&1\end{smallmatrix}\right)$\\
+\bottomrule
+\end{tabularx}
+\vspace{1mm}
+
+\raggedright\footnotesize
+\textbf{Check every answer}: rows sum to $a$, columns to $b$, all entries $\ge0$, at most $n+m-1$ of them non-zero.
+\end{frame}
+
+\begin{frame}{Exercise sheet 2 at a glance (2/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.0cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+3 & couplings of $\delta_x,\delta_y$; of $\delta_x,\frac12(\delta_y+\delta_z)$; masses differ & a Dirac marginal forces all mass onto one row & only $\delta_{(x,y)}$; only $\frac12\delta_{(x,y)}+\frac12\delta_{(x,z)}$; none: $\pi(X\times Y)$ must equal both masses\\
+4a,c & $\alpha_t=(P_t)\push\pi$, $P_t(x,y)=(1-t)x+ty$ & push-forward of a discrete $\pi$ & $\alpha_t=\sum_{i,j}P_{ij}\,\delta_{(1-t)x_i+ty_j}$; $t=0,1$ give $\alpha_0,\alpha_1$\\
+4b & number of atoms & one atom per non-zero $P_{ij}$ (some may merge) & $\le\#\{P_{ij}>0\}\le nm$; a vertex plan gives $\le n+m-1$\\
+4d & exactly $n$ atoms for all $t$ & an optimal permutation plan, and paths that never meet & e.g.\ equal weights (Birkhoff--von Neumann), distinct points, cost $|x-y|^2$. Example: $\{0,1\}\to\{2,3\}$, $\alpha_t=\frac12\delta_{2t}+\frac12\delta_{1+2t}$\\
+5 & forbidden pairs ($C_{ij}=+\infty$), equal weights & $nP$ is bistochastic: write it with Birkhoff--von Neumann & a finite-cost coupling exists $\iff$ some permutation uses only allowed pairs; $2\times2$: the diagonal or the anti-diagonal is finite\\
+\bottomrule
+\end{tabularx}
+\vspace{1mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~4d, why paths never meet} (cost $|x-y|^2$): optimality gives $\ip{x_i-x_j}{y_{\sigma(i)}-y_{\sigma(j)}}\ge0$, while a meeting at time $t\in\,]0,1[$ gives $(1-t)(x_i-x_j)=-t(y_{\sigma(i)}-y_{\sigma(j)})$, so the same product equals $-\frac{1-t}t\|x_i-x_j\|^2<0$.
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Computing a plan}
+\begin{itemize}
+\item Write the table: rows $=$ sources (sum $a_i$), columns $=$ targets (sum $b_j$).
+\item \textbf{On the line, convex cost}: sort, then north-west corner. No linear program needed.
+\item Cost of a plan: $\ip CP=\sum_{ij}C_{ij}P_{ij}$.
+\item Push-forward of a discrete plan: $f\push\pi=\sum P_{ij}\delta_{f(x_i,y_j)}$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Proving things}
+\begin{itemize}
+\item Existence: nonempty ($\alpha\otimes\beta$), compact, continuous cost.
+\item Monge $=$ Kantorovich for $n$ to $n$ with equal weights: Birkhoff--von Neumann.
+\item Not extreme: find $Q\neq R$ in the set with $P=\frac12(Q+R)$ ($\pm\varepsilon$ on a cycle).
+\end{itemize}
+\end{block}
+\begin{alertblock}{Sanity checks}
+Row and column sums; $P\ge0$; at most $n+m-1$ non-zero entries for a vertex; total masses equal, otherwise no coupling.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item Kantorovich: $\min\{\ip CP: P\ge0,\ P\1=a,\ P^\top\1=b\}$. Mass can be split; the problem is symmetric.
+\item Always a solution: $\U(a,b)$ is a nonempty compact polytope ($ab^\top$ is in it).
+\item A linear program: an optimal vertex exists, with at most $n+m-1$ non-zero entries.
+\item Birkhoff--von Neumann: $\Ext(\Bn)=\Pn$, so for $n$ to $n$ with equal weights, Monge $=$ Kantorovich.
+\item On the line with a convex cost: the north-west corner (monotone) plan is optimal.
+\item General measures: couplings $\pi$ with marginals $\alpha,\beta$; existence by compactness.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next lecture: the Wasserstein distance}
+Kantorovich with $c=d^p$ gives a true distance $W_p$ between probability measures. Lecture 3 studies it: metric properties, weak convergence, geodesics (McCann interpolation) and barycenters.
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: why an optimal vertex has few non-zero entries}
+\textbf{Claim.} If $\min\{\ip cz: z\ge0,\ Az=b\}$ has a solution, it has one with at most $\rank(A)$ non-zero entries.
+
+\vspace{1.5mm}
+\textbf{Sketch.} Take an optimal $z$ with the fewest non-zero entries, $S=\{k:z_k>0\}$.
+\begin{itemize}
+\item If the columns $(A_k)_{k\in S}$ were linearly dependent, there would be $w\neq0$ supported on $S$ with $Aw=0$.
+\item Then $z\pm tw$ stays feasible for small $t$; optimality forces $\ip cw=0$, so all $z+tw$ are optimal.
+\item Increase $t$ until one entry of $z+tw$ hits $0$: an optimal point with fewer non-zero entries. Contradiction.
+\end{itemize}
+So the columns on $S$ are independent: $|S|\le\rank(A)$.
+
+\vspace{1.5mm}
+\textbf{For transport}: $\rank(A)=n+m-1$. The vector $(\1_n,-\1_m)$ is orthogonal to the range of $A$ (row sums minus column sums of any $P$ is $0$), so $\rank(A)\le n+m-1$; the bipartite graph being connected, there is no other relation.
+\end{frame}
+
+\begin{frame}{Appendix: why the north-west plan is optimal on the line}
+\textbf{Exchange step.} Suppose a plan ships mass from $x_i$ to $y_l$ and from $x_k$ to $y_j$ with $x_i<x_k$ and $y_j<y_l$ (two crossing shipments). Move an amount $\varepsilon$ (the smaller of the two) to the uncrossed pairs $(x_i,y_j)$ and $(x_k,y_l)$: marginals unchanged, and the cost changes by
+\[
+\varepsilon\Big[h(x_i-y_j)+h(x_k-y_l)-h(x_i-y_l)-h(x_k-y_j)\Big]\ \le\ 0 ,
+\]
+\where{the bracket is $\le0$ because $h$ is convex: $x_i-y_j$ and $x_k-y_l$ lie between $x_i-y_l$ and $x_k-y_j$, with the same sum (Lecture 1).}
+
+\vspace{1.5mm}
+\textbf{Conclusion.} Repeating this, any plan can be turned into one without crossing shipments, at no extra cost. The only coupling without crossings is the monotone one, which the north-west corner rule builds. Hence it is optimal.
+
+\vspace{1.5mm}
+{\footnotesize\color{black!65}This ``no crossing'' property is $c$-cyclical monotonicity in the simplest case; it describes optimal plans in general (Lectures 3 and 4).\par}
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\small
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+$a\in\R_+^n$, $b\in\R_+^m$ & weights of $\alpha$ and $\beta$ & $\Bn$ & bistochastic $n\times n$ matrices\\
+$C_{ij}=c(x_i,y_j)$ & cost matrix & $\Pn$ & permutation matrices\\
+$P\in\U(a,b)$ & coupling matrix (plan) & $\Ext(\mathcal C)$ & extreme points of $\mathcal C$\\
+$\1_n$ & vector of ones in $\R^n$ & $\Prob(X)$ & probability measures on $X$\\
+$\ip CP$ & $\sum_{ij}C_{ij}P_{ij}$ & $\pi\in\U(\alpha,\beta)$ & coupling of general measures\\
+$ab^\top=a\otimes b$ & independent coupling & $P_1,P_2$ & projections $(x,y)\mapsto x$, $\mapsto y$\\
+$L_C(a,b)$, $L_c(\alpha,\beta)$ & optimal cost & $(\Id,T)\push\alpha$ & Monge coupling of a map $T$\\
+$A(P)$ & $(P\1_m,P^\top\1_n)$ & $\rightharpoonup$ & weak convergence\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\end{document}
