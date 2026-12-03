@@ -1,0 +1,761 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 4 (21 October 2026, J. Delon): duality.
+%  Study deck built from the handwritten notes of the lecture
+%  and from the exercise sheet "Wasserstein distances and duality".
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+% ---------- macros of this lecture ----------
+\newcommand{\Lc}{\mathcal{L}_c}
+\newcommand{\LC}{\mathrm{L}_C}
+\newcommand{\Cpl}{\mathcal{U}}
+\newcommand{\cb}{\bar c}
+\newcommand{\Lip}{\mathrm{Lip}}
+\newcommand{\JS}{\mathrm{JS}}
+
+\title[Lecture 4: duality]{Lecture 4: duality}
+\subtitle{Prices that certify a plan: $c$-transforms, Brenier's proof,\\semi-discrete transport, $W_1$ and GANs}
+\author[OT for ML, MVA]{Study deck for the lecture of Julie Delon (21 October 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built from the handwritten notes of the lecture and the exercise sheet ``Wasserstein distances and duality''}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Prices}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+Kantorovich's problem is a linear program, so it has a \textbf{dual}: instead of choosing a plan, choose prices $f(x)$ to load mass at $x$ and $g(y)$ to unload it at $y$, never above the cost $c(x,y)$. The best prices give the same value as the best plan, and they show where the plan may move mass. The best $g$ for a given $f$ is the \textbf{$c$-transform}. Three consequences: the proof of Brenier's theorem, semi-discrete transport (a finite-dimensional concave problem with Laguerre cells), and $W_1$ as a maximum over 1-Lipschitz functions, the loss of Wasserstein GANs.
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+\item \textbf{Prices}: the discrete dual.
+\item \textbf{Duality} for general measures.
+\item \textbf{$c$-transforms}: the best response to a price.
+\item \textbf{Brenier's theorem}, proved by duality.
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item \textbf{Semi-discrete} transport and quantization.
+\item \textbf{$W_1$ and GANs}.
+\item \textbf{Wrap-up}: the exercise sheet in tables.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{How do you know that a plan is optimal?}
+\sofar{Kantorovich's problem (Lectures 2 and 3): $\LC(a,b)=\min\{\ip CP:\ P\in\Cpl(a,b)\}$, a linear program.}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\textbf{A shipping company} offers to do the transport. It charges
+\begin{itemize}
+\item $f_i$ to load one unit of mass at $x_i$,
+\item $g_j$ to unload one unit at $y_j$.
+\end{itemize}
+The client would ship alone if $f_i+g_j>C_{ij}$. So the company must respect
+\[
+f_i+g_j\le C_{ij}\quad\text{for all }i,j,
+\]
+\where{$C_{ij}=c(x_i,y_j)$ is the cost of moving one unit from $x_i$ to $y_j$.}
+
+and it maximises its revenue $\sum_if_ia_i+\sum_jg_jb_j$.
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\fill[bleu] (0,0) circle (1.3mm) node[left=1.5mm]{$x_i$};
+\fill[rouge] (3,0) circle (1.3mm) node[right=1.5mm]{$y_j$};
+\draw[-{Stealth[length=1.6mm]},thick,black!60,shorten >=1.6mm,shorten <=1.6mm] (0,0) -- node[above]{own cost $C_{ij}$} (3,0);
+\draw[bleu,thick,-{Stealth[length=1.3mm]}] (0,-0.25) -- (0,-0.85) node[below]{load: $f_i$};
+\draw[rouge,thick,-{Stealth[length=1.3mm]}] (3,-0.85) -- (3,-0.25);
+\node[rouge,below] at (3,-0.85) {unload: $g_j$};
+\end{tikzpicture}
+
+\vspace{2mm}
+{\footnotesize the company's price $f_i+g_j$ must never beat the client's own cost $C_{ij}$\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\textbf{Strong duality}: the company's best revenue equals the client's least cost. A pair of prices with that revenue \emph{proves} that a plan is optimal.
+\end{frame}
+
+\begin{frame}{The discrete dual problem}
+\begin{block}{Theorem (strong duality, discrete)}
+\[
+\LC(a,b)=\min_{P\in\Cpl(a,b)}\ip CP\ =\ \max_{(f,g)\in\R^n\times\R^m,\ f\oplus g\le C}\ \ip fa+\ip gb ,
+\]
+\where{$\Cpl(a,b)=\{P\in\R_+^{n\times m}:P\1_m=a,\ P^\top\1_n=b\}$ are the couplings, and $f\oplus g\le C$ means $f_i+g_j\le C_{ij}$ for all $i,j$.}
+\end{block}
+\textbf{Where it comes from} (method for any dual): write each equality constraint as a max over multipliers,
+\[
+\max_{f,g}\ \ip f{a-P\1_m}+\ip g{b-P^\top\1_n}=0\text{ if }P\in\Cpl(a,b),\ +\infty\text{ otherwise.}
+\]
+So $\LC=\min_{P\ge0}\max_{f,g}\big(\ip CP+\ip f{a-P\1}+\ip g{b-P^\top\1}\big)$. \textbf{Swap} min and max (allowed for a feasible linear program):
+\[
+\LC=\max_{f,g}\ \ip fa+\ip gb+\underbrace{\min_{P\ge0}\ip{C-f\oplus g}P}_{0\text{ if }f\oplus g\le C,\ -\infty\text{ otherwise}} .
+\]
+\end{frame}
+
+\begin{frame}{Complementary slackness: where the plan may move mass}
+\textbf{Weak duality in one line.} For a coupling $P$ and admissible prices $(f,g)$:
+\[
+\ip CP-\big(\ip fa+\ip gb\big)=\sum_{i,j}\big(C_{ij}-f_i-g_j\big)P_{ij}\ \ge\ 0 .
+\]
+\where{we used $\sum_jP_{ij}=a_i$, $\sum_iP_{ij}=b_j$; each term is $\ge0$.}
+\begin{block}{Complementary slackness}
+At the optimum the sum is $0$, so every term is $0$: \quad $P_{ij}>0\ \Rightarrow\ f_i+g_j=C_{ij}$.\\
+The optimal plan only uses routes where the dual constraint is \textbf{tight}.
+\end{block}
+\begin{exampleblock}{Example: a certificate}
+$a=b=(\frac12,\frac12)$, $C=\big(\begin{smallmatrix}1&3\\2&5\end{smallmatrix}\big)$. Plan $P=\big(\begin{smallmatrix}0&1/2\\1/2&0\end{smallmatrix}\big)$: cost $\frac32+1=\frac52$.\\
+Prices $f=(0,1)$, $g=(1,3)$: $f\oplus g=\big(\begin{smallmatrix}1&3\\2&4\end{smallmatrix}\big)\le C$, revenue $\frac12(0+1)+\frac12(1+3)=\frac52$.\\
+Same value: \textbf{both are optimal}. The used routes $(1,2)$ and $(2,1)$ are tight.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{What the prices measure}
+\begin{itemize}
+\item \textbf{Only differences matter.} $(f+t\1,\ g-t\1)$ has the same revenue, since $\sum_ia_i=\sum_jb_j=1$. Fix one price, e.g.\ $f_1=0$.
+\item \textbf{Convex in the weights.} $(a,b)\mapsto\LC(a,b)$ is a maximum of linear functions of $(a,b)$ (the admissible prices do not depend on $a,b$): it is \textbf{convex}.
+\item \textbf{Concave in the cost.} $C\mapsto\LC(a,b)$ is a minimum of linear functions of $C$: it is \textbf{concave}.
+\item \textbf{Prices are gradients.} The optimal $f$ is a (sub)gradient of $a\mapsto\LC(a,b)$, and $g$ of $b\mapsto\LC(a,b)$. This is how one differentiates a transport loss in learning.
+\end{itemize}
+\vspace{1mm}
+\begin{alertblock}{Trap}
+Optimal prices are not unique in general. In the example above, $f=(0,2-s)$, $g=(s,3)$ is optimal for every $s\in[0,1]$.
+\end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{Duality}
+% ============================================================
+
+\begin{frame}{Kantorovich duality for general measures}
+Prices become functions: $f$ on $X$, $g$ on $Y$.
+\begin{block}{Theorem (Kantorovich duality)}
+For $X,Y$ compact and $c$ continuous,
+\[
+\Lc(\alpha,\beta)=\min_{\pi\in\Cpl(\alpha,\beta)}\int c\,d\pi=\max_{f\oplus g\le c}\ \int_X f\,d\alpha+\int_Y g\,d\beta ,
+\]
+\where{$\Cpl(\alpha,\beta)$ are the couplings (joint laws with marginals $\alpha$, $\beta$), $f,g$ are continuous, and $f\oplus g\le c$ means $f(x)+g(y)\le c(x,y)$ for all $x,y$. Optimal $f,g$ are the \textbf{Kantorovich potentials}.}
+\end{block}
+\begin{itemize}
+\item \textbf{Weak duality}: $\int c\,d\pi-\int f\,d\alpha-\int g\,d\beta=\int\big(c(x,y)-f(x)-g(y)\big)\,d\pi(x,y)\ge0$.
+\item \textbf{Complementary slackness}: for optimal $\pi$ and $(f,g)$,
+\(
+\operatorname{supp}\pi\subset\{(x,y):\ f(x)+g(y)=c(x,y)\}.
+\)
+\item \textbf{Discrete measures}: $\int f\,d\alpha=\sum_if(x_i)a_i$, and we recover the previous slides.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The running example}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\begin{exampleblock}{Running example: an interval onto two points}
+\[
+\alpha=\Unif[0,1],\quad \beta=\tfrac13\delta_0+\tfrac23\delta_1,\quad c(x,y)=|x-y|^2 .
+\]
+\textbf{Known plan} (Lecture 1, sort): the left third goes to $0$, the rest to $1$:
+\[
+T(x)=\begin{cases}0,&x<\frac13\\1,&x>\frac13\end{cases},
+\qquad
+\int_0^1|x-T(x)|^2dx=\tfrac19 .
+\]
+\end{exampleblock}
+\end{column}
+\begin{column}{0.41\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=33mm,y=10mm]
+\fill[bleu!20] (0,0) rectangle (1,0.5);
+\draw[bleu,thick] (0,0) rectangle (1,0.5);
+\node[bleu] at (0.66,0.25) {$\alpha$};
+\draw[black!40] (-0.12,0) -- (1.12,0);
+\draw[densely dashed] (1/3,0) -- (1/3,0.75);
+\node[above] at (1/3,0.75) {$\frac13$};
+\draw[very thick,rouge,-{Stealth[length=1.5mm]}] (0,0) -- (0,-0.8);
+\draw[very thick,rouge,-{Stealth[length=1.5mm]}] (1,0) -- (1,-1.5);
+\node[rouge,anchor=west] at (0.02,-0.6) {mass $\frac13$ at $0$};
+\node[rouge,anchor=east] at (0.98,-1.3) {mass $\frac23$ at $1$};
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (0.2,0.55) to[bend right=40] (0.03,0.55);
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (0.55,0.55) to[bend left=30] (0.97,0.55);
+\end{tikzpicture}
+
+{\footnotesize $\beta$ is drawn downwards\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\textbf{Question}: which prices $f$ on $[0,1]$ and $g$ on $\{0,1\}$ certify this plan?\\
+\textbf{Answer} (found in the next sections): $g(0)=0$, $g(1)=\tfrac13$, $f(x)=\min\big(x^2,\,(x-1)^2-\tfrac13\big)$.\\
+Revenue: $\int f\,d\alpha+\tfrac13 g(0)+\tfrac23 g(1)=-\tfrac19+\tfrac29=\tfrac19$, the cost of the plan. \checkmark
+\end{frame}
+
+% ============================================================
+\section{c-transforms}
+% ============================================================
+
+\begin{frame}{The $c$-transform: the best response to a price}
+\textbf{Fix $f$.} The best $g$ is the largest one that respects $g(y)\le c(x,y)-f(x)$ for every $x$:
+\begin{block}{Definition}
+\[
+f^c(y)=\inf_{x\in X}\ c(x,y)-f(x),\qquad
+g^{\cb}(x)=\inf_{y\in Y}\ c(x,y)-g(y).
+\]
+\where{$f^c$, the $c$-transform of $f$, is a function on $Y$; $g^{\cb}$, the $\cb$-transform of $g$, a function on $X$. For a symmetric $c$ they coincide.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\textbf{Picture}: $g^{\cb}$ is the \textbf{lower envelope} of the curves $x\mapsto c(x,y)-g(y)$, one per $y$ (here $y=0$ in blue, $y=1$ in red).
+
+\vspace{1mm}
+It plays the role of the Legendre transform, with $c$ in place of $-\ip xy$.
+
+\vspace{1mm}
+\runex: $g(0)=0$, $g(1)=\frac13$ give $g^{\cb}(x)=\min\big(x^2,(x-1)^2-\frac13\big)$: the price $f$ of the previous slide.
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=45mm,y=22mm]
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (1.1,0) node[right]{$x$};
+\draw[-{Stealth[length=1.3mm]}] (0,-0.45) -- (0,1.05);
+\draw[thick,bleu!45,domain=0:1,samples=40] plot (\x,{\x*\x});
+\draw[thick,rouge!45,domain=0:1,samples=40] plot (\x,{(\x-1)*(\x-1)-1/3});
+\draw[very thick,vert!70!black,domain=0:1/3,samples=20] plot (\x,{\x*\x});
+\draw[very thick,vert!70!black,domain=1/3:1,samples=30] plot (\x,{(\x-1)*(\x-1)-1/3});
+\draw[densely dashed] (1/3,-0.45) -- (1/3,0.9) node[above]{$\frac13$};
+\node[bleu,anchor=west] at (0.86,0.7) {$y=0$};
+\node[rouge,anchor=west] at (0.03,0.82) {$y=1$};
+\node[vert!70!black,anchor=north] at (0.75,-0.32) {$g^{\cb}$};
+\node[below] at (1,0) {1};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{One potential is enough}
+\textbf{Improve any admissible pair} by alternating the two transforms:
+\[
+(f,g)\ \longrightarrow\ (f,\,f^c)\ \longrightarrow\ (f^{c\cb},\,f^c).
+\]
+\where{$f^c\ge g$ (it is the largest admissible $g$) and $f^{c\cb}\ge f$; each step keeps $f\oplus g\le c$ and can only raise the revenue $\int f\,d\alpha+\int g\,d\beta$.}
+\vspace{1mm}
+\begin{block}{Consequences}
+\begin{itemize}
+\item \textbf{Semi-dual}: $\displaystyle\Lc(\alpha,\beta)=\max_f\ \int f\,d\alpha+\int f^c\,d\beta$, a problem in one function only.
+\item We may look for optimal potentials among the pairs $(f^{c\cb},f^c)$.
+\end{itemize}
+\end{block}
+\begin{block}{Definition ($c$-concave)}
+A function of the form $\psi=f^c$ is called \textbf{$c$-concave}; one of the form $\varphi=g^{\cb}$ is \textbf{$\cb$-concave}. Optimal potentials can be taken of this form.
+\end{block}
+\end{frame}
+
+\begin{frame}{The algebra of $c$-transforms (Exercise 3)}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Proposition}
+\begin{enumerate}
+\item[(i)] $f\le f'\ \Rightarrow\ f^c\ge f'^c$;
+\item[(ii)] $f^{c\cb}\ge f$;
+\item[(iii)] $g^{\cb c}\ge g$;
+\item[(iv)] $f^{c\cb c}=f^c$.
+\end{enumerate}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Proofs.}
+(i) $c(x,y)-f(x)\ge c(x,y)-f'(x)$; take the inf over $x$.
+
+\vspace{1mm}
+(ii) $f^c(y)\le c(x,y)-f(x)$ (choose $x'=x$ in the inf), so $c(x,y)-f^c(y)\ge f(x)$; take the inf over $y$.
+
+\vspace{1mm}
+(iii) Same proof. \ (iv) (iii) with $g=f^c$ gives $\ge$; (i) applied to (ii) gives $\le$.
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{alertblock}{Failure of alternate optimisation}
+By (iv), after one round $(f^{c\cb},f^c)$ is a fixed point: transforming again changes nothing, even if the pair is \textbf{not optimal}. Hard $c$-transforms are not an algorithm. A smoothed version (a soft minimum instead of the min) is one: \textbf{Sinkhorn's algorithm} (Lecture 7).
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{$c$-transforms inherit the regularity of the cost}
+\begin{block}{Proposition}
+If $y\mapsto c(x,y)$ is $L$-Lipschitz for every $x$, then $f^c$ is $L$-Lipschitz (for any $f$ with $f^c$ finite).
+\end{block}
+\textbf{Lemma.} An infimum of $L$-Lipschitz functions $(h_x)_x$ is $L$-Lipschitz (when finite).
+
+\textbf{Proof.} $h_x(y)\le h_x(y')+L\|y-y'\|$ for all $x$. Take the inf over $x$ on both sides:
+\[
+\inf_xh_x(y)\le\inf_xh_x(y')+L\|y-y'\| .
+\]
+Exchange $y$ and $y'$. \quad Then apply it to $h_x(y)=c(x,y)-f(x)$, whose inf is $f^c(y)$.
+
+\vspace{2mm}
+\begin{itemize}
+\item We get regularity of the potentials \textbf{for free}, whatever $f$ was.
+\item \textbf{Important for $W_1$}: with $c=d$ (a distance), $y\mapsto d(x,y)$ is 1-Lipschitz, so every $f^c$ is 1-Lipschitz.
+\end{itemize}
+\vspace{1mm}
+{\footnotesize\color{rouge}\textbf{Trap:} the regularity needed is in the variable of $f^c$, here $y$. (One annotation of the notes says ``in $x$''; the handwritten proof uses $y$.)\par}
+\end{frame}
+
+% ============================================================
+\section{Brenier}
+% ============================================================
+
+\begin{frame}{Quadratic cost: the $c$-transform is a Legendre transform}
+\textbf{Simplify the cost.} $\|x-y\|^2=\|x\|^2+\|y\|^2-2\ip xy$, and the first two terms do not depend on the plan (Lecture 1, Ex.~9). So use
+\(
+c(x,y)=-\ip xy .
+\)
+\begin{block}{$c$-transform $=$ Legendre transform, up to signs}
+\[
+f^c(y)=\inf_x\big(-\ip xy-f(x)\big)=-\sup_x\big(\ip xy+f(x)\big)=-(-f)^*(y),
+\]
+\where{$\varphi^*(y)=\sup_x\ip xy-\varphi(x)$ is the Legendre--Fenchel transform of $\varphi$; it is always convex.}
+\end{block}
+\begin{itemize}
+\item Set $\varphi=-f$. For a $\cb$-concave $f=g^{\cb}=\inf_y(-\ip xy-g(y))$, $f$ is an infimum of affine functions, so \textbf{$\varphi$ is convex}.
+\item The dual constraint for the pair $(f,f^c)$ becomes \textbf{Fenchel--Young}:
+\[
+f(x)+f^c(y)\le-\ip xy\iff\varphi(x)+\varphi^*(y)\ge\ip xy .
+\]
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The proof of Brenier's theorem}
+\textbf{Setting}: $c=\|x-y\|^2$ (or $-\ip xy$), compact supports, $\alpha$ has a density. Take optimal potentials $(f,f^c)$ with $\varphi=-f$ convex.
+\begin{enumerate}
+\item \textbf{Slackness}: $\operatorname{supp}\pi\subset\{(x,y):\ \varphi(x)+\varphi^*(y)=\ip xy\}$ for every optimal $\pi$.
+\item \textbf{Equality in Fenchel--Young} $\iff y\in\partial\varphi(x)$. So $\operatorname{supp}\pi\subset$ graph of $\partial\varphi$.
+\item \textbf{$\varphi$ convex is differentiable almost everywhere}, and $\alpha$ has a density, so $\partial\varphi(x)=\{\nabla\varphi(x)\}$ for $\alpha$-almost every $x$.
+\end{enumerate}
+\vspace{-1mm}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\begin{block}{Conclusion}
+Every optimal plan is $\pi=(\mathrm{Id},\nabla\varphi)\push\alpha$: the optimal plan is unique and is a map, $T=\nabla\varphi$ with $\varphi$ convex.
+\end{block}
+\where{$\partial\varphi(x)=\{y:\varphi(z)\ge\varphi(x)+\ip y{z-x}\ \forall z\}$ is the subdifferential (slopes of supporting lines).}
+\end{column}
+\begin{column}{0.38\textwidth}
+\begin{exampleblock}{Running example}
+$\varphi=\frac{x^2-f}2=\max(0,x-\frac13)$, convex; $\varphi'=T$. At the kink, $\partial\varphi(\frac13)=[0,1]$, but $\alpha(\{\frac13\})=0$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Semi-discrete}
+% ============================================================
+
+\begin{frame}{Semi-discrete transport: a finite-dimensional dual}
+\textbf{Setting}: $\alpha$ has a density, $\beta=\sum_{j=1}^mb_j\delta_{y_j}$. The dual only sees the $m$ numbers $v_j=g(y_j)$, and the best $f$ is $g^{\cb}$:
+\begin{block}{Semi-discrete dual}
+\[
+\Lc(\alpha,\beta)=\max_{v\in\R^m}\ \mathcal E(v)=\int\varphi_v\,d\alpha+\ip bv,
+\qquad
+\varphi_v(x)=\min_{1\le j\le m}\ c(x,y_j)-v_j ,
+\]
+\where{$\varphi_v$ is the discrete $\cb$-transform of $v$; $v_j$ is a ``bonus'' attached to the point $y_j$.}
+\end{block}
+\begin{itemize}
+\item An optimisation over functions has become an optimisation over a vector $v\in\R^m$.
+\item $\mathcal E$ is \textbf{concave} ($\varphi_v$ is a minimum of affine functions of $v$), and $\mathcal E(v+t\1)=\mathcal E(v)$.
+\end{itemize}
+\vspace{1mm}
+\begin{exampleblock}{Running example}
+$\varphi_v(x)=\min\big(x^2-v_1,\,(x-1)^2-v_2\big)$. At $v=(0,\frac13)$: $\mathcal E=\big(\frac1{81}-\frac{10}{81}\big)+\frac23\cdot\frac13=\frac19=W_2^2$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Laguerre cells}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{block}{Definition}
+\[
+L_j(v)=\{x:\ c(x,y_j)-v_j\le c(x,y_k)-v_k\ \ \forall k\}.
+\]
+\where{the points $x$ whose cheapest destination, bonus included, is $y_j$.}
+\end{block}
+\begin{itemize}
+\item The cells cover the space. $L_j(v)$ is the set of points sent to $y_j$: the optimal map is $T=y_j$ on $L_j(v^\star)$.
+\item $v=0$: Voronoi cells (nearest point).
+\item Raising $v_j$ enlarges the cell of $y_j$.
+\item $c=\|x-y\|^2$: the $\|x\|^2$ cancel, the conditions are linear in $x$: \textbf{polyhedral} cells (a power diagram).
+\end{itemize}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=7mm,y=7mm]
+\draw[bleu,fill=bleu!8] (0,0) rectangle (4,2);
+\draw[thick,vert!70!black] (2,0) -- (2,2);
+\fill[rouge] (1,1) circle (1.1mm) node[below=1mm]{$y_1$};
+\fill[rouge] (3,1) circle (1.1mm) node[below=1mm]{$y_2$};
+\node[above] at (2,2) {$v=0$: Voronoi};
+\begin{scope}[yshift=-30mm]
+\draw[bleu,fill=bleu!8] (0,0) rectangle (4,2);
+\draw[thick,vert!70!black] (1.5,0) -- (1.5,2);
+\draw[densely dotted] (2,0) -- (2,2);
+\fill[rouge] (1,1) circle (1.1mm) node[below=1mm]{$y_1$};
+\fill[rouge] (3,1) circle (1.1mm) node[below=1mm]{$y_2$};
+\draw[-{Stealth[length=1.2mm]},thick] (2,1.6) -- (1.55,1.6);
+\node[above] at (2,2) {$v_2-v_1=2$: wall moves};
+\end{scope}
+\end{tikzpicture}
+
+{\footnotesize $c=\|x-y\|^2$, $y_1=(1,1)$, $y_2=(3,1)$: the wall is at $x_1=2-\frac{v_2-v_1}4$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Solving it: the gradient is a mass mismatch}
+\begin{block}{Gradient of the semi-discrete dual}
+\[
+\frac{\partial\mathcal E}{\partial v_j}(v)=b_j-\alpha\big(L_j(v)\big),
+\]
+\where{$b_j$ is the mass that $y_j$ must receive and $\alpha(L_j(v))$ the mass its cell holds now.}
+\end{block}
+\begin{itemize}
+\item \textbf{Optimality}: $\alpha(L_j(v^\star))=b_j$ for all $j$: each cell holds exactly the mass of its point.
+\item \textbf{Gradient ascent}: $v_j\leftarrow v_j+\tau\big(b_j-\alpha(L_j(v))\big)$. A cell with too little mass gets a larger bonus and grows.
+\item \textbf{Stochastic version}: draw $x\sim\alpha$, find its cell $j(x)$, use $b-e_{j(x)}$ as an unbiased gradient.
+\end{itemize}
+\begin{exampleblock}{Running example: one step}
+The wall between the two cells is at $x^\star=\frac{1+v_1-v_2}2$. From $v=0$: cells $[0,\frac12]$, $[\frac12,1]$, gradient $(\frac13-\frac12,\frac23-\frac12)=(-\frac16,\frac16)$. With $\tau=1$: $v=(-\frac16,\frac16)$, wall at $\frac13$, masses $(\frac13,\frac23)$: optimal.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Quantization: choose the points too}
+\textbf{Problem}: summarise $\alpha$ by $m$ points, $\min_{y_1,\dots,y_m,\ b}\ W_2^2\big(\alpha,\sum_jb_j\delta_{y_j}\big)$.
+\begin{itemize}
+\item \textbf{Free weights}: each $x$ goes to its nearest point. The cells are Voronoi ($v=0$), $b_j=\alpha(V_j)$, and the cost is $\int\min_j\|x-y_j\|^2\,d\alpha(x)$.
+\item \textbf{Free positions}: at the optimum, each $y_j$ is the centre of mass of its cell.
+\item \textbf{Lloyd's algorithm} ($k$-means): alternate ``Voronoi cells'' and ``move each $y_j$ to the centroid of its cell''. The energy decreases, but the problem is not convex: it can stop at a bad configuration.
+\end{itemize}
+\begin{exampleblock}{Running example}
+$\alpha=\Unif[0,1]$ with $y=(0,1)$ and free weights: wall at $\frac12$, $b=(\frac12,\frac12)$, cost $2\int_0^{1/2}x^2dx=\frac1{12}$.
+Lloyd moves the points to the centroids $\frac14,\frac34$: cost $\frac1{48}$, the optimal 2-point quantization (Lecture 1, Ex.~3: $\frac1{12n^2}$ with $n=2$).
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{W1 and GANs}
+% ============================================================
+
+\begin{frame}{$W_1$: one 1-Lipschitz price (Kantorovich--Rubinstein)}
+\textbf{Cost} $c=d$, a distance. By the regularity slide, every $f^c$ is 1-Lipschitz.
+\begin{block}{Proposition}
+$f$ is $c$-concave $\iff$ $\Lip(f)\le1$, and then $f^c=-f$.
+\end{block}
+\textbf{Why $f^c=-f$}: $f(y)-f(x)\le d(x,y)$ gives $d(x,y)-f(x)\ge-f(y)$, with equality at $x=y$.
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{block}{Theorem (Kantorovich--Rubinstein)}
+\[
+W_1(\alpha,\beta)=\max_{\Lip(f)\le1}\ \int f\,d\alpha-\int f\,d\beta ,
+\]
+\where{$\Lip(f)\le1$ means $|f(x)-f(y)|\le d(x,y)$ for all $x,y$.}
+\end{block}
+\begin{exampleblock}{Running example}
+$f(x)=-|x-\frac13|$: $\int f\,d\alpha-\int f\,d\beta=-\frac5{18}+\frac59=\frac5{18}=W_1$.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=40mm,y=22mm]
+\fill[bleu!15] (0,-0.75) rectangle (1,-0.65);
+\draw[-{Stealth[length=1.3mm]}] (-0.05,0) -- (1.1,0) node[right]{$x$};
+\draw[very thick,orange] (0,-1/3) -- (1/3,0) -- (1,-2/3);
+\node[orange,anchor=south] at (1/3,0.02) {$f$};
+\draw[very thick,rouge,-{Stealth[length=1.3mm]}] (0,-0.75) -- (0,-0.75+0.33);
+\draw[very thick,rouge,-{Stealth[length=1.3mm]}] (1,-0.75) -- (1,-0.75+0.6);
+\draw[-{Stealth[length=1.2mm]},thick,black!60] (0.28,-0.8) -- (0.05,-0.8);
+\draw[-{Stealth[length=1.2mm]},thick,black!60] (0.4,-0.8) -- (0.95,-0.8);
+\node[below] at (0,-0.82) {$0$}; \node[below] at (1,-0.82) {$1$};
+\node[below] at (1/3,-0.82) {$\frac13$};
+\end{tikzpicture}
+
+{\footnotesize slope $\pm1$, steepest where the mass moves: away from $\frac13$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{$W_1$ is a dual norm, like total variation}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Two norms on $\alpha-\beta$}
+\[
+\|\alpha-\beta\|_{\TV}=\sup_{\|f\|_\infty\le1}\int f\,d(\alpha-\beta)
+\]
+\[
+W_1(\alpha,\beta)=\sup_{\Lip(f)\le1}\int f\,d(\alpha-\beta)
+\]
+\where{$\|f\|_\infty=\sup_x|f(x)|$.}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item Same form, different test functions.
+\item Bounded test functions ignore distances: $\|\delta_x-\delta_y\|_{\TV}=2$.
+\item 1-Lipschitz test functions see them: $W_1(\delta_x,\delta_y)=d(x,y)$.
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{2mm}
+\begin{exampleblock}{Exercises 1 and 2: on a finite space they are comparable}
+With the 0/1 distance $d(x,y)=\1_{x\ne y}$: $W_p^p(\alpha,\beta)=\frac12\|\alpha-\beta\|_{\TV}$ for every $p\ge1$.\\
+With any distance on a finite set:
+\(
+\frac{d_{\min}}2\|\alpha-\beta\|_{\TV}\le W_1(\alpha,\beta)\le\frac{d_{\max}}2\|\alpha-\beta\|_{\TV} .
+\)
+\where{$d_{\min}$ and $d_{\max}$ are the smallest nonzero and the largest distance between points.}
+\end{exampleblock}
+{\footnotesize\color{black!65}On a finite space the two topologies coincide. On $\R^d$ they do not: $\delta_{1/n}\to\delta_0$ for $W_1$, never for TV.\par}
+\end{frame}
+
+\begin{frame}{Generative models: why not KL or Jensen--Shannon?}
+\textbf{Goal}: a generator $T_\theta$ pushes a noise $\zeta=\Gauss(0,I)$ onto the data: ${T_\theta}\push\zeta\approx\beta$.
+\begin{itemize}
+\item \textbf{Maximum likelihood} $=$ minimising $\KL(\text{data}\,|\,\text{model})$. It needs a model density, and ${T_\theta}\push\zeta$ often has none (low-dimensional support).
+\item \textbf{Classical GAN} $=$ Jensen--Shannon. When the supports do not meet, it is constant: \textbf{no gradient}.
+\end{itemize}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{exampleblock}{Example: $\alpha_t=\delta_t$, $\beta=\delta_0$}
+\[
+\JS(\delta_t,\delta_0)=\log2\ \ (t\ne0),\qquad W_1(\delta_t,\delta_0)=|t| .
+\]
+\where{$\JS(\alpha,\beta)=\frac12\KL(\alpha|m)+\frac12\KL(\beta|m)$ with $m=\frac{\alpha+\beta}2$.}
+Moving $t$ towards $0$ does not change JS, but lowers $W_1$: $W_1$ tells the generator where to go.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=12mm,y=12mm]
+\draw[-{Stealth[length=1.3mm]}] (-1.5,0) -- (1.6,0) node[right]{$t$};
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,1.5);
+\draw[very thick,vert!70!black] (-1.4,1.4) -- (0,0) -- (1.4,1.4);
+\draw[very thick,rouge] (-1.4,0.69) -- (-0.04,0.69); \draw[very thick,rouge] (0.04,0.69) -- (1.4,0.69);
+\draw[rouge,fill=white] (0,0.69) circle (0.6mm); \fill[rouge] (0,0) circle (0.6mm);
+\node[vert!70!black,anchor=west] at (1.4,1.4) {$W_1$};
+\node[rouge,anchor=west] at (1.4,0.69) {JS};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Wasserstein GANs}
+\sofar{$W_1$ is a maximum over 1-Lipschitz functions (Kantorovich--Rubinstein).}
+\begin{block}{WGAN (Arjovsky et al., 2017)}
+\[
+\min_\theta\ W_1({T_\theta}\push\zeta,\beta)=\min_\theta\ \max_{\xi:\ \Lip(f_\xi)\le1}\ \E_{X\sim\beta}\big[f_\xi(X)\big]-\E_{Z\sim\zeta}\big[f_\xi(T_\theta(Z))\big],
+\]
+\where{$T_\theta$ is the generator (a network with weights $\theta$), $f_\xi$ the \textbf{critic} (a network with weights $\xi$), $\zeta=\Gauss(0,I)$ the noise.}
+\end{block}
+\begin{itemize}
+\item The critic approximates the \textbf{Kantorovich potential}. The expectations are replaced by averages over mini-batches.
+\item Training alternates: a few ascent steps on $\xi$, one descent step on $\theta$.
+\item The Lipschitz constraint in practice:
+\begin{itemize}
+\item \textbf{weight clipping} (original WGAN): keep each weight in $[-w,w]$;
+\item \textbf{gradient penalty} (WGAN-GP): add $\lambda\,\E\big(\|\nabla f_\xi\|-1\big)^2$ to the critic's loss.
+\end{itemize}
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{The exercise sheet at a glance}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.4cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1 & $0/1$ cost $d=\1_{x\ne y}$: show $W_p^p=\frac12\|\alpha-\beta\|_{\TV}$ & a plan pays the mass that moves, $1-\sum_iP_{ii}$; keep in place as much as possible: $P_{ii}=\min(a_i,b_i)$ & $W_p^p=1-\sum_i\min(a_i,b_i)=\frac12\sum_i|a_i-b_i|$ (use $\min(s,t)=\frac{s+t-|s-t|}2$); same for all $p$ since $d^p=d$\\
+2 & $\frac{d_{\min}}2\TV\le W_1\le\frac{d_{\max}}2\TV$ on a finite space & $d_{\min}\1_{x\ne y}\le d(x,y)\le d_{\max}\1_{x\ne y}$; integrate against a plan & lower bound: an optimal plan for $d$; upper bound: an optimal plan for $0/1$. Equivalent distances, so same topology\\
+3 & the four identities of $c$-transforms & (ii): choose $x'=x$ in the inner inf & (iv): (iii) with $g=f^c$ gives $\ge$; (i) applied to (ii) gives $\le$\\
+\bottomrule
+\end{tabularx}
+\vspace{2mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~1 by duality}: for the 0/1 distance, ``1-Lipschitz'' means values in an interval of length 1. Take $f=\1_{\{a_i>b_i\}}$: $\int f\,d(\alpha-\beta)=\sum_i(a_i-b_i)_+=\frac12\sum_i|a_i-b_i|$.\\
+\textbf{Convention}: $\|\alpha-\beta\|_{\TV}=\sum_i|a_i-b_i|$ (total mass of $|\alpha-\beta|$), as in Lecture 1.
+\end{frame}
+
+\begin{frame}{More practice (not on the sheet; answers checked)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+Question & Key idea & Answer\\
+\midrule
+$X=Y=\{0,1,2\}$, $c=|x-y|$, $f=(0,3,0)$: compute $f^c$, $f^{c\cb}$ & tabulate $c(x,y)-f(x)$, take column minima & $f^c=(-2,-3,-2)$, $f^{c\cb}=(2,3,2)\ge f$ (the smallest 1-Lipschitz function above $f$), $f^{c\cb c}=f^c$\\
+$\alpha=\frac12\delta_0+\frac12\delta_2$, $\beta=\frac14\delta_0+\frac12\delta_1+\frac14\delta_2$: $W_1$ & area between CDFs; a witness with slopes $\pm1$ & $W_1=\frac12$; $f=(0,-1,0)$ at $(0,1,2)$; plan: $\frac14$ from $0$ and $\frac14$ from $2$ to $1$\\
+$\Unif[0,1]\to\Unif[0,2]$, $c=|x-y|^2$: potentials & $T(x)=2x$; $g=f^c$ & $f=-x^2$, $g=\frac{y^2}2$; slack $2(x-\frac y2)^2$; revenue $=\frac13=W_2^2$\\
+$\Unif[t,1+t]$ vs $\Unif[0,1]$: JS and $W_1$ & on the overlap the log-ratio is 0 & $\JS=\min(t,1)\log2$ (flat for $t\ge1$), $W_1=t$\\
+4 points at the corners of $[0,2]\times[0,1]$, 2 codepoints & check Voronoi cells and centroids & $\{(0,\frac12),(2,\frac12)\}$: cost $\frac14$; $\{(1,0),(1,1)\}$: cost $1$; both are fixed points of Lloyd\\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Certifying and computing}
+\begin{itemize}
+\item \textbf{Prove a plan optimal}: find admissible prices with the same value (revenue $=$ cost).
+\item \textbf{Find prices from a plan}: solve $f_i+g_j=C_{ij}$ on the used routes (fix $f_1=0$), then check $\le$ elsewhere.
+\item \textbf{Best $g$ for $f$}: $g=f^c$, a lower envelope.
+\item \textbf{Semi-discrete}: write $\varphi_v$, find the walls, set cell masses $=b_j$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Recognising the structure}
+\begin{itemize}
+\item Quadratic cost: $c$-transform $\leftrightarrow$ Legendre; potential $\varphi$ convex; $T=\nabla\varphi$.
+\item $c=d$: potentials 1-Lipschitz, $g=-f$; $W_1=\max\int f\,d(\alpha-\beta)$.
+\item On the line, a $W_1$ witness has slope $\pm1$, sign of $C_\beta-C_\alpha$ (the CDFs).
+\end{itemize}
+\end{block}
+\begin{alertblock}{Traps}
+Prices are defined up to $(f+t,g-t)$. Alternating hard $c$-transforms stalls after one round.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item $\Lc(\alpha,\beta)=\max\{\int f\,d\alpha+\int g\,d\beta:\ f\oplus g\le c\}$; optimal plans live where $f\oplus g=c$.
+\item $f^c(y)=\inf_xc(x,y)-f(x)$; one potential is enough: $\Lc=\max_f\int f\,d\alpha+\int f^c\,d\beta$.
+\item Quadratic cost: $f^c$ is a Legendre transform; slackness $+$ convexity give Brenier, $T=\nabla\varphi$.
+\item Semi-discrete: $\max_v\int\min_j(c(x,y_j)-v_j)\,d\alpha+\ip bv$; Laguerre cells; gradient $b_j-\alpha(L_j(v))$.
+\item $W_1=\max_{\Lip(f)\le1}\int f\,d(\alpha-\beta)$: the critic of a Wasserstein GAN.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next lecture: sliced optimal transport}
+In dimension $d$ transport is expensive, on the line it is a sort. Sliced OT projects both measures on many directions, solves each 1D problem by sorting, and averages: a cheap distance for large point clouds.
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: transport against KL, and Gaussian mixtures}
+{\footnotesize\color{black!65}Syllabus topics of this lecture that do not appear in the handwritten notes.\par}
+\begin{itemize}
+\item \textbf{Maximum likelihood} minimises $-\frac1n\sum_i\log\rho_\theta(x_i)\to\KL(\text{data}\,|\,\text{model})+\text{const}$: finite only if the model has a density that charges the data.
+\item \textbf{Variational inference} uses the other direction, $\min_q\KL(q\,|\,\pi)$ ($\pi$ known up to a constant).
+\item \textbf{KL against $W_2$ on 1D Gaussians}: $W_2^2=(m_1-m_2)^2+(\sigma_1-\sigma_2)^2$, while
+\[
+\KL\big(\Gauss(m_1,\sigma_1^2)\,|\,\Gauss(m_2,\sigma_2^2)\big)=\log\tfrac{\sigma_2}{\sigma_1}+\tfrac{\sigma_1^2+(m_1-m_2)^2}{2\sigma_2^2}-\tfrac12\ \xrightarrow[\sigma_2\to0]{}\ +\infty .
+\]
+\item \textbf{Gaussian mixtures} $\mu_0=\sum_kp_k\Gauss_k$, $\mu_1=\sum_lq_l\Gauss_l$ (Delon--Desolneux): restrict the plans to Gaussian mixtures. This gives a small discrete OT problem between the components,
+\[
+\min_{w\in\Cpl(p,q)}\ \sum_{k,l}w_{kl}\,W_2^2(\Gauss_k,\Gauss_l),
+\]
+\where{$W_2^2(\Gauss_k,\Gauss_l)$ is the Gaussian formula of Lecture 1. The value is an upper bound on $W_2^2(\mu_0,\mu_1)$.}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\small
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+$\Cpl(a,b)$, $\Cpl(\alpha,\beta)$ & couplings & $f^c$, $g^{\cb}$ & $c$-transform, $\cb$-transform\\
+$\LC(a,b)$, $\Lc(\alpha,\beta)$ & optimal transport cost & $\varphi^*$ & Legendre--Fenchel transform\\
+$f,g$ & prices, Kantorovich potentials & $\partial\varphi(x)$ & subdifferential of $\varphi$ at $x$\\
+$f\oplus g$ & $(x,y)\mapsto f(x)+g(y)$ & $\varphi_v$ & $\min_j c(\cdot,y_j)-v_j$\\
+$\ip CP$ & $\sum_{ij}C_{ij}P_{ij}$ & $L_j(v)$ & Laguerre cell of $y_j$\\
+$\operatorname{supp}\pi$ & support of $\pi$ & $\mathcal E(v)$ & semi-discrete dual function\\
+$\Lip(f)$ & Lipschitz constant of $f$ & $T_\theta$, $f_\xi$ & generator, critic\\
+$\|\cdot\|_{\TV}$ & total variation (total mass) & $\JS$ & Jensen--Shannon divergence\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\end{document}

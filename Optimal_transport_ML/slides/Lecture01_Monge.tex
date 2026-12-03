@@ -1,0 +1,976 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 1 (30 September 2026, G. Peyre): the Monge problem.
+%  Study deck built from the handwritten notes of the lecture
+%  and from exercise sheet 1 ("Monge formulation").
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+
+\title[Lecture 1: the Monge problem]{Lecture 1: the Monge problem}
+\subtitle{Moving mass at minimal cost: matchings, push-forwards,\\Brenier's theorem, the line and the Gaussians}
+\author[OT for ML, MVA]{Study deck for the lecture of Gabriel Peyr\'e (30 September 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built from the handwritten notes of the lecture and exercise sheet 1}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Motivation}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+To compare two probability distributions, ask how much work it takes to move one onto the other. Monge's problem looks for a map $T$ that sends each grain of mass of $\alpha$ to \textbf{one} place, so that the result is $\beta$, at the smallest total cost. It is hard in general, but three cases are solved in closed form: the line (sort), the quadratic cost (Brenier: the gradient of a convex function) and Gaussians (an affine map).
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+\item \textbf{Why transport}: distances that see geometry.
+\item \textbf{Matching} $n$ points to $n$ points.
+\item \textbf{Measures} and the push-forward $T\push\alpha$.
+\item \textbf{Monge's problem}, and how it can fail.
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item \textbf{Brenier's theorem} (quadratic cost).
+\item \textbf{The line}: quantile functions.
+\item \textbf{Gaussians}: affine map, Bures distance.
+\item \textbf{Wrap-up}: exercise sheet 1 in two tables.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{Why compare distributions with the geometry of the space?}
+\begin{itemize}
+\item In machine learning we fit a model to data:
+\(
+\min_\theta D(\alpha_\theta,\beta)
+\)
+\where{$\beta$ is the data distribution (a point cloud), $\alpha_\theta$ the model's distribution with parameters $\theta$, and $D$ a way to compare two distributions.}
+\item Maximum likelihood amounts to $D=\KL$. It needs a density, and supports that overlap.
+\item Pointwise comparisons are blind to \textbf{where} the mass is. For every $x\neq y$:
+\(
+\|\delta_x-\delta_y\|_{\TV}=2,\ \KL(\delta_x\Vert\delta_y)=+\infty
+\)
+\where{$\delta_x$ is the Dirac mass at $x$ (all the mass at the point $x$).}
+\end{itemize}
+\vspace{1mm}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=8mm]
+\foreach \yy/\d/\lab in {0/1/near,-1.6/4/far} {
+  \draw[black!35] (-0.4,\yy) -- (4.6,\yy);
+  \draw[very thick,bleu,-{Stealth[length=1.6mm]}] (0,\yy) -- (0,\yy+0.75) node[above]{$\delta_x$};
+  \draw[very thick,rouge,-{Stealth[length=1.6mm]}] (\d,\yy) -- (\d,\yy+0.75) node[above]{$\delta_y$};
+  \draw[{Stealth[length=1.2mm]}-{Stealth[length=1.2mm]}] (0,\yy-0.25) -- (\d,\yy-0.25) node[midway,below]{$d(x,y)=\d$};
+  \node[right,align=left] at (4.8,\yy+0.25) {TV $=2$\\$W_p=\d$};
+}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{block}{Optimal transport lifts the distance}
+A distance $d$ on the space becomes a distance $W_p$ between distributions, with
+\[
+W_p(\delta_x,\delta_y)=d(x,y).
+\]
+It compares point clouds even when their supports do not meet.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Matching}
+% ============================================================
+
+\begin{frame}{The discrete problem: match $n$ points to $n$ points}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\textbf{Data.} Points $x_1,\dots,x_n$ and $y_1,\dots,y_n$, and a cost $c(x,y)$ to move one unit of mass from $x$ to $y$.
+
+\vspace{2mm}
+\textbf{Rule.} Each $x_i$ goes to one $y_j$, and each $y_j$ receives one $x_i$: a matching is a \textbf{permutation} $\sigma$, with $x_i\mapsto y_{\sigma(i)}$.
+
+\vspace{2mm}
+\textbf{Problem} (optimal assignment):
+\[
+\min_{\sigma\in\Perm(n)}\ E(\sigma)=\sum_{i=1}^n C_{i,\sigma(i)},\qquad C_{ij}=c(x_i,y_j),
+\]
+\where{$\Perm(n)$ is the set of the $n!$ permutations of $\{1,\dots,n\}$ and $C\in\R^{n\times n}$ the cost matrix.}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=7mm,y=7mm,ar/.style={-{Stealth[length=1.5mm]},thick,black!55}]
+\foreach \i/\a/\b in {1/0/0.4,2/0.6/1.6,3/-0.2/2.3,4/0.9/3.1,5/0.2/3.9}
+  \fill[bleu] (\a,\b) circle (1.3mm) coordinate (x\i);
+\foreach \j/\a/\b in {1/4.2/0.9,2/3.6/1.9,3/4.5/2.6,4/3.9/3.6,5/4.8/0.1}
+  \fill[rouge] (\a,\b) circle (1.3mm) coordinate (y\j);
+\foreach \i/\j in {1/5,2/1,3/2,4/3,5/4} \draw[ar,shorten >=1.6mm,shorten <=1.6mm] (x\i) -- (y\j);
+\node[bleu,above] at (0.2,4.2) {$x_i$};
+\node[rouge,above] at (3.9,4.0) {$y_j$};
+\end{tikzpicture}
+
+\vspace{1mm}
+{\footnotesize Typical costs: $c(x,y)=d(x,y)^p$, e.g.\ $\|x-y\|^p$ in $\R^d$, or a geodesic distance on a surface.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How hard is it?}
+\begin{itemize}
+\item \textbf{Brute force is hopeless}: $n!$ permutations, and $70!\approx1.2\times10^{100}$.
+\item \textbf{Exact, polynomial time}: Hungarian algorithm, auction algorithm, interior points, about $O(n^3)$ operations.
+\item \textbf{Approximate, faster}: Sinkhorn's algorithm (Lecture 7).
+\end{itemize}
+\vspace{1mm}
+\begin{exampleblock}{Exercise 1: list all permutations when $n=3$}
+\begin{columns}[c]
+\begin{column}{0.3\textwidth}
+\[
+C=\begin{pmatrix}2&1&3\\3&2&2\\4&3&1\end{pmatrix}
+\]
+\end{column}
+\begin{column}{0.66\textwidth}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$\sigma(1)\sigma(2)\sigma(3)$ & 123 & 213 & 132 & 231 & 312 & 321\\
+$E(\sigma)$ & \textbf{5} & \textbf{5} & 7 & 7 & 9 & 9\\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+{\footnotesize e.g.\ $213$: $x_1\mapsto y_2$, $x_2\mapsto y_1$, $x_3\mapsto y_3$, cost $C_{12}+C_{21}+C_{33}=1+3+1$.\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+Two permutations reach the minimum 5: \textbf{an optimal matching need not be unique}.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{On the line: sort both clouds}
+\textbf{Setting.} Points on $\R$, cost $c(x,y)=h(x-y)$ with $h$ convex, e.g.\ $|x-y|^p$ with $p\ge1$.
+\begin{block}{Proposition: the monotone matching is optimal}
+Sort $x_{(1)}\le\dots\le x_{(n)}$ and $y_{(1)}\le\dots\le y_{(n)}$, and send the $k$-th smallest $x$ to the $k$-th smallest $y$. Cost: one sort, $O(n\log n)$.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\textbf{Why: uncross two arrows.} If $x_1<x_2$ and $y_1<y_2$, convexity of $h$ gives
+\[
+h(x_1-y_1)+h(x_2-y_2)\ \le\ h(x_1-y_2)+h(x_2-y_1).
+\]
+So undoing a crossing never costs more. Repeat until no arrows cross: this is the sorted matching.
+
+\vspace{1mm}
+{\footnotesize $h$ strictly convex ($p>1$): the sorted matching is the only optimum. $p=1$: ties are possible (Exercise 5).\par}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=9mm,y=9mm]
+\draw[black!35] (-0.3,1.5) -- (3.8,1.5); \draw[black!35] (-0.3,0) -- (3.8,0);
+\fill[bleu] (0.4,1.5) circle (1.3mm) node[above=1mm]{$x_1$};
+\fill[bleu] (1.6,1.5) circle (1.3mm) node[above=1mm]{$x_2$};
+\fill[rouge] (1.6,0) circle (1.3mm) node[below=1mm]{$y_1$};
+\fill[rouge] (3.3,0) circle (1.3mm) node[below=1mm]{$y_2$};
+\draw[rouge,thick,dashed,-{Stealth[length=1.5mm]},shorten >=1.5mm,shorten <=1.5mm] (0.4,1.5) -- (3.3,0);
+\draw[rouge,thick,dashed,-{Stealth[length=1.5mm]},shorten >=1.5mm,shorten <=1.5mm] (1.6,1.5) -- (1.6,0);
+\draw[vert,very thick,-{Stealth[length=1.5mm]},shorten >=1.5mm,shorten <=1.5mm] (0.4,1.5) -- (1.6,0);
+\draw[vert,very thick,-{Stealth[length=1.5mm]},shorten >=1.5mm,shorten <=1.5mm] (1.6,1.5) -- (3.3,0);
+\node[rouge,anchor=west] at (2.2,1.2) {crossed};
+\node[vert,anchor=east] at (0.6,0.45) {sorted};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{In the plane: no crossing, but nothing to sort}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\textbf{Setting.} $\R^2$ with Monge's own cost $c(x,y)=\|x-y\|$.
+\begin{block}{Proposition}
+In an optimal matching, two segments $[x_i,y_{\sigma(i)}]$ never cross.
+\end{block}
+\textbf{Why.} If $[x_1,y_1]$ and $[x_2,y_2]$ cross at a point $o$, the triangle inequality gives
+\[
+\|x_1-y_2\|+\|x_2-y_1\|\ \le\ \|x_1-y_1\|+\|x_2-y_2\| ,
+\]
+\where{the right side is $\|x_1-o\|+\|o-y_1\|+\|x_2-o\|+\|o-y_2\|$; regroup it as two paths, $x_1\to o\to y_2$ and $x_2\to o\to y_1$.}
+
+\vspace{1mm}
+\alert{But}: in dimension $d\ge2$ there is no order to sort with. No closed form: we need general algorithms.
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=14mm,y=14mm]
+\coordinate (x1) at (0,0); \coordinate (y1) at (2,1.5);
+\coordinate (x2) at (0,1.5); \coordinate (y2) at (2,0);
+\draw[rouge,thick,dashed] (x1) -- (y1); \draw[rouge,thick,dashed] (x2) -- (y2);
+\draw[vert,very thick] (x1) -- (y2); \draw[vert,very thick] (x2) -- (y1);
+\fill (1,0.75) circle (0.9pt) node[right=1pt]{$o$};
+\fill[bleu] (x1) circle (1.3mm) node[left=1.5mm]{$x_1$};
+\fill[bleu] (x2) circle (1.3mm) node[left=1.5mm]{$x_2$};
+\fill[rouge] (y1) circle (1.3mm) node[right=1.5mm]{$y_1$};
+\fill[rouge] (y2) circle (1.3mm) node[right=1.5mm]{$y_2$};
+\node[rouge] at (1,1.05) {crossed};
+\node[vert,below] at (1,-0.05) {uncrossed: shorter};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Measures}
+% ============================================================
+
+\begin{frame}{Measures: one language for point clouds and densities}
+A \textbf{probability measure} $\alpha$ on a space $X$ gives a mass $\alpha(A)\in[0,1]$ to each set $A$, with total mass $\alpha(X)=1$ and $\alpha(\bigcup_k A_k)=\sum_k\alpha(A_k)$ for disjoint sets. We integrate functions against it: $\int f\,d\alpha$.
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Discrete}
+\(
+\alpha=\sum_{i=1}^n a_i\delta_{x_i},\quad a_i\ge0,\ \sum_i a_i=1
+\)
+\vspace{1mm}
+
+$\alpha(A)=\sum_{x_i\in A}a_i$, \quad $\int f\,d\alpha=\sum_i a_if(x_i)$.
+
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=6mm,y=6mm]
+\draw[black!35] (-0.3,0) -- (6.3,0);
+\foreach \x/\h in {0.5/1.2,1.6/0.6,2.4/1.8,4.1/0.9,5.4/1.4}
+  \draw[very thick,bleu,-{Stealth[length=1.4mm]}] (\x,0) -- (\x,\h);
+\node[bleu,above] at (2.4,1.8) {$a_i$};
+\end{tikzpicture}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{With a density}
+\(
+d\alpha(x)=\rho_\alpha(x)\,dx,\quad \rho_\alpha\ge0,\ \int\rho_\alpha=1
+\)
+\vspace{1mm}
+
+$\alpha(A)=\int_A\rho_\alpha$, \quad $\int f\,d\alpha=\int f(x)\rho_\alpha(x)\,dx$.
+
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=6mm,y=6mm]
+\fill[bleu!25] plot[domain=2.2:3.8,samples=30] (\x,{1.9*exp(-(\x-3)^2/1.2)+0.5*exp(-(\x-5)^2/0.4)}) -- (3.8,0) -- (2.2,0) -- cycle;
+\draw[black!35] (-0.3,0) -- (6.3,0);
+\draw[very thick,bleu] plot[domain=0:6.2,samples=60] (\x,{1.9*exp(-(\x-3)^2/1.2)+0.5*exp(-(\x-5)^2/0.4)});
+\node[below] at (3,0) {$A$};
+\node[bleu] at (5.6,1.1) {$\rho_\alpha$};
+\end{tikzpicture}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\textbf{Probabilistic reading.} $X\sim\alpha$ means $\mathbb P(X\in A)=\alpha(A)$, and then $\E[f(X)]=\int f\,d\alpha$.
+\end{frame}
+
+\begin{frame}{Push-forward: moving the mass with a map}
+\begin{block}{Definition: $\beta=T\push\alpha$ (two equivalent forms)}
+\[
+\beta(B)=\alpha\big(T^{-1}(B)\big)\ \text{ for all sets }B
+\quad\Longleftrightarrow\quad
+\int g\,d\beta=\int g\big(T(x)\big)\,d\alpha(x)\ \text{ for all functions }g,
+\]
+\where{$T:X\to Y$ is a map, $T^{-1}(B)=\{x:T(x)\in B\}$, and $g$ is any bounded measurable (e.g.\ continuous) function.}
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\begin{itemize}
+\item \textbf{In words}: each grain of mass at $x$ moves to $T(x)$. Mass is neither created nor split.
+\item \textbf{Discrete}: $T\push\big(\sum_i a_i\delta_{x_i}\big)=\sum_i a_i\delta_{T(x_i)}$. Points sent to the same place add their masses.
+\item \textbf{Probability}: $X\sim\alpha\Rightarrow T(X)\sim T\push\alpha$.
+\end{itemize}
+The second form is the one used in computations.
+\end{column}
+\begin{column}{0.45\textwidth}
+\begin{exampleblock}{Running example: sand into two holes}
+$\alpha=\Unif[-1,1]$, $T(x)=2\sign(x)$: $T\push\alpha=\tfrac12\delta_{-2}+\tfrac12\delta_{2}=:\beta$.
+
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=7mm]
+\draw[black!35] (-2.6,0) -- (2.6,0);
+\fill[bleu!30] (-1,0) rectangle (1,0.5);
+\draw[bleu,thick] (-1,0) rectangle (1,0.5);
+\node[bleu] at (0,0.25) {$\alpha$};
+\draw[very thick,rouge,-{Stealth[length=1.6mm]}] (-2,0) -- (-2,1.0) node[above]{$\tfrac12$};
+\draw[very thick,rouge,-{Stealth[length=1.6mm]}] (2,0) -- (2,1.0) node[above]{$\tfrac12$};
+\draw[-{Stealth[length=1.4mm]},thick,black!60] (-0.5,0.55) to[bend right=30] (-1.9,0.6);
+\draw[-{Stealth[length=1.4mm]},thick,black!60] (0.5,0.55) to[bend left=30] (1.9,0.6);
+\foreach \x in {-2,-1,0,1,2} \node[below] at (\x,0) {$\x$};
+\end{tikzpicture}
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Push-forward of a density: the Jacobian formula}
+\begin{block}{Change of variables}
+If $T$ is a diffeomorphism and $\beta=T\push\alpha$, with densities $\rho_\alpha$ and $\rho_\beta$, then
+\[
+\rho_\alpha(x)=|\det\nabla T(x)|\;\rho_\beta\big(T(x)\big),
+\]
+\where{a diffeomorphism is a smooth bijection with a smooth inverse, and $\nabla T(x)\in\R^{d\times d}$ is its Jacobian matrix.}
+\end{block}
+\begin{itemize}
+\item \textbf{Memory aid}: mass is conserved, $\rho_\alpha(x)\,dx=\rho_\beta(y)\,dy$ with $y=T(x)$, $dy=|\det\nabla T(x)|\,dx$.
+\item \textbf{In 1D}, $T$ increasing: $T'(x)=\rho_\alpha(x)/\rho_\beta(T(x))$. Where $\beta$ is denser, $T$ compresses.
+\item \textbf{Preview}: with $T=\nabla\varphi$, it reads $\rho_\alpha=\det(\nabla^2\varphi)\,\rho_\beta(\nabla\varphi)$, the \textbf{Monge--Amp\`ere} equation.
+\end{itemize}
+\begin{exampleblock}{Exercise 12: $T(x)=x^2$ and $\alpha=\Unif[-1,1]$}
+Second form, then $y=x^2$: $\int g\,d\beta=\tfrac12\int_{-1}^1 g(x^2)\,dx=\int_0^1 g(x^2)\,dx=\int_0^1 g(y)\,\frac{dy}{2\sqrt y}$.
+So $\beta$ has density $\frac1{2\sqrt y}$ on $]0,1]$. Check: $\int_0^1\frac{dy}{2\sqrt y}=[\sqrt y]_0^1=1$.
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Monge}
+% ============================================================
+
+\begin{frame}{Monge's problem (1781)}
+\begin{block}{Monge's problem}
+\[
+\inf_{T\,:\,T\push\alpha=\beta}\ \int_X c\big(x,T(x)\big)\,d\alpha(x)
+\]
+\where{$\alpha$ on $X$: where the mass is; $\beta$ on $Y$: where it must go; $c(x,y)$: cost of moving one unit of mass from $x$ to $y$.}
+\end{block}
+\begin{itemize}
+\item \textbf{In probabilistic words}: with $X\sim\alpha$, find a function $T$ such that $T(X)\sim\beta$ and $\E[c(X,T(X))]$ is minimal.
+\item \textbf{Back to matching}: $\alpha=\frac1n\sum_i\delta_{x_i}$, $\beta=\frac1m\sum_j\delta_{y_j}$. A map needs $n=m$; then $T\push\alpha=\beta$ means $T(x_i)=y_{\sigma(i)}$, $\sigma$ a permutation: this \emph{is} the assignment problem.
+\end{itemize}
+\begin{block}{Wasserstein distance, first version}
+\[
+W_p(\alpha,\beta)=\Big(\inf_{T\push\alpha=\beta}\int\|T(x)-x\|^p\,d\alpha(x)\Big)^{1/p},\qquad W_p(\delta_x,\delta_y)=\|x-y\| .
+\]
+\where{$p\ge1$. Temporary: the real definition uses couplings (Lecture 3); both agree in Brenier's setting.}
+\end{block}
+\end{frame}
+
+\begin{frame}{Three ways Monge's problem can fail}
+\begin{columns}[c]
+\begin{column}{0.64\textwidth}
+\begin{enumerate}
+\item \textbf{No admissible map.} $T\push\alpha$ has at most as many atoms as $\alpha$: mass cannot be split. No $T$ sends $\delta_x$ to $\frac12\delta_y+\frac12\delta_z$, nor a discrete $\alpha$ to a density (Exercise 3).
+\item \textbf{Not symmetric.} In the \runex, $\alpha\to\beta$ works with $T=2\sign$, but $\beta\to\alpha$ is impossible (two atoms cannot fill an interval).
+\item \textbf{Infimum not reached.} Maps can approach the best cost without any map reaching it (example in the appendix).
+\item \textbf{Several optimal maps.} With $c=|x-y|$ on the line (Exercise 5).
+\end{enumerate}
+\end{column}
+\begin{column}{0.32\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=9mm,y=9mm]
+\draw[black!35] (-0.4,0) -- (3.4,0);
+\draw[very thick,bleu,-{Stealth[length=1.6mm]}] (0,0) -- (0,1.4) node[above]{$\delta_x$};
+\draw[very thick,rouge,-{Stealth[length=1.6mm]}] (2,0) -- (2,0.7) node[above]{$\frac12$};
+\draw[very thick,rouge,-{Stealth[length=1.6mm]}] (3,0) -- (3,0.7) node[above]{$\frac12$};
+\node[below] at (0,0) {$x$}; \node[below] at (2,0) {$y$}; \node[below] at (3,0) {$z$};
+\draw[-{Stealth[length=1.4mm]},thick,black!50] (0.15,1.2) to[bend left=25] (1.9,0.85);
+\draw[-{Stealth[length=1.4mm]},thick,black!50] (0.15,1.2) to[bend left=35] (2.9,0.85);
+\node[rouge,font=\Large\bfseries] at (1.5,1.55) {$\times$};
+\end{tikzpicture}
+
+{\footnotesize a Dirac stays a Dirac\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{alertblock}{The fix (Lecture 2)}
+Kantorovich lets the mass of one point be \textbf{split} between several destinations: couplings instead of maps. That problem always has a solution.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{When does a map exist? When $\alpha$ has no atoms}
+\begin{block}{Theorem}
+If $\alpha$ on $\R^d$ has no atom ($\alpha(\{x\})=0$ for every point $x$), then for every $\beta$ there is a map $T$ with $T\push\alpha=\beta$.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\textbf{Semi-discrete case}: $\alpha$ has a density and $\beta=\sum_{j=1}^m b_j\delta_{y_j}$.
+\begin{itemize}
+\item Cut the space into cells $A_1,\dots,A_m$ with $\alpha(A_j)=b_j$, and send all of $A_j$ to $y_j$.
+\item There are many such cuts. On the line, consecutive intervals work (Exercise 3).
+\item The \textbf{optimal} cut is a Laguerre diagram (Lecture 4).
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\begin{scope}
+\clip (0,0) ellipse (1.3 and 1.0);
+\fill[bleu!25] (0,0) ellipse (1.3 and 1.0);
+\draw[bleu,thick] (-0.2,-1.2) -- (0.15,0.15) -- (-1.5,0.6);
+\draw[bleu,thick] (0.15,0.15) -- (1.2,1.2);
+\end{scope}
+\draw[bleu,thick] (0,0) ellipse (1.3 and 1.0);
+\node at (-0.75,-0.25) {$A_1$}; \node at (0.6,-0.35) {$A_2$}; \node at (-0.1,0.65) {$A_3$};
+\fill[rouge] (-2.0,-0.9) circle (1.3mm) node[below=1mm]{$y_1$};
+\fill[rouge] (2.0,-0.6) circle (1.3mm) node[below=1mm]{$y_2$};
+\fill[rouge] (0.4,1.6) circle (1.3mm) node[right=1mm]{$y_3$};
+\draw[-{Stealth[length=1.4mm]},thick,black!60] (-0.85,-0.45) -- (-1.8,-0.85);
+\draw[-{Stealth[length=1.4mm]},thick,black!60] (0.85,-0.4) -- (1.8,-0.6);
+\draw[-{Stealth[length=1.4mm]},thick,black!60] (0,0.8) -- (0.3,1.45);
+\end{tikzpicture}
+
+{\footnotesize cell $A_j$ has mass $b_j$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Brenier}
+% ============================================================
+
+\begin{frame}{Brenier's theorem: the quadratic cost}
+\textbf{Setting.} $X=Y=\R^d$, $c(x,y)=\|x-y\|^2$, $\alpha$ has a density, $\alpha$ and $\beta$ have finite second moments.
+\begin{block}{Theorem (Brenier, 1991)}
+Monge's problem has a \textbf{unique} solution $T$. It is the gradient of a convex function:
+\(
+T=\nabla\varphi
+\)
+\where{$\varphi:\R^d\to\R$ is convex, and unique up to an additive constant.}
+Conversely, if $\varphi$ is convex and $(\nabla\varphi)\push\alpha=\beta$, then $\nabla\varphi$ is the optimal map.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item \textbf{The useful half}: to prove that a map is optimal, \alert{exhibit a convex $\varphi$ with $T=\nabla\varphi$}. No other argument is needed.
+\item Asymmetric: $\alpha$ needs a density, $\beta$ does not.
+\item Why it holds: appendix (the easy half), Lecture 4 (full proof).
+\end{itemize}
+\end{column}
+\begin{column}{0.36\textwidth}
+\begin{exampleblock}{Running example}
+$T(x)=2\sign(x)=\varphi'(x)$ with $\varphi(x)=2|x|$, convex. So $T$ is optimal from $\alpha$ to $\beta$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Gradients of convex functions: what they look like}
+\begin{itemize}
+\item \textbf{In 1D}: $T=\varphi'$ with $\varphi$ convex $\iff$ $T$ nondecreasing. So in 1D, for $p=2$: \alert{optimal $=$ nondecreasing}.
+\item \textbf{In $d\ge2$}: $T=\nabla\varphi$ with $\varphi$ convex $\Rightarrow$ $T$ is \textbf{monotone}:
+\(
+\ip{T(x)-T(y)}{x-y}\ge0
+\)
+for all $x,y$. The converse is \alert{false}: a rotation by a nonzero angle below $90^\circ$ is monotone ($\ip{Ru}{u}=\cos\theta\,\|u\|^2\ge0$) but is not a gradient.
+\end{itemize}
+\vspace{1mm}
+\begin{block}{Linear maps $T(x)=Ax$}
+$\varphi(x)=\frac12\ip{Ax}{x}$ has gradient $\nabla\varphi(x)=\frac12(A+A^\top)x$. Hence
+\[
+T\text{ is a gradient}\iff A\text{ symmetric},\qquad
+T\text{ is the gradient of a convex function}\iff A\in\Sym,
+\]
+\where{$\Sym$ is the set of symmetric positive semi-definite $d\times d$ matrices.}
+\end{block}
+\begin{alertblock}{Trap: composing two Brenier maps}
+A product of symmetric matrices is not symmetric in general: in $d\ge2$, two optimal maps composed are not optimal in general. In 1D they always are.
+\end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{The line}
+% ============================================================
+
+\begin{frame}{Cumulative and quantile functions}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\textbf{Cumulative function} (CDF):
+\[
+C_\alpha(x)=\alpha\big(]-\infty,x]\big)\in[0,1].
+\]
+Nondecreasing. It \textbf{jumps} at an atom and is \textbf{flat} where $\alpha$ has no mass.
+
+\vspace{1mm}
+\textbf{Quantile function} (generalised inverse):
+\[
+C_\alpha^{-1}(r)=\inf\{x\in\R:\ C_\alpha(x)\ge r\},\quad r\in\,]0,1],
+\]
+always defined, even with jumps or flat parts.
+\end{column}
+\begin{column}{0.42\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=6mm,y=12mm]
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (3.6,0) node[right]{$x$};
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,1.25) node[above]{$C_\alpha$};
+\draw[very thick,bleu] (0,0) -- (1,0.4) -- (2,0.4);
+\draw[very thick,bleu] (2,0.7) -- (3,1) -- (3.4,1);
+\draw[densely dotted] (2,0.4) -- (2,0.7);
+\fill[bleu] (2,0.7) circle (0.9mm); \draw[bleu,fill=white] (2,0.4) circle (0.9mm);
+\node[anchor=south,align=center] at (1.5,0.45) {flat};
+\node[anchor=west] at (2.05,0.55) {jump};
+\draw[dashed,black!40] (0,1) -- (3,1); \node[left] at (0,1) {1};
+\end{tikzpicture}
+\hspace{2mm}
+\begin{tikzpicture}[font=\scriptsize,x=12mm,y=6mm]
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (1.25,0) node[right]{$r$};
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,3.6) node[above]{$C_\alpha^{-1}$};
+\draw[very thick,orange] (0,0) -- (0.4,1);
+\draw[very thick,orange] (0.4,2) -- (0.7,2) -- (1,3);
+\draw[densely dotted] (0.4,1) -- (0.4,2);
+\node[anchor=west,align=left] at (0.42,1.4) {jump};
+\node[anchor=south] at (0.55,2.05) {flat};
+\draw[dashed,black!40] (1,0) -- (1,3); \node[below] at (1,0) {1};
+\end{tikzpicture}
+
+{\footnotesize the quantile swaps jumps and flat parts\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{Two facts (Exercise 11)}
+$(C_\alpha^{-1})\push\,\Unif[0,1]=\alpha$: to sample $X\sim\alpha$, draw $U\sim\Unif[0,1]$ and set $X=C_\alpha^{-1}(U)$.\\
+$(C_\alpha)\push\alpha=\Unif[0,1]$ \textbf{if $\alpha$ has no atom}. With atoms, only $\mathbb P(C_\alpha(X)\le t)\le t$.
+\end{block}
+\end{frame}
+
+\begin{frame}{The Monge map on the line: go through the uniform}
+\centering
+\begin{tikzpicture}[font=\small,node distance=22mm,
+  b/.style={draw,rounded corners=2pt,minimum width=14mm,minimum height=6mm,fill=bleu!8},
+  ar/.style={-{Stealth[length=1.8mm]},thick}]
+\node[b] (a) {$\alpha$};
+\node[b,right=of a] (u) {$\Unif[0,1]$};
+\node[b,right=of u] (bb) {$\beta$};
+\draw[ar] (a) -- node[above]{$C_\alpha$} (u);
+\draw[ar] (u) -- node[above]{$C_\beta^{-1}$} (bb);
+\draw[ar,rouge] (a.south) -- ++(0,-4mm) -| node[pos=0.25,below]{$T=C_\beta^{-1}\circ C_\alpha$} (bb.south);
+\end{tikzpicture}
+\raggedright
+\begin{block}{Theorem (1D)}
+Let $\alpha$ on $\R$ have no atom. Then $T=C_\beta^{-1}\circ C_\alpha$ is the only nondecreasing map with $T\push\alpha=\beta$. It is optimal for every cost $h(x-y)$ with $h$ convex (all $|x-y|^p$, $p\ge1$), and the only optimal map when $h$ is strictly convex ($p>1$).
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.45\textwidth}
+\textbf{Recipe.}
+\begin{enumerate}
+\item Compute $C_\alpha$.
+\item Compute $C_\beta^{-1}$ (draw $C_\beta$ first).
+\item Compose. Check that $T$ is nondecreasing.
+\end{enumerate}
+\end{column}
+\begin{column}{0.51\textwidth}
+\begin{exampleblock}{Running example}
+$C_\alpha(x)=\frac{x+1}2$ on $[-1,1]$; $C_\beta^{-1}(r)=-2$ if $r\le\frac12$, $+2$ if $r>\frac12$. So $T(x)=-2$ for $x\le0$, $+2$ for $x>0$: the map $2\sign(x)$ again.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Wasserstein distance on the line}
+\begin{block}{Formula}
+\[
+W_p(\alpha,\beta)^p=\int_0^1\big|C_\alpha^{-1}(r)-C_\beta^{-1}(r)\big|^p\,dr,
+\qquad
+W_1(\alpha,\beta)=\int_\R\big|C_\alpha(x)-C_\beta(x)\big|\,dx .
+\]
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.52\textwidth}
+\begin{itemize}
+\item $\alpha\mapsto C_\alpha^{-1}$ sends distributions on $\R$ isometrically to functions on $[0,1]$: the 1D Wasserstein space is \textbf{flat}.
+\item $W_1$ is the \textbf{area between the two CDFs}, sliced either way.
+\end{itemize}
+\begin{exampleblock}{Running example}
+$W_1=\frac34+\frac34=\frac32$ (shaded area).\\
+$W_2^2=\int_{-1}^1|2\sign x-x|^2\frac{dx}2=\int_0^1(2-x)^2dx=\frac73$.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.44\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=22mm]
+\fill[orange!30] (-2,0) -- (-1,0) -- (0,0.5) -- (-2,0.5) -- cycle;
+\fill[orange!30] (0,0.5) -- (1,1) -- (2,1) -- (2,0.5) -- cycle;
+\draw[-{Stealth[length=1.3mm]}] (-2.6,0) -- (2.7,0) node[right]{$x$};
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,1.2);
+\draw[very thick,bleu] (-2.5,0) -- (-1,0) -- (1,1) -- (2.5,1);
+\draw[very thick,rouge] (-2.5,0) -- (-2,0);
+\draw[very thick,rouge] (-2,0.5) -- (2,0.5);
+\draw[very thick,rouge] (2,1) -- (2.5,1);
+\draw[rouge,densely dotted] (-2,0) -- (-2,0.5); \draw[rouge,densely dotted] (2,0.5) -- (2,1);
+\foreach \x in {-2,-1,1,2} \node[below] at (\x,0) {$\x$};
+\node[left] at (0,1) {1}; \node[left] at (0,0.5) {$\frac12$};
+\node[bleu,anchor=west] at (0.9,0.83) {$C_\alpha$};
+\node[rouge,anchor=north] at (-1.3,0.47) {$C_\beta$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Gaussians}
+% ============================================================
+
+\begin{frame}{Gaussians on the line}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\begin{block}{$\alpha=\Gauss(m_\alpha,\sigma_\alpha^2)$, $\beta=\Gauss(m_\beta,\sigma_\beta^2)$, quadratic cost}
+\vspace{-2mm}
+\begin{gather*}
+T(x)=\frac{\sigma_\beta}{\sigma_\alpha}(x-m_\alpha)+m_\beta,\\
+W_2^2(\alpha,\beta)=(m_\alpha-m_\beta)^2+(\sigma_\alpha-\sigma_\beta)^2 .
+\end{gather*}
+\end{block}
+\begin{itemize}
+\item \textbf{Why optimal}: $T$ is affine, increasing, and pushes $\alpha$ to $\beta$. In 1D that is enough.
+\item \textbf{Why this value}: $X=m_\alpha+\sigma_\alpha Z$, $Z\sim\Gauss(0,1)$, so $T(X)-X=(m_\beta-m_\alpha)+(\sigma_\beta-\sigma_\alpha)Z$.
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\fill[black!5] (-0.2,0) rectangle (3.4,2.5);
+\draw[-{Stealth[length=1.3mm]}] (-0.2,0) -- (3.5,0) node[right]{$m$};
+\draw[-{Stealth[length=1.3mm]}] (0,-0.1) -- (0,2.6) node[above]{$\sigma$};
+\coordinate (A) at (0.7,0.6); \coordinate (B) at (2.8,1.9);
+\draw[densely dotted] (A) -- (2.8,0.6) node[midway,below]{$|m_\alpha-m_\beta|$} -- (B) node[midway,right]{$|\sigma_\alpha-\sigma_\beta|$};
+\draw[very thick,vert] (A) -- (B) node[midway,above left]{$W_2$};
+\fill[bleu] (A) circle (1.3mm) node[left=1.5mm]{$\alpha$};
+\fill[rouge] (B) circle (1.3mm) node[above=1.5mm]{$\beta$};
+\end{tikzpicture}
+
+{\footnotesize in the half-plane $(m,\sigma)$, $W_2$ is the\\ordinary Euclidean distance\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{alertblock}{Traps}
+$(\sigma_\alpha-\sigma_\beta)^2$, not $(\sigma_\alpha^2-\sigma_\beta^2)^2$. Valid for any \textbf{location--scale} family, e.g.\ $\Unif[a,b]$: $m=\frac{a+b}2$, $\sigma=\frac{b-a}{\sqrt{12}}$ (Ex.~4).
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Gaussians in dimension $d$: look for a linear map}
+\begin{columns}[c]
+\begin{column}{0.66\textwidth}
+$\alpha=\Gauss(m_\alpha,\Sigma_\alpha)$, $\beta=\Gauss(m_\beta,\Sigma_\beta)$, $\Sigma_\alpha$ invertible.
+\begin{enumerate}
+\item \textbf{Remove the means} (Ex.~8): $W_2^2(\alpha,\beta)=\|m_\alpha-m_\beta\|^2+W_2^2(\text{centred})$.
+\item \textbf{Try $T(x)=Ax$}, $A$ symmetric positive definite (the gradient of the convex $\frac12\ip{Ax}{x}$). As $AX\sim\Gauss(0,A\Sigma_\alpha A)$, we need
+\(
+A\Sigma_\alpha A=\Sigma_\beta .
+\)
+\item \textbf{Solve it}: multiply by $\Sigma_\alpha^{1/2}$ on both sides, $(\Sigma_\alpha^{1/2}A\Sigma_\alpha^{1/2})^2=\Sigma_\alpha^{1/2}\Sigma_\beta\Sigma_\alpha^{1/2}$, and take square roots.
+\end{enumerate}
+\end{column}
+\begin{column}{0.3\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=8mm]
+\draw[bleu,thick,fill=bleu!12] (0,0) circle (0.7);
+\draw[rouge,thick,fill=rouge!12,rotate around={35:(3,0.2)}] (3,0.2) ellipse (1.1 and 0.45);
+\draw[rouge,thick,rotate around={35:(3,0.2)}] (3,0.2) -- (4.1,0.2);
+\draw[rouge,thick,rotate around={35:(3,0.2)}] (3,0.2) -- (3,0.65);
+\node[bleu] at (0,-1.0) {$\Sigma_\alpha$};
+\node[rouge] at (3,-0.75) {$\Sigma_\beta$};
+\draw[-{Stealth[length=1.6mm]},thick,black!60] (0.8,0.4) to[bend left=25] node[above]{$T$} (2.1,0.55);
+\end{tikzpicture}
+
+{\footnotesize $\Sigma=\sum_i\sigma_i^2u_iu_i^\top$: an ellipse with axes $u_i$ and half-lengths $\sigma_i$\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{The Brenier map between Gaussians}
+\[
+T(x)=A(x-m_\alpha)+m_\beta,\qquad A=\Sigma_\alpha^{-1/2}\big(\Sigma_\alpha^{1/2}\,\Sigma_\beta\,\Sigma_\alpha^{1/2}\big)^{1/2}\Sigma_\alpha^{-1/2}
+\]
+\where{$\Sigma^{1/2}$ is the symmetric positive semi-definite square root.}
+\par\vspace{0.5mm}
+Checks: $\Sigma_\beta=\Sigma_\alpha$ gives $A=I$; $d=1$ gives $\sigma_\beta/\sigma_\alpha$; same axes ($\Sigma_\alpha\Sigma_\beta=\Sigma_\beta\Sigma_\alpha$) gives $A=\Sigma_\alpha^{-1/2}\Sigma_\beta^{1/2}$.
+\end{block}
+\end{frame}
+
+\begin{frame}{The Bures distance}
+\begin{block}{Theorem: $W_2$ between Gaussians}
+\[
+W_2^2(\alpha,\beta)=\|m_\alpha-m_\beta\|^2+B^2(\Sigma_\alpha,\Sigma_\beta),
+\qquad
+B^2(U,V)=\tr\Big(U+V-2\big(U^{1/2}VU^{1/2}\big)^{1/2}\Big),
+\]
+\where{$\tr$ is the trace. $B$ is a distance on $\Sym$, the \textbf{Bures} (or Bures--Wasserstein) distance.}
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Where it comes from} (centred case, $X\sim\alpha$):
+\[
+\E\|AX-X\|^2=\tr(A\Sigma_\alpha A)+\tr\Sigma_\alpha-2\tr(A\Sigma_\alpha),
+\]
+then use $A\Sigma_\alpha A=\Sigma_\beta$ and $\tr(A\Sigma_\alpha)=\tr\big((\Sigma_\alpha^{1/2}\Sigma_\beta\Sigma_\alpha^{1/2})^{1/2}\big)$ (by $\tr(PQ)=\tr(QP)$).
+
+\vspace{1mm}
+{\footnotesize\color{rouge}\textbf{Trap:} $\Sigma_\beta$ sits in the middle; the lecture notes once wrote $\Sigma_\alpha$ there. Check: $\Sigma_\beta=\Sigma_\alpha$ must give $B=0$.\par}
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{Special cases.}
+\begin{itemize}
+\item $U,V$ commute: $B^2=\|U^{1/2}-V^{1/2}\|_F^2$.
+\item $d=1$: $B^2=(\sigma_\alpha-\sigma_\beta)^2$.
+\end{itemize}
+\begin{exampleblock}{Example}
+$\Sigma_\alpha=I$, $\Sigma_\beta=\mathrm{diag}(4,1)$: $A=\mathrm{diag}(2,1)$, and $B^2=(1-2)^2+(1-1)^2=1$. Stretching one axis by 2 costs 1.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{Exercise sheet 1 at a glance (1/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.7cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1 & $3\times3$ assignment & list the $3!=6$ permutations & two optima, cost 5\\
+2 & $x_1\mapsto y_1,z\mapsto y_2$ or swap? & expand the squares: the norms cancel, only $\ip{\cdot}{\cdot}$ remain & identity wins iff $\ip{z-x_1}{y_1-y_2}\le0$: a half-space\\
+3 & discrete $\leftrightarrow$ continuous & $T\push(\text{discrete})$ is discrete; cut $\R$ into intervals of mass $b_j$ & $\Unif[0,1]\to\sum_jb_j\delta_{y_j}$: $T=y_j$ on $[B_{j-1},B_j[$ with $B_j=b_1+\dots+b_j$\\
+4 & $\Unif[a,b]\to\Unif[c,d]$ & affine increasing map & $T(x)=c+\frac{d-c}{b-a}(x-a)$; $W_2^2=(m_\alpha-m_\beta)^2+(\sigma_\alpha-\sigma_\beta)^2$\\
+5 & $\Unif[0,2]\to\Unif[1,3]$, cost $|x-y|$ & if $T(x)\ge x$ everywhere, cost $=\E[Y]-\E[X]$ & $W_1=1$; $x+1$, and ``move $[0,1]$ to $[2,3]$'', and every map with $T(x)\ge x$ are optimal\\
+6 & affine image $x\mapsto Ax+b$ & 1D: $a>0$ means increasing; $d$: Brenier iff $A\in\Sym$ & $W_2^2=\|(A-I)m+b\|^2$\newline\hspace*{6mm}$+\tr\big((A-I)\Sigma(A-I)^\top\big)$\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~3, last part}: $y_j=\frac{j-1/2}n$, $b_j=\frac1n$. Each piece costs $\int_{-1/2n}^{1/2n}t^2dt=\frac1{12n^3}$, so $W_2^2=\frac1{12n^2}$: $n$ points approximate $\Unif[0,1]$ at rate $\frac1n$.\\
+\textbf{Ex.~6}: use $\E[X^2]=\sigma^2+m^2$ (not $\sigma^2-m^2$). Check: a translation ($A=I$) gives $W_2=\|b\|$.
+\end{frame}
+
+\begin{frame}{Exercise sheet 1 at a glance (2/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.7cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+7 & densities $(1,2)\to(2,1)$ on the halves of $[0,1]$ & fill $\beta$ from left to right; $T'=\rho_\alpha/\rho_\beta(T)$ & $T=\frac x2$, then $x-\frac14$, then $2x-1$ (breaks at $\frac12,\frac34$); $W_2^2=\frac5{144}$\\
+8 & centre the measures & $\int x\,d\alpha_0=0$, so the cross term vanishes & $W_2^2=\|a-b\|^2+W_2^2(\alpha_0,\beta_0)$; $T(x)=T_0(x-a)+b$\\
+9 & change the cost & $\int u(x)+v(y)$ is fixed by the marginals & $c+u+v$, $\lambda c$ and $c$ have the same optimal maps; $\|x-y\|^2$ $\equiv$ $-\ip xy$: \textbf{maximise} $\E\ip X{T(X)}$\\
+10 & $\Unif[0,1]\to$ density $2y$ & $C_\beta(y)=y^2$, so $C_\beta^{-1}(r)=\sqrt r$ & $T(x)=\sqrt x$, $W_2^2=\int_0^1(\sqrt x-x)^2dx=\frac1{30}$\\
+11 & law of $C_\alpha(X)$ & continuity of $C_\alpha$: it takes every value in $]0,1[$ & uniform if no atom; with atoms only $\mathbb P(C_\alpha(X)\le t)\le t$\\
+12 & $x\mapsto x^2$ on $\Unif[-1,1]$ & $\int g\,d\beta=\int g(T)\,d\alpha$, then $y=x^2$ on each half & density $\frac1{2\sqrt y}$ on $]0,1]$; $x^2$ is not monotone, the optimal map is $\big(\frac{x+1}2\big)^2$\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~7}: normalise by the total mass $\frac32$: $\frac23\big(\frac1{96}+\frac1{32}+\frac1{96}\big)=\frac5{144}$.\\
+\textbf{Ex.~13} (optional, radial measures): $T(x)=t(\|x\|)\frac{x}{\|x\|}$ with $t=F_\beta^{-1}\circ F_\alpha$ on the radii; between balls, $T(x)=\frac{R_\beta}{R_\alpha}x$.
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Computing a map or a distance}
+\begin{itemize}
+\item \textbf{On the line}: draw $C_\alpha$ and $C_\beta$, then $T=C_\beta^{-1}\circ C_\alpha$ and $W_p^p=\int_0^1|C_\alpha^{-1}-C_\beta^{-1}|^p$.
+\item $W_1$ on the line: area between the CDFs.
+\item \textbf{Gaussians}: the formulas for $A$ and $B^2$.
+\item \textbf{Centre first}: $W_2^2=\|m_\alpha-m_\beta\|^2+W_2^2(\text{centred})$.
+\item \textbf{Image of a density}: $\int g\,d\beta=\int g(T(x))\,d\alpha(x)$, then substitute $y=T(x)$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Proving that a map is optimal}
+\begin{itemize}
+\item 1D, quadratic cost: show it is \textbf{nondecreasing}.
+\item $\R^d$: show $T=\nabla\varphi$ with $\varphi$ \textbf{convex}. For $T(x)=Ax+b$: $A\in\Sym$.
+\item Then check $T\push\alpha=\beta$. Nothing else.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Sanity checks}
+$\alpha=\beta$ gives $0$; a translation by $b$ gives $\|b\|$; $\Sigma_\beta=\Sigma_\alpha$ gives $A=I$; a map that is not monotone (1D) is not optimal.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item Monge: $\inf\{\int c(x,T(x))\,d\alpha:\ T\push\alpha=\beta\}$. Each grain goes to one place. Discrete and uniform: the assignment problem.
+\item It can fail: no map (atoms cannot be split), infimum not reached, several solutions.
+\item Brenier ($\|x-y\|^2$, $\alpha$ with density): unique optimal map $T=\nabla\varphi$, $\varphi$ convex.
+\item The line: $T=C_\beta^{-1}\circ C_\alpha$ and $W_p=\|C_\alpha^{-1}-C_\beta^{-1}\|_{L^p([0,1])}$.
+\item Gaussians: affine map; $W_2^2=\|m_\alpha-m_\beta\|^2+B^2(\Sigma_\alpha,\Sigma_\beta)$.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next lecture: Kantorovich}
+Let the mass of a point be split: replace the map $T$ by a \textbf{coupling} $\pi(x,y)$, a joint distribution with marginals $\alpha$ and $\beta$. The problem becomes a linear program, always has a solution, and is symmetric. For $n$ points to $n$ points with equal weights, it gives back the matching (Birkhoff--von Neumann).
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: why Brenier's ``easy half'' holds}
+\textbf{Claim.} If $\varphi$ is convex and $(\nabla\varphi)\push\alpha=\beta$, then $\nabla\varphi$ beats every map $S$ with $S\push\alpha=\beta$.
+
+\vspace{1mm}
+\textbf{Step 1: the cost is a correlation} (Exercise 9).
+$\|x-S(x)\|^2=\|x\|^2+\|S(x)\|^2-2\ip x{S(x)}$, and $\int\|x\|^2d\alpha$, $\int\|S(x)\|^2d\alpha=\int\|y\|^2d\beta$ do not depend on $S$. So minimising the cost $=$ maximising $\int\ip x{S(x)}\,d\alpha$.
+
+\vspace{1mm}
+\textbf{Step 2: Fenchel--Young.} Let $\varphi^*(y)=\sup_x\big(\ip xy-\varphi(x)\big)$, the Legendre transform. Then
+\[
+\varphi(x)+\varphi^*(y)\ \ge\ \ip xy\ \text{ for all }x,y,\qquad\text{with equality when }y=\nabla\varphi(x).
+\]
+\textbf{Step 3: integrate.} For every admissible $S$:
+\[
+\int\ip x{S(x)}\,d\alpha\ \le\ \int\varphi\,d\alpha+\int\varphi^*\big(S(x)\big)\,d\alpha
+=\int\varphi\,d\alpha+\int\varphi^*\,d\beta
+=\int\ip x{\nabla\varphi(x)}\,d\alpha .
+\]
+\where{the middle equality uses $S\push\alpha=\beta$; the last one uses $(\nabla\varphi)\push\alpha=\beta$ and the equality case of Step 2.}
+
+\vspace{1mm}
+The hard half (an optimal map exists and has this form) needs duality: Lecture 4.
+\end{frame}
+
+\begin{frame}{Appendix: an infimum that no map reaches}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+$\alpha$: uniform on the vertical segment $\{0\}\times[0,1]$. $\beta$: half of the mass uniform on $\{-1\}\times[0,1]$, half on $\{1\}\times[0,1]$. Cost $\|x-y\|^2$.
+\begin{itemize}
+\item Every grain moves horizontally by 1: every map costs $\ge1$.
+\item Cut $\alpha$ into $2k$ strips, send them alternately left and right, each stretched to double height. The vertical moves are at most $\frac1{2k}$: cost $\le1+\frac1{4k^2}\to1$.
+\item Cost exactly 1 would need $T(0,t)=(\pm1,t)$: the mass at height $t$ would have to split in two halves. A map cannot do that.
+\end{itemize}
+Kantorovich's coupling does it: cost 1, reached.
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=13mm,y=30mm]
+\draw[rouge,very thick] (-1,0) -- (-1,1); \draw[rouge,very thick] (1,0) -- (1,1);
+\foreach \i in {0,...,7} {
+  \pgfmathsetmacro{\yy}{(\i+0.5)/8}
+  \ifodd\i
+    \draw[-{Stealth[length=1.2mm]},black!55] (0,\yy) -- (0.92,\yy);
+  \else
+    \draw[-{Stealth[length=1.2mm]},black!55] (0,\yy) -- (-0.92,\yy);
+  \fi
+}
+\draw[bleu,very thick] (0,0) -- (0,1);
+\node[bleu,below] at (0,0) {$\alpha$};
+\node[rouge,below] at (-1,0) {$\beta$, mass $\frac12$};
+\node[rouge,below] at (1,0) {mass $\frac12$};
+\end{tikzpicture}
+
+{\footnotesize alternating strips}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Appendix: a short history, and where each piece appears}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Year & Who and what & Lecture\\
+\midrule
+1781 & Monge: moving earth (``d\'eblais et remblais'') at minimal cost & 1\\
+1942 & Kantorovich: the relaxation with couplings; linear programming & 2\\
+1946 & Birkhoff, von Neumann: permutations are the corners of bistochastic matrices & 2\\
+1955 & Kuhn: the Hungarian algorithm for the assignment problem & 1, 2\\
+1931, 1964 & Schr\"odinger's bridge problem; Sinkhorn's matrix scaling & 7\\
+1987--1991 & Brenier: the optimal map is the gradient of a convex function & 1, 4\\
+1998 & Jordan, Kinderlehrer, Otto: gradient flows in Wasserstein space & 8\\
+2010, 2018 & Fields medals of Villani and Figalli (optimal transport among their work) & \\
+2013, 2017 & Cuturi: fast entropic OT; Arjovsky et al.: Wasserstein GANs & 4, 7\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\small
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+$\delta_x$ & Dirac mass at $x$ & $C_\alpha$, $C_\alpha^{-1}$ & cumulative and quantile functions\\
+$\alpha,\beta$ & probability measures & $\Unif[a,b]$ & uniform law on $[a,b]$\\
+$\alpha(A)$ & mass of the set $A$ & $\Gauss(m,\Sigma)$ & Gaussian, mean $m$, covariance $\Sigma$\\
+$\int f\,d\alpha$ & integral of $f$ against $\alpha$ & $\Sym$ & symmetric positive semi-definite matrices\\
+$\rho_\alpha$ & density of $\alpha$ & $\Sigma^{1/2}$ & symmetric square root of $\Sigma\in\Sym$\\
+$T\push\alpha$ & push-forward of $\alpha$ by $T$ & $\tr$, $\|\cdot\|_F$ & trace, Frobenius norm\\
+$\Perm(n)$ & permutations of $\{1,\dots,n\}$ & $W_p$ & Wasserstein distance of order $p$\\
+$C_{ij}$ & cost matrix $c(x_i,y_j)$ & $B$ & Bures distance between covariances\\
+$\nabla T$ & Jacobian matrix of $T$ & $\varphi^*$ & Legendre transform of $\varphi$\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,819 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 6 (4 November 2026, J. Delon): dynamic optimal
+%  transport and flow matching.
+%  Study deck built from the course book (OT4ML, chapters 14
+%  and 16), the flow matching exercise sheet and the study guide.
+%  No handwritten notes exist for this lecture.
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+% extra macros for this lecture
+\newcommand{\Id}{\mathrm{Id}}
+\DeclareMathOperator{\dv}{div}
+\newcommand{\FM}{^{\mathrm{FM}}}
+
+\title[Lecture 6: dynamic OT and flow matching]{Lecture 6: dynamic optimal transport and flow matching}
+\subtitle{Moving mass in time: the continuity equation, Benamou--Brenier,\\flow matching, diffusion models, and when they are optimal}
+\author[OT for ML, MVA]{Study deck for the lecture of Julie Delon (4 November 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built from the course book, the flow matching exercise sheet and the study guide\\(no lecture notes available)}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Motivation}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+So far a transport plan was static: it says where each grain \textbf{ends up}. Now the mass \textbf{moves in time}, pushed by a velocity field. Benamou--Brenier: $W_2^2$ is the least kinetic energy of such a motion. Flow matching, a generative model, learns a velocity that moves noise onto data. It always reaches the data, but it is optimal only in special cases.
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+\item \textbf{Why move}: transport as a motion.
+\item \textbf{Moving mass}: the continuity equation.
+\item \textbf{Benamou--Brenier}: $W_2^2$ as least energy.
+\item \textbf{Flow matching}: learn a velocity by regression.
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item \textbf{Diffusion}: the same velocity from a score.
+\item \textbf{Optimality}: is the generated map optimal?
+\item \textbf{Beyond}: Schr\"odinger, multimarginal OT.
+\item \textbf{Wrap-up}: the exercise sheet in tables.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{Transport as a motion}
+\begin{itemize}
+\item One particle goes from $x$ to $y$ along a path $\gamma(t)$, with $\gamma(0)=x$ and $\gamma(1)=y$. Its kinetic energy is at least the squared distance:
+\[
+\|y-x\|^2=\Big\|\int_0^1\dot\gamma(t)\,dt\Big\|^2\ \le\ \int_0^1\|\dot\gamma(t)\|^2\,dt
+\]
+\where{$\dot\gamma(t)$ is the velocity at time $t$; the inequality is Jensen. Equality iff $\dot\gamma$ is constant: a straight line at constant speed.}
+\item Benamou--Brenier says the same for a whole distribution: $W_2^2$ is the least kinetic energy needed to move $\alpha_0$ onto $\alpha_1$.
+\item Generative models: draw noise $z\sim\Gauss(0,\Id)$ and move it with a velocity field $v_t(x)$ until $t=1$. If the end points follow the data law, we can sample new data.
+\end{itemize}
+\begin{exampleblock}{Running example (whole deck)}
+Noise $\alpha_0=\Gauss(0,1)$, data $\alpha_1=\Gauss(4,2^2)$ on $\R$. Optimal map (Lecture 1): $T(x)=4+2x$, and
+\(
+W_2^2=(4-0)^2+(2-1)^2=17 .
+\)
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Moving mass}
+% ============================================================
+
+\begin{frame}{Two ways to describe a moving mass}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\textbf{Follow the particles} (Lagrangian):
+\[
+\dot x(t)=v_t\big(x(t)\big),\qquad \alpha_t=(T_t)\push\alpha_0
+\]
+\where{$v_t:\R^d\to\R^d$ is the velocity field at time $t$; the flow map $T_t$ sends $x(0)$ to $x(t)$.}
+
+\vspace{1mm}
+\textbf{Watch the density} (Eulerian):
+\[
+\partial_t\rho_t+\dv(\rho_t v_t)=0
+\]
+\where{$\rho_t$ is the density of $\alpha_t$; $\dv w=\sum_i\partial_{x_i}w_i$. This is the \textbf{continuity equation}. Both views describe the same motion.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=28mm,y=2.6mm]
+\draw[-{Stealth[length=1.4mm]}] (0,-3) -- (1.15,-3) node[below]{$t$};
+\draw[-{Stealth[length=1.4mm]}] (0,-3) -- (0,10.5) node[left]{$x$};
+\node[below] at (1,-3) {$1$}; \node[below] at (0,-3) {$0$};
+\draw[bleu!70,domain=-3:3,samples=40] plot ({-0.28*exp(-((\x)^2)/2)},\x);
+\draw[rouge!80,domain=-2:10,samples=50] plot ({1+0.14*exp(-((\x-4)^2)/8)},\x);
+\foreach \a in {-2,-1,0,1,2} \draw[bleu,semithick] (0,\a) -- (1,{4+2*\a});
+\node[bleu,left] at (-0.28,0) {$\alpha_0$};
+\node[rouge,right] at (1.14,4) {$\alpha_1$};
+\end{tikzpicture}
+
+{\footnotesize straight paths $x(t)=4t+(1+t)x_0$\par}
+\end{column}
+\end{columns}
+\begin{exampleblock}{Running example}
+Paths $x(t)=4t+(1+t)x_0$: $\alpha_t=\Gauss(4t,(1+t)^2)$, field $v_t(x)=4+\frac{x-4t}{1+t}$. Check: $\dot x=4+x_0=v_t(x(t))$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{The continuity equation: mass is conserved}
+\begin{itemize}
+\item The mass in a region $A$ changes only by what flows through its boundary:
+\(
+\frac{d}{dt}\int_A\rho_t=-\int_{\partial A}\rho_t\ip{v_t}{n}
+\)
+\where{$n$ is the outward normal; $\rho_tv_t$ is the flux of mass.} The divergence theorem then gives $\partial_t\rho_t+\dv(\rho_tv_t)=0$.
+\item \textbf{Weak form} (valid for any measure, point clouds included): for every smooth test function $\varphi$,
+\[
+\frac{d}{dt}\int\varphi\,d\alpha_t=\int\ip{\nabla\varphi}{v_t}\,d\alpha_t,
+\quad\text{i.e.}\quad
+\frac{d}{dt}\E\big[\varphi(X_t)\big]=\E\big[\ip{\nabla\varphi(X_t)}{v_t(X_t)}\big]
+\]
+\where{$X_t\sim\alpha_t$ moves along the flow; this is just the chain rule along the particles.}
+\item A point cloud $\frac1n\sum_i\delta_{x_i(t)}$ solves it iff every point obeys $\dot x_i=v_t(x_i)$.
+\item \textbf{On the line} the velocity can be read off the CDF:
+\(
+v_t=-\partial_tF_t/\rho_t
+\)
+\where{$F_t(x)=\alpha_t(]-\infty,x])$; integrate $\partial_t\rho_t=-\partial_x(\rho_tv_t)$ from $-\infty$ to $x$.}
+\end{itemize}
+\begin{exampleblock}{Running example}
+$F_t(x)=\Phi\big(\frac{x-4t}{1+t}\big)$ ($\Phi$: standard Gaussian CDF) gives back $v_t(x)=4+\frac{x-4t}{1+t}$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{One motion of the density, many velocities}
+\begin{columns}[c]
+\begin{column}{0.66\textwidth}
+\begin{itemize}
+\item If $\dv(\rho_tw_t)=0$, then $v_t$ and $v_t+w_t$ move the density in the same way.
+\item Example: the standard Gaussian $\rho$ on $\R^2$ and the rotation field $w(x)=Jx$, $J=\begin{pmatrix}0&-1\\1&0\end{pmatrix}$:
+\(
+\dv(\rho\,Jx)=\ip{\nabla\rho}{Jx}+\rho\dv(Jx)=-\rho\ip{x}{Jx}+0=0 .
+\)
+\where{$\nabla\rho(x)=-x\rho(x)$. The particles turn, the density stays put.}
+\end{itemize}
+\end{column}
+\begin{column}{0.3\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+\shade[inner color=bleu!45,outer color=white] (0,0) circle (1.1);
+\foreach \r in {0.4,0.8} {
+  \draw[rouge,thick,-{Stealth[length=1.4mm]}] (\r,0) arc (0:100:\r);
+  \draw[rouge,thick,-{Stealth[length=1.4mm]}] (-\r,0) arc (180:280:\r);
+}
+\end{tikzpicture}
+
+{\footnotesize $w(x)=Jx$: zero net effect\par}
+\end{column}
+\end{columns}
+\begin{block}{Least-energy velocities are gradients (OT4ML Prop.~14.3)}
+Among all $v_t$ that move a given curve $\alpha_t$, the one with least energy $\int\|v_t\|^2d\alpha_t$ is a gradient: $v_t=\nabla\psi_t$.
+\where{$\psi_t:\R^d\to\R$. The competitors differ by fields $w$ with $\dv(\rho_tw)=0$; the gradients are the fields orthogonal to all of them.}
+\end{block}
+\begin{alertblock}{Trap}
+A curve of distributions does not fix the velocity (except on the line). Say which one you mean.
+\end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{Benamou--Brenier}
+% ============================================================
+
+\begin{frame}{The Benamou--Brenier formula}
+\begin{block}{Theorem (Benamou--Brenier 2000; OT4ML Thm.~14.5)}
+\[
+W_2^2(\alpha_0,\alpha_1)=\inf_{(\alpha_t,v_t)}\int_0^1\!\!\int\|v_t(x)\|^2\,d\alpha_t(x)\,dt
+\quad\text{s.t.}\quad \partial_t\alpha_t+\dv(\alpha_tv_t)=0
+\]
+\where{the curve goes from $\alpha_0$ ($t=0$) to $\alpha_1$ ($t=1$); the double integral is the \textbf{action} (kinetic energy). No $\frac12$ in front in the course book.}
+\end{block}
+\textbf{The minimiser is McCann's interpolation}: each grain goes straight to its image under the optimal map $T$, at constant speed:
+\[
+\alpha_t=\big((1-t)\Id+tT\big)\push\alpha_0,\qquad v_t\big((1-t)x+tT(x)\big)=T(x)-x
+\]
+\where{$T$ is the Brenier map from $\alpha_0$ to $\alpha_1$ (Lecture 1).}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Trap}
+$\alpha_t$ is \textbf{not} the mixture $(1-t)\alpha_0+t\alpha_1$: mass moves, it does not fade.
+\end{alertblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Running example}
+Speed of the grain from $x_0$: $4+x_0$. Action $\E(4+X_0)^2=17=W_2^2$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Why it holds: two inequalities}
+\textbf{No motion does better} ($\ge$). Take any admissible $(\alpha_t,v_t)$ with flow $T_t$, and $X_t=T_t(X_0)$, $X_0\sim\alpha_0$. Jensen in time:
+\[
+\|X_1-X_0\|^2=\Big\|\int_0^1v_t(X_t)\,dt\Big\|^2\le\int_0^1\|v_t(X_t)\|^2\,dt .
+\]
+Take expectations: $\E\|X_1-X_0\|^2\le\int_0^1\!\int\|v_t\|^2d\alpha_t\,dt$. And $(X_0,X_1)$ is a coupling of $\alpha_0,\alpha_1$, so $W_2^2\le\E\|X_1-X_0\|^2$.
+\where{we used $X_t\sim\alpha_t$, so $\E\|v_t(X_t)\|^2=\int\|v_t\|^2d\alpha_t$.}
+
+\vspace{1mm}
+\textbf{McCann's motion reaches it} ($\le$). $X_t=(1-t)X_0+tT(X_0)$ has constant velocity $T(X_0)-X_0$, so its action is $\E\|T(X_0)-X_0\|^2=W_2^2$.
+\where{$v_t$ is well defined because $x\mapsto(1-t)x+tT(x)$ is injective for $t<1$ ($T$ is monotone: Lecture 1).}
+
+\vspace{1mm}
+\begin{block}{Reading the proof}
+Equality in Jensen $\iff$ constant speed. Equality in the coupling $\iff$ the pairing $(X_0,X_1)$ is optimal. Optimal motion $=$ optimal pairing $+$ straight lines at constant speed.
+\end{block}
+\end{frame}
+
+\begin{frame}{Running example: compare motions in the $(m,\sigma)$ plane}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item Gaussian curves $\alpha_t=\Gauss(m_t,\sigma_t^2)$. On the line the velocity is unique and affine:
+\[
+v_t(x)=\dot m_t+\frac{\dot\sigma_t}{\sigma_t}(x-m_t),\qquad\int v_t^2\,d\alpha_t=\dot m_t^2+\dot\sigma_t^2
+\]
+\where{$\dot m_t,\dot\sigma_t$: time derivatives of the mean and the standard deviation.}
+\item Action $=$ energy of $t\mapsto(m_t,\sigma_t)$: straight wins.
+\end{itemize}
+\end{column}
+\begin{column}{0.37\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=9mm,y=15mm]
+\draw[-{Stealth[length=1.4mm]}] (0,0.8) -- (4.5,0.8) node[below]{$m$};
+\draw[-{Stealth[length=1.4mm]}] (0,0.8) -- (0,2.35) node[left]{$\sigma$};
+\foreach \m in {0,2,4} \node[below] at (\m,0.8) {$\m$};
+\foreach \s in {1,2} {\draw (0,\s) -- (-0.08,\s) node[left]{$\s$};}
+\draw[black!50,dashed,thick] (0,1) -- (4,1) -- (4,2);
+\draw[orange,thick] plot coordinates {(0.000,1.000) (0.200,1.145) (0.400,1.280) (0.600,1.405) (0.800,1.520) (1.000,1.625) (1.200,1.720) (1.400,1.805) (1.600,1.880) (1.800,1.945) (2.000,2.000) (2.200,2.045) (2.400,2.080) (2.600,2.105) (2.800,2.120) (3.000,2.125) (3.200,2.120) (3.400,2.105) (3.600,2.080) (3.800,2.045) (4.000,2.000)};
+\draw[bleu,very thick] (0,1) -- (4,2);
+\fill (0,1) circle (0.6mm) node[above left]{$\alpha_0$};
+\fill (4,2) circle (0.6mm) node[above right]{$\alpha_1$};
+\node[orange] at (2.2,2.25) {bent};
+\node[bleu] at (2.5,1.3) {straight};
+\node[black!60,below] at (2.2,1) {corner};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\par\vspace{4mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\centering\scriptsize
+\begin{tabular}{@{}llr@{}}
+\toprule
+Path & $(m_t,\sigma_t)$ & action\\
+\midrule
+straight (McCann) & $(4t,1+t)$ & $17$\\
+bent & $(4t,1+t+2t(1-t))$ & $18.33$\\
+straight, clock $t^2$ & $(4t^2,1+t^2)$ & $22.67$\\
+corner: translate, dilate & via $(4,1)$ & $34$\\
+mixture $(1-t)\alpha_0+t\alpha_1$ & not Gaussian & $\approx46.1$\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{alertblock}{Trap: the action is not a length}
+Clock $t^2$: right segment, wrong speed, cost $\frac43\cdot17$. Jensen: $\int\|\dot\gamma\|^2\ge\big(\int\|\dot\gamma\|\big)^2$, equality iff constant speed.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{A convex problem: use the momentum}
+In $(\rho,v)$ the problem is not convex: the energy $\rho\|v\|^2$ is $0$ at $(2,0)$ and at $(0,2)$, but $1$ at the midpoint $(1,1)$. Fix: use the \textbf{momentum} $m=\rho v$.
+\begin{block}{Convex formulation}
+\[
+\min_{(\rho,m)}\int_0^1\!\!\int J\big(\rho_t(x),m_t(x)\big)\,dx\,dt\quad\text{s.t.}\quad\partial_t\rho_t+\dv m_t=0
+\]
+\where{$m_t(x)\in\R^d$: mass times velocity. $J(\rho,m)=\|m\|^2/\rho$ if $\rho>0$, $J(0,0)=0$, $+\infty$ otherwise: convex and 1-homogeneous (a perspective function); $+\infty$ forbids momentum without mass. The constraint is now linear.}
+\end{block}
+\begin{block}{Numerics (Benamou--Brenier solver)}
+Staggered space-time grid for $(\rho,m)$; Douglas--Rachford splitting alternates:
+\begin{enumerate}
+\item a pointwise prox of $J$: solve the cubic $(a-\tilde a)(a+2\tau)^2=\tau\|\tilde m\|^2$, set $m=\frac{a\,\tilde m}{a+2\tau}$;
+\item a projection onto the continuity equation: one Poisson equation in space-time.
+\end{enumerate}
+\where{$(\tilde a,\tilde m)$: values at a grid point; $\tau>0$: step; largest real root $a$, or $(0,0)$ if $a\le0$.}
+\end{block}
+\end{frame}
+
+\begin{frame}{The dual problem: a Hamilton--Jacobi equation}
+\begin{block}{Dual Benamou--Brenier (OT4ML Prop.~14.7, smooth case)}
+\[
+W_2^2(\alpha_0,\alpha_1)=\sup_{\varphi}\ \int\varphi_1\,d\alpha_1-\int\varphi_0\,d\alpha_0
+\quad\text{s.t.}\quad\partial_t\varphi_t+\tfrac14\|\nabla\varphi_t\|^2\le0
+\]
+\where{$\varphi:[0,1]\times\R^d\to\R$ smooth. At the optimum $v_t=\frac12\nabla\varphi_t$, and $(-\varphi_0,\varphi_1)$ are Kantorovich potentials (Lecture 4).}
+\end{block}
+\textbf{Weak duality.} For admissible $(\alpha_t,v_t)$ and $\varphi$:
+\[
+\int\varphi_1d\alpha_1-\int\varphi_0d\alpha_0=\int_0^1\!\!\int\big(\partial_t\varphi+\ip{\nabla\varphi}{v}\big)d\alpha_t\,dt
+\le\int_0^1\!\!\int\big(\underbrace{\partial_t\varphi+\tfrac14\|\nabla\varphi\|^2}_{\le0}+\|v\|^2\big)d\alpha_t\,dt
+\]
+\where{equality: weak continuity equation; inequality: Young, $\ip ab\le\frac14\|a\|^2+\|b\|^2$ (equality iff $b=a/2$).}
+\begin{exampleblock}{Running example}
+$\varphi_t(x)=8x+\frac{(x-4t)^2}{1+t}-16t$: $\frac12\partial_x\varphi_t=v_t$, $\partial_t\varphi_t+\frac14(\partial_x\varphi_t)^2=0$, dual value $18-1=17$.
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Flow matching}
+% ============================================================
+
+\begin{frame}{Generative modelling: three things a network can learn}
+\begin{itemize}
+\item Goal: from samples of the data law $\beta$, make new samples. Recipe: draw $z\sim\alpha=\Gauss(0,\Id)$, output $T(z)$, with $T\push\alpha=\beta$.
+\item A neural network can represent:
+\begin{enumerate}
+\item \textbf{the map $T$ itself}: GANs, VAE decoders, normalizing flows;
+\item \textbf{a velocity field $v_t$}, and $T$ is its flow map at $t=1$: continuous normalizing flows, \textbf{flow matching};
+\item \textbf{a score} $\nabla\log\rho_t$, turned into a velocity: \textbf{diffusion models}.
+\end{enumerate}
+\item With a velocity, $T$ is invertible and the trajectories never cross (when the flow is unique).
+\end{itemize}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Trap: generative $\neq$ optimal}
+Any $T$ with $T\push\alpha=\beta$ produces the right samples. Nothing forces it to be the OT map (Optimality section).
+\end{alertblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Running example}
+$T(z)=4+2z$ and $T(z)=4-2z$ both turn $\Gauss(0,1)$ into $\Gauss(4,2^2)$. Costs: $17$ (optimal) and $\E(4-3Z)^2=25$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Flow matching: fix the paths, then average the velocities}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item Pairs $(X_0,X_1)\sim\pi$ (noise, data), e.g.\ independent.
+\item Segments $X_t=(1-t)X_0+tX_1$, speed $X_1-X_0$.
+\where{$\alpha_t$ is the law of $X_t$.}
+\item Segments cross. A field needs one vector per point, so \textbf{average}:
+\end{itemize}
+\[
+v_t(x)=\E\big[X_1-X_0\,\big|\,X_t=x\big]=\frac{\E[X_1\,|\,X_t=x]-x}{1-t}
+\]
+\where{second form: $X_1-X_0=\frac{X_1-X_t}{1-t}$.}
+\end{column}
+\begin{column}{0.37\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=12mm,y=2.6mm]
+\begin{scope}
+\draw[-{Stealth[length=1.2mm]}] (0,-2.5) -- (1.15,-2.5) node[below]{$t$};
+\draw[-{Stealth[length=1.2mm]}] (0,-2.5) -- (0,8.5);
+\foreach \a/\b in {-1.5/5.5,-0.5/1.5,0.5/7,1.5/2.5,0/4} \draw[orange,semithick] (0,\a) -- (1,\b);
+\node[align=center] at (0.5,-4.6) {pairs: cross};
+\end{scope}
+\begin{scope}[xshift=17mm]
+\draw[-{Stealth[length=1.2mm]}] (0,-2.5) -- (1.15,-2.5) node[below]{$t$};
+\draw[-{Stealth[length=1.2mm]}] (0,-2.5) -- (0,8.5);
+\foreach \a in {-1.5,-0.5,0,0.5,1.5} \draw[vert,semithick,domain=0:1,samples=25,variable=\t] plot ({\t},{4*\t+sqrt((1-\t)^2+4*(\t)^2)*\a});
+\node[align=center] at (0.5,-4.6) {flow: no crossing};
+\end{scope}
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\begin{exampleblock}{Running example (independent pairs)}
+$X_t\sim\Gauss(4t,\sigma_t^2)$, $\sigma_t^2=(1-t)^2+4t^2$, and $\mathrm{Cov}(X_1-X_0,X_t)=5t-1$, so
+\(
+v_t(x)=4+\frac{5t-1}{\sigma_t^2}(x-4t).
+\)
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Why it works}
+\begin{block}{Theorem (flow matching field, OT4ML Prop.~16.3)}
+Let $(X_0,X_1)\sim\pi$, $X_t=(1-t)X_0+tX_1\sim\alpha_t$, and $v_t(x)=\E[X_1-X_0\,|\,X_t=x]$. Then
+\begin{enumerate}
+\item $v_t$ is the least-squares fit:
+\(
+v_t=\arg\min_{v}\ \E\|v(X_t)-(X_1-X_0)\|^2;
+\)
+\item $(\alpha_t,v_t)$ solves the continuity equation, from $\alpha_0$ to $\alpha_1$.
+\end{enumerate}
+\where{$\arg\min$ over all $v:\R^d\to\R^d$. Point 1 is the definition of a conditional expectation.}
+\end{block}
+\textbf{Proof of 2} (weak form, slide 5). For a test function $\varphi$:
+\[
+\frac{d}{dt}\E\varphi(X_t)=\E\ip{\nabla\varphi(X_t)}{X_1-X_0}=\E\ip{\nabla\varphi(X_t)}{\E[X_1-X_0\,|\,X_t]}=\E\ip{\nabla\varphi(X_t)}{v_t(X_t)} .
+\]
+\where{first: chain rule along each segment; second: tower property ($\nabla\varphi(X_t)$ is a function of $X_t$).}
+\begin{block}{Consequence}
+If the flow of $v$ is unique, its map $T_1$ pushes $\alpha_0$ onto $\alpha_1$. Only samples of pairs are needed.
+\end{block}
+\end{frame}
+
+\begin{frame}{Training and sampling}
+\textbf{Training}: regress the speed of the segments on $(t,X_t)$:
+\[
+L(\theta)=\E_{t\sim\Unif[0,1]}\ \E_{(X_0,X_1)\sim\pi}\ \big\|v_\theta(t,X_t)-(X_1-X_0)\big\|^2
+\]
+\where{$v_\theta$: a neural network of $(t,x)$. Each step: a batch of noise, data and times; form $X_t$; one gradient step.}
+
+\textbf{Pythagoras} (conditional expectation $=$ orthogonal projection):
+\[
+L(\theta)=\E_t\,\E\big\|v_\theta(t,X_t)-v_t(X_t)\big\|^2+C,\qquad C=\E_t\,\E\big\|X_1-X_0-v_t(X_t)\big\|^2
+\]
+\where{$C$ does not depend on $\theta$; $C>0$ once segments cross: a loss stuck above $0$ is normal.}
+
+\textbf{Sampling}: $x_0\sim\Gauss(0,\Id)$, then solve $\dot x=v_\theta(t,x)$ on $[0,1]$ (Euler: $x_{k+1}=x_k+h\,v_\theta(t_k,x_k)$).
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Trap: one Euler step}
+$h=1$ gives $x_0+v_0(x_0)=\E[X_1]$ (independent pairs): every sample lands on the data mean.
+\end{alertblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Running example}
+$\E(X_1-X_0)^2=21$, action of $v$: $21-\pi$, so the floor is $C=\pi$. One step: $x_0+(4-x_0)=4$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{A second example: noise to two points}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+$\alpha_0=\Gauss(0,1)$, $\alpha_1=\frac12\delta_{-1}+\frac12\delta_{1}$, independent pairs.
+\[
+v_t(x)=\frac{\tanh\!\big(tx/(1-t)^2\big)-x}{1-t}
+\]
+\where{$\E[X_1|X_t=x]=\tanh\big(tx/(1-t)^2\big)$ by Bayes: given $X_1=\pm1$, $X_t\sim\Gauss(\pm t,(1-t)^2)$.}
+\begin{itemize}
+\item Early, $v_{1/2}(0.2)\approx0.36$: a gentle drift. Late, $v_{0.9}(0.5)\approx5.0$: snapped to the nearest atom.
+\item Flow map $T_1(x)=\sign(x)$ (paths do not cross): the OT map.
+\item Costs: pairs $\E(X_1-X_0)^2=2$; action of $v\approx0.98$; flow map $W_2^2=2-2\sqrt{2/\pi}\approx0.40$.
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=38mm,y=8mm]
+\draw[-{Stealth[length=1.4mm]}] (0,-2.3) -- (1.12,-2.3) node[below]{$t$};
+\draw[-{Stealth[length=1.4mm]}] (0,-2.3) -- (0,2.4) node[left]{$x$};
+\node[below] at (0,-2.3) {$0$}; \node[below] at (1,-2.3) {$1$};
+\draw[bleu!70,domain=-2.2:2.2,samples=40] plot ({-0.09*exp(-((\x)^2)/2)},\x);
+\draw[vert,semithick] plot coordinates {(0.000,-2.000) (0.026,-1.950) (0.051,-1.901) (0.077,-1.853) (0.102,-1.807) (0.128,-1.763) (0.153,-1.721) (0.179,-1.681) (0.204,-1.643) (0.230,-1.607) (0.255,-1.573) (0.281,-1.541) (0.306,-1.512) (0.332,-1.485) (0.357,-1.460) (0.383,-1.437) (0.408,-1.415) (0.434,-1.395) (0.459,-1.375) (0.485,-1.357) (0.510,-1.338) (0.536,-1.321) (0.561,-1.303) (0.587,-1.285) (0.612,-1.268) (0.638,-1.250) (0.663,-1.232) (0.689,-1.215) (0.714,-1.197) (0.740,-1.180) (0.765,-1.162) (0.791,-1.144) (0.816,-1.127) (0.842,-1.109) (0.867,-1.091) (0.893,-1.074) (0.918,-1.056) (0.944,-1.039) (0.969,-1.021) (0.995,-1.003) (1,-1)};
+\draw[vert,semithick] plot coordinates {(0.000,-1.200) (0.026,-1.170) (0.051,-1.140) (0.077,-1.112) (0.102,-1.084) (0.128,-1.058) (0.153,-1.033) (0.179,-1.009) (0.204,-0.986) (0.230,-0.966) (0.255,-0.946) (0.281,-0.929) (0.306,-0.913) (0.332,-0.900) (0.357,-0.889) (0.383,-0.881) (0.408,-0.875) (0.434,-0.872) (0.459,-0.871) (0.485,-0.872) (0.510,-0.876) (0.536,-0.880) (0.561,-0.886) (0.587,-0.892) (0.612,-0.899) (0.638,-0.905) (0.663,-0.912) (0.689,-0.919) (0.714,-0.925) (0.740,-0.932) (0.765,-0.939) (0.791,-0.945) (0.816,-0.952) (0.842,-0.959) (0.867,-0.965) (0.893,-0.972) (0.918,-0.979) (0.944,-0.985) (0.969,-0.992) (0.995,-0.999) (1,-1)};
+\draw[vert,semithick] plot coordinates {(0.000,-0.600) (0.026,-0.585) (0.051,-0.570) (0.077,-0.556) (0.102,-0.542) (0.128,-0.529) (0.153,-0.517) (0.179,-0.505) (0.204,-0.493) (0.230,-0.483) (0.255,-0.474) (0.281,-0.465) (0.306,-0.458) (0.332,-0.453) (0.357,-0.449) (0.383,-0.446) (0.408,-0.447) (0.434,-0.449) (0.459,-0.455) (0.485,-0.464) (0.510,-0.478) (0.536,-0.495) (0.561,-0.516) (0.587,-0.540) (0.612,-0.566) (0.638,-0.594) (0.663,-0.622) (0.689,-0.651) (0.714,-0.680) (0.740,-0.708) (0.765,-0.737) (0.791,-0.765) (0.816,-0.794) (0.842,-0.823) (0.867,-0.851) (0.893,-0.880) (0.918,-0.909) (0.944,-0.937) (0.969,-0.966) (0.995,-0.994) (1,-1)};
+\draw[vert,semithick] plot coordinates {(0.000,-0.150) (0.026,-0.146) (0.051,-0.143) (0.077,-0.139) (0.102,-0.136) (0.128,-0.132) (0.153,-0.129) (0.179,-0.126) (0.204,-0.123) (0.230,-0.121) (0.255,-0.118) (0.281,-0.116) (0.306,-0.115) (0.332,-0.113) (0.357,-0.112) (0.383,-0.112) (0.408,-0.113) (0.434,-0.114) (0.459,-0.116) (0.485,-0.120) (0.510,-0.126) (0.536,-0.134) (0.561,-0.147) (0.587,-0.165) (0.612,-0.191) (0.638,-0.226) (0.663,-0.271) (0.689,-0.323) (0.714,-0.378) (0.740,-0.433) (0.765,-0.489) (0.791,-0.544) (0.816,-0.600) (0.842,-0.656) (0.867,-0.711) (0.893,-0.767) (0.918,-0.822) (0.944,-0.878) (0.969,-0.934) (0.995,-0.989) (1,-1)};
+\draw[vert,semithick] plot coordinates {(0.000,0.150) (0.026,0.146) (0.051,0.143) (0.077,0.139) (0.102,0.136) (0.128,0.132) (0.153,0.129) (0.179,0.126) (0.204,0.123) (0.230,0.121) (0.255,0.118) (0.281,0.116) (0.306,0.115) (0.332,0.113) (0.357,0.112) (0.383,0.112) (0.408,0.113) (0.434,0.114) (0.459,0.116) (0.485,0.120) (0.510,0.126) (0.536,0.134) (0.561,0.147) (0.587,0.165) (0.612,0.191) (0.638,0.226) (0.663,0.271) (0.689,0.323) (0.714,0.378) (0.740,0.433) (0.765,0.489) (0.791,0.544) (0.816,0.600) (0.842,0.656) (0.867,0.711) (0.893,0.767) (0.918,0.822) (0.944,0.878) (0.969,0.934) (0.995,0.989) (1,1)};
+\draw[vert,semithick] plot coordinates {(0.000,0.600) (0.026,0.585) (0.051,0.570) (0.077,0.556) (0.102,0.542) (0.128,0.529) (0.153,0.517) (0.179,0.505) (0.204,0.493) (0.230,0.483) (0.255,0.474) (0.281,0.465) (0.306,0.458) (0.332,0.453) (0.357,0.449) (0.383,0.446) (0.408,0.447) (0.434,0.449) (0.459,0.455) (0.485,0.464) (0.510,0.478) (0.536,0.495) (0.561,0.516) (0.587,0.540) (0.612,0.566) (0.638,0.594) (0.663,0.622) (0.689,0.651) (0.714,0.680) (0.740,0.708) (0.765,0.737) (0.791,0.765) (0.816,0.794) (0.842,0.823) (0.867,0.851) (0.893,0.880) (0.918,0.909) (0.944,0.937) (0.969,0.966) (0.995,0.994) (1,1)};
+\draw[vert,semithick] plot coordinates {(0.000,1.200) (0.026,1.170) (0.051,1.140) (0.077,1.112) (0.102,1.084) (0.128,1.058) (0.153,1.033) (0.179,1.009) (0.204,0.986) (0.230,0.966) (0.255,0.946) (0.281,0.929) (0.306,0.913) (0.332,0.900) (0.357,0.889) (0.383,0.881) (0.408,0.875) (0.434,0.872) (0.459,0.871) (0.485,0.872) (0.510,0.876) (0.536,0.880) (0.561,0.886) (0.587,0.892) (0.612,0.899) (0.638,0.905) (0.663,0.912) (0.689,0.919) (0.714,0.925) (0.740,0.932) (0.765,0.939) (0.791,0.945) (0.816,0.952) (0.842,0.959) (0.867,0.965) (0.893,0.972) (0.918,0.979) (0.944,0.985) (0.969,0.992) (0.995,0.999) (1,1)};
+\draw[vert,semithick] plot coordinates {(0.000,2.000) (0.026,1.950) (0.051,1.901) (0.077,1.853) (0.102,1.807) (0.128,1.763) (0.153,1.721) (0.179,1.681) (0.204,1.643) (0.230,1.607) (0.255,1.573) (0.281,1.541) (0.306,1.512) (0.332,1.485) (0.357,1.460) (0.383,1.437) (0.408,1.415) (0.434,1.395) (0.459,1.375) (0.485,1.357) (0.510,1.338) (0.536,1.321) (0.561,1.303) (0.587,1.285) (0.612,1.268) (0.638,1.250) (0.663,1.232) (0.689,1.215) (0.714,1.197) (0.740,1.180) (0.765,1.162) (0.791,1.144) (0.816,1.127) (0.842,1.109) (0.867,1.091) (0.893,1.074) (0.918,1.056) (0.944,1.039) (0.969,1.021) (0.995,1.003) (1,1)};
+\fill[rouge] (1,1) circle (0.8mm) node[right]{$+1$};
+\fill[rouge] (1,-1) circle (0.8mm) node[right]{$-1$};
+\end{tikzpicture}
+
+{\footnotesize flow trajectories from $x_0=\pm0.15,\pm0.6,\pm1.2,\pm2$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What does flow matching cost? A chain of inequalities}
+\begin{block}{The cost chain}
+\[
+W_2^2(\alpha_0,\alpha_1)\ \le\ \E\|T_1(X_0)-X_0\|^2\ \le\ \int_0^1\!\!\int\|v_t\|^2d\alpha_t\,dt\ \le\ \E_\pi\|X_1-X_0\|^2
+\]
+\where{$T_1$: flow map. First: $T_1$ is a transport map. Second: Jensen in time (slide 8). Third: Jensen for conditional expectations, $\|\E[Y|X_t]\|^2\le\E[\|Y\|^2|X_t]$.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item The flow never moves mass more than the coupling it was trained on: averaging untangles the crossings.
+\end{itemize}
+\begin{exampleblock}{Running example}
+$17=W_2^2=$ cost of $T_1$ $<21-\pi\approx17.86<21$. $T_1(x)=4+2x$ is the OT map, but the paths are curved: $\sigma_{1/2}=1.118$, not $1.5$.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=28mm,y=2.5mm]
+\draw[-{Stealth[length=1.4mm]}] (0,-3) -- (1.12,-3) node[below]{$t$};
+\draw[-{Stealth[length=1.4mm]}] (0,-3) -- (0,9) node[left]{$x$};
+\foreach \a in {-2,-1,0,1,2} {
+  \draw[bleu,dashed] (0,\a) -- (1,{4+2*\a});
+  \draw[vert,thick,domain=0:1,samples=25,variable=\t] plot ({\t},{4*\t+sqrt((1-\t)^2+4*(\t)^2)*\a});
+}
+\end{tikzpicture}
+
+{\footnotesize \textcolor{vert}{flow matching} vs \textcolor{bleu}{McCann}: same ends\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Diffusion}
+% ============================================================
+
+\begin{frame}{Diffusion models: the same velocity from a score}
+\begin{block}{Tweedie's identity (OT4ML Prop.~16.6)}
+If $Z=W+\sigma\varepsilon$ with $\varepsilon\sim\Gauss(0,\Id)$ independent of $W$, then
+\(
+\E[W\,|\,Z=z]=z+\sigma^2\nabla\log\rho_\sigma(z)
+\)
+\where{$\rho_\sigma$: density of $Z$ ($W$ blurred by noise of size $\sigma$); $\nabla\log\rho_\sigma$: its \textbf{score}. Proof: appendix.}
+\end{block}
+\begin{itemize}
+\item Noise at $t=0$: $X_t/t=X_1+\frac{1-t}{t}X_0$. Tweedie with $\sigma=\frac{1-t}t$ turns the flow matching field into
+\[
+v_t(x)=\frac xt+\frac{1-t}t\,\nabla\log\rho_t(x)
+\]
+\where{$\rho_t$: density of $X_t$. A gradient field: denoiser $\E[X_1|X_t]$, score and velocity carry the same information.}
+\item Diffusion models learn the score, then sample with the ODE $\dot x=v_t(x)$ or with an SDE
+\(
+dX=\big(v_t+\tfrac{s^2}2\nabla\log\rho_t\big)dt+s\,dB_t
+\)
+\where{$B$: Brownian motion, $s\ge0$. Same marginals $\alpha_t$ for every $s$ (Fokker--Planck).}
+\item Noise schedules $X_t=a_tX_0+b_tX_1$ (Ornstein--Uhlenbeck included, after a change of time) change the paths, not the final map of the ODE (argument of Exercise 1(iii)).
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{Optimality}
+% ============================================================
+
+\begin{frame}{When is the flow matching map optimal?}
+\begin{itemize}
+\item \textbf{On the line: always} (Exercise 3). Paths cannot cross, so $T_1$ is nondecreasing: the OT map, for any coupling. Running example: $T_1(x)=4+2x$.
+\item \textbf{Gaussians, independent pairs} (OT4ML Prop.~16.8): $\Gauss(0,\Sigma_0)\to\Gauss(0,\Sigma_1)$. The field is linear, $v_t(x)=A_tx$, and
+\[
+A_t=\big(t\Sigma_1-(1-t)\Sigma_0\big)\Sigma_t^{-1},\qquad
+T_1\FM=\Sigma_0^{1/2}C^{1/2}\Sigma_0^{-1/2},\quad C=\Sigma_0^{-1/2}\Sigma_1\Sigma_0^{-1/2}
+\]
+\where{$\Sigma_t=(1-t)^2\Sigma_0+t^2\Sigma_1$ is the covariance of $X_t$. Proof by whitening: appendix.}
+\end{itemize}
+\begin{block}{Optimality test}
+$T_1\FM$ is optimal $\iff$ $\Sigma_0\Sigma_1=\Sigma_1\Sigma_0$. It then equals $\Sigma_1^{1/2}\Sigma_0^{-1/2}$, symmetric positive definite.
+\end{block}
+\begin{exampleblock}{A hidden rotation in $\R^2$}
+$\Sigma_0=\mathrm{diag}(4,1)$ and $\Sigma_1=\left(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right)$ do not commute. $T_1\FM\approx\left(\begin{smallmatrix}0.664&0.486\\0.122&1.393\end{smallmatrix}\right)$, not symmetric, cost $0.902$; $T_{\mathrm{OT}}\approx\left(\begin{smallmatrix}0.697&0.243\\0.243&1.328\end{smallmatrix}\right)$, $W_2^2=0.771$. Both push $\Gauss(0,\Sigma_0)$ to $\Gauss(0,\Sigma_1)$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Better couplings, straighter paths}
+\begin{itemize}
+\item \textbf{Optimal coupling} $\pi=(\Id,T)\push\alpha_0$: segments do not cross for $t<1$, so $v_t(X_t)=T(X_0)-X_0$ exactly. Flow matching gives McCann's interpolation, the flow map is $T$, and $C=0$. Running example: pairs $(X_0,4+2X_0)$, action $17$.
+\item \textbf{Minibatch OT}: in each batch of $n$ noise and $n$ data points, solve the $n\times n$ assignment problem (Lecture 2); train on the matched pairs. Straighter paths, fewer Euler steps; only an approximation of the OT coupling.
+\item \textbf{Reflow} (rectified flow): retrain on the new pairs $(X_0,T_1(X_0))$. By the cost chain, the cost does not increase, and the paths get straighter.
+\end{itemize}
+\begin{alertblock}{Trap: straight $\neq$ optimal}
+In the hidden rotation, $T_1\FM$ is linear with positive eigenvalues ($0.59$ and $1.47$), so the segments $x\mapsto(1-t)x+tT_1\FM x$ never cross. Reflow gives back the same map: a fixed point with cost $0.902>W_2^2=0.771$.
+\end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{Beyond}
+% ============================================================
+
+\begin{frame}{Schr\"odinger bridges: transport with noise}
+\begin{itemize}
+\item Replace straight lines by Brownian paths of small variance $\varepsilon$. Among all random paths from $\alpha_0$ to $\alpha_1$, find the law closest to Brownian motion:
+\[
+\mathrm{SB}_\varepsilon=\inf_P\big\{\varepsilon\KL(P\,|\,R^\varepsilon):\ P_0=\alpha_0,\ P_1=\alpha_1\big\}
+\]
+\where{$P$: law of a random path $(X_t)_{t\in[0,1]}$; $R^\varepsilon$: Brownian motion with variance $\varepsilon$ per unit time; $P_0,P_1$: laws of $X_0,X_1$ under $P$.}
+\item The problem splits in two:
+\begin{enumerate}
+\item the endpoints $(X_0,X_1)$ solve \textbf{entropic OT} with cost $\frac12\|x-y\|^2$ and strength $\varepsilon$ (Lecture 7, Sinkhorn);
+\item given $(X_0,X_1)=(x,y)$, the path is a \textbf{Brownian bridge} from $x$ to $y$.
+\end{enumerate}
+\item As $\varepsilon\to0$, the bridges become segments and the coupling becomes optimal: back to McCann.
+\item In machine learning: stochastic samplers, and bridges learned between two data sets (no Gaussian end needed).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Multimarginal OT and barycenters}
+\begin{block}{Multimarginal OT}
+\[
+\mathrm{MMOT}_c(\alpha_1,\dots,\alpha_S)=\inf_{\pi\in U(\alpha_1,\dots,\alpha_S)}\int c(x_1,\dots,x_S)\,d\pi
+\]
+\where{$U(\alpha_1,\dots,\alpha_S)$: joint laws whose $s$-th marginal is $\alpha_s$; $c$: cost of a tuple. $S=2$: Kantorovich.}
+\end{block}
+\begin{itemize}
+\item \textbf{Wasserstein barycenter}: $\beta^\star=\arg\min_\beta\sum_s\lambda_sW_2^2(\alpha_s,\beta)$, with $\lambda_s\ge0$, $\sum_s\lambda_s=1$.
+\item It is a multimarginal problem: $\beta^\star=B\push\pi^\star$, with
+\(
+B(x)=\sum_s\lambda_sx_s,\ c(x)=\sum_s\lambda_s\|x_s-B(x)\|^2
+\)
+\where{$B(x)$: weighted mean of the tuple; $c$: its spread; $\pi^\star$: optimal for $c$.}
+\item Two measures, weights $(1-t,t)$: the barycenter is McCann's interpolation $\alpha_t$.
+\item Discrete $\alpha_s$ with $n_s$ atoms: some barycenter has at most $\sum_sn_s-S+1$ atoms (a vertex of the linear program).
+\end{itemize}
+\begin{exampleblock}{Running example}
+Barycenter of $\Gauss(0,1)$ and $\Gauss(4,2^2)$, weights $(1-t,t)$: $\Gauss(4t,(1+t)^2)$, the McCann curve.
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{Exercise sheet at a glance (1/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.7cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1(i) & pairs $(AX_0+b,AX_1+b)$ & new interpolant $AX_t+b$, pathwise speed $A(X_1-X_0)$ & $v^{A,b}_t(x)=A\,v_t\big(A^{-1}(x-b)\big)$\\
+1(ii) & pairs $(X_0,X_1+b)$ & new interpolant $X_t+tb$, speed $X_1-X_0+b$ & $v^b_t(x)=v_t(x-tb)+b$\\
+1(iii) & pairs $(X_0,cX_1)$, $c>0$ & $(1-t)X_0+tcX_1=sX_r$ with $s=1-t+tc$, $r=\frac{tc}s$; and $cX_1-X_0=(c-1)X_r+\frac cs(X_1-X_0)$ & $v^c_t(x)=\frac cs\,v_r\big(\frac xs\big)+\frac{c-1}s\,x$\\
+2 & OT map $T^\star$ after the changes of Ex.~1 & $T^\star=\nabla\varphi$, $\varphi$ convex; is the new map still a convex gradient? & target $+b$: $T^\star+b$. Target $\times c$: $cT^\star$. Both ends $Ax+b$: $AT^\star(A^{-1}(x-b))+b$ is optimal if $A=\lambda Q$ ($Q$ orthogonal), \textbf{not} in general\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~2, counterexample}: shear $A=\left(\begin{smallmatrix}1&1\\0&1\end{smallmatrix}\right)$, $T^\star=\mathrm{diag}(2,1)$ from $\Gauss(0,\Id)$. Then $AT^\star A^{-1}=\left(\begin{smallmatrix}2&-1\\0&1\end{smallmatrix}\right)$ is not symmetric: cost $1.0$, while the optimal map costs $0.754$.\\
+\textbf{Moral}: flow matching fields follow every affine change (Ex.~1), OT maps only similarities. So flow matching with independent pairs cannot always return the OT map.
+\end{frame}
+
+\begin{frame}{Exercise sheet at a glance (2/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.9cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+3 & on $\R$: unique flow $\Rightarrow$ $\varphi_1$ optimal? & two paths that meet would coincide (uniqueness): no crossing & $\varphi_1$ is nondecreasing and pushes $\alpha_0$ to $\alpha_1$: the OT map, for any coupling\\
+4(i) & $(X_0,X_1)$ centred, jointly Gaussian & condition on $X_t$: $\mathrm{Cov}(X_1,X_t)=(1-t)\Sigma_{01}+t\Sigma_1$ & $v_t(x)=\frac1{1-t}\big(((1-t)\Sigma_{01}+t\Sigma_1)\Sigma_t^{-1}-\Id\big)x$\newline independent: $v_t(x)=(t\Sigma_1-(1-t)\Sigma_0)\Sigma_t^{-1}x$\\
+4(ii) & independent, $\Sigma_0,\Sigma_1$ jointly diagonal & common orthonormal eigenbasis: $d$ problems on the line & $y_i(t)=y_i(0)\sqrt{\big((1-t)^2d^0_i+t^2d^1_i\big)/d^0_i}$\newline $\varphi_1=\Sigma_1^{1/2}\Sigma_0^{-1/2}$, symmetric positive: optimal\\
+5 & mixture of Gaussian pairs & tower property over the hidden component $k$ & $v_t(x)=\sum_k\alpha^k(x)\,w^k_t(x)$: Bayes weight times the velocity of component $k$ (Ex.~4, shifted as in Ex.~1(ii))\\
+5 (end) & $\Gauss(0,\Id)\to\frac1K\sum_k\delta_{y_k}$ & component $k$: $\Sigma^k_1=0$, $\Sigma^k_t=(1-t)^2\Id$ & $v_t(x)=\sum_k\mathrm{softmax}_k\Big(-\frac{\|x-ty_k\|^2}{2(1-t)^2}\Big)\,\frac{y_k-x}{1-t}$\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~4}: $\Sigma_t=(1-t)^2\Sigma_0+t(1-t)(\Sigma_{01}+\Sigma_{10})+t^2\Sigma_1$. In (ii), read ``jointly diagonalized'' as ``same orthonormal eigenbasis'' ($\Sigma_0\Sigma_1=\Sigma_1\Sigma_0$).\\
+\textbf{Ex.~5}: $\alpha^k(x)\propto\pi_kp^k_t(x)$, $p^k_t$ the density of $\Gauss(m^k_t,\Sigma^k_t)$. Atoms: at $t=0$ all particles head to the mean of the $y_k$; near $t=1$ the softmax becomes hard and each lands on one atom.
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Computing a velocity}
+\begin{itemize}
+\item Write $X_t=(1-t)X_0+tX_1$, then $v_t(x)=\frac{\E[X_1|X_t=x]-x}{1-t}$.
+\item Gaussian pairs: condition with $\mathrm{Cov}(X_1,X_t)\Sigma_t^{-1}$.
+\item Mixtures: Bayes weights times the velocity of each component.
+\item Affine change, translation, dilation: rewrite the interpolant (Ex.~1).
+\item On the line: $v_t=-\partial_tF_t/\rho_t$, unique.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Actions and optimality}
+\begin{itemize}
+\item Gaussian curve on the line: action $=\int_0^1(\dot m_t^2+\dot\sigma_t^2)\,dt$.
+\item On the line, a flow map is nondecreasing: optimal.
+\item Linear $T=A$: optimal iff $A\in\Sym$ (Lecture 1).
+\item Benamou--Brenier $\ge$: Jensen in time.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Sanity checks}
+$W_2^2\le$ cost of $T_1\le$ action $\le\E_\pi\|X_1-X_0\|^2$. Translation by $b$, OT pairs: $v_t=b$.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item Moving mass: $\dot x=v_t(x)$ $\iff$ $\partial_t\alpha_t+\dv(\alpha_tv_t)=0$. One curve, many velocities; the least-energy one is a gradient.
+\item Benamou--Brenier: $W_2^2=\min\int_0^1\!\int\|v_t\|^2d\alpha_t\,dt$, reached by McCann's straight-line motion. Convex in $(\rho,m=\rho v)$; dual: Hamilton--Jacobi, $v=\frac12\nabla\varphi$.
+\item Flow matching: $v_t(x)=\E[X_1-X_0\,|\,X_t=x]$, learned by least squares; the loss has a floor $C>0$. Diffusion: the same field from the score (Tweedie).
+\item Cost chain: $W_2^2\le$ cost of $T_1\le$ action $\le\E_\pi\|X_1-X_0\|^2$. Optimal on the line, for commuting Gaussians, and with the OT coupling.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next lecture: entropic OT and Sinkhorn}
+Add $\varepsilon\KL(\pi\,|\,\alpha\otimes\beta)$ to Kantorovich's problem. The solution is $\pi=\mathrm{diag}(u)\,K\,\mathrm{diag}(v)$ with $K=e^{-C/\varepsilon}$; Sinkhorn finds $u,v$ by alternate rescalings: fast, parallel, differentiable. It is the endpoint problem of the Schr\"odinger bridge.
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: Tweedie's identity and the score formula}
+\textbf{Tweedie.} $\rho_\sigma(z)=\int g_\sigma(z-w)\,d\beta(w)$ with $g_\sigma$ the density of $\Gauss(0,\sigma^2\Id)$, and $\nabla g_\sigma(u)=-\frac{u}{\sigma^2}g_\sigma(u)$. So
+\[
+\sigma^2\nabla\rho_\sigma(z)=\int(w-z)\,g_\sigma(z-w)\,d\beta(w)=\rho_\sigma(z)\big(\E[W|Z=z]-z\big).
+\]
+\where{$\beta$: law of $W$; given $Z=z$, $W$ has density $\propto g_\sigma(z-w)$ with respect to $\beta$ (Bayes).} Divide by $\rho_\sigma(z)$.
+
+\vspace{1mm}
+\textbf{Score formula.} $X_t/t=X_1+\sigma X_0$ with $\sigma=\frac{1-t}t$. The density of $X_t/t$ at $x/t$ has score $t\nabla\log\rho_t(x)$ (chain rule), so
+\[
+\E[X_1|X_t=x]=\frac xt+\sigma^2\,t\,\nabla\log\rho_t(x)=\frac xt+\frac{(1-t)^2}t\nabla\log\rho_t(x),
+\]
+and $v_t(x)=\frac{\E[X_1|X_t=x]-x}{1-t}=\frac xt+\frac{1-t}t\nabla\log\rho_t(x)$.
+
+\begin{exampleblock}{Running example}
+$\nabla\log\rho_t(x)=-\frac{x-4t}{\sigma_t^2}$; coefficient of $x-4t$: $\frac1t-\frac{1-t}{t\sigma_t^2}=\frac{\sigma_t^2-1+t}{t\sigma_t^2}=\frac{5t-1}{\sigma_t^2}$, as on slide 13.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Appendix: Gaussian flow matching by whitening}
+$X_0\sim\Gauss(0,\Sigma_0)$ and $X_1\sim\Gauss(0,\Sigma_1)$ independent.
+\begin{enumerate}
+\item \textbf{Whiten}: $Y=\Sigma_0^{-1/2}X$, so $Y_0\sim\Gauss(0,\Id)$, $Y_1\sim\Gauss(0,C)$, independent, $C=\Sigma_0^{-1/2}\Sigma_1\Sigma_0^{-1/2}$. Flows follow linear changes (Ex.~1(i)): $T\FM_X=\Sigma_0^{1/2}\,T\FM_Y\,\Sigma_0^{-1/2}$.
+\item \textbf{Rotate}: in an orthonormal eigenbasis of $C$, $Y_0$ is still standard: $d$ independent problems $\Gauss(0,1)\to\Gauss(0,c_i)$ on the line, flow map $\sqrt{c_i}\,x$. So $T\FM_Y=C^{1/2}$.
+\item \textbf{Conclude}: $T_1\FM=\Sigma_0^{1/2}C^{1/2}\Sigma_0^{-1/2}$. It is similar to $C^{1/2}$, so its eigenvalues are positive.
+\item \textbf{Test}: $T_1\FM$ is symmetric $\iff$ $\Sigma_0$ commutes with $C^{1/2}$ $\iff$ $\Sigma_0$ commutes with $C$ $\iff$ $\Sigma_0\Sigma_1=\Sigma_1\Sigma_0$.
+\end{enumerate}
+\where{symmetric with positive eigenvalues $\Rightarrow$ gradient of a convex function $\Rightarrow$ optimal; not symmetric $\Rightarrow$ not a gradient $\Rightarrow$ not optimal (Lecture 1).}
+
+When they commute, $T_1\FM=\Sigma_1^{1/2}\Sigma_0^{-1/2}$: the Gaussian OT map of Lecture 1.
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+Symbol & Meaning & Symbol & Meaning\\
+\midrule
+$\alpha_t$, $\rho_t$ & law and density at time $t$ & $\pi$ & coupling of $(X_0,X_1)$\\
+$v_t$ & velocity field & $X_t$ & $(1-t)X_0+tX_1$\\
+$T_t$ & flow map, $\alpha_t=(T_t)\push\alpha_0$ & $v_\theta$ & network for the velocity\\
+$\dv$ & divergence $\sum_i\partial_{x_i}$ & $C$ & floor of the flow matching loss\\
+$m=\rho v$ & momentum & $\nabla\log\rho_t$ & score\\
+$J(\rho,m)$ & $\|m\|^2/\rho$ & $\Sigma_t$ & covariance of $X_t$\\
+$\varphi_t$ & dual potential, $v=\frac12\nabla\varphi$ & $T_1\FM$ & flow matching map\\
+$T$ & optimal (Brenier) map & $R^\varepsilon$ & Brownian motion, variance $\varepsilon$\\
+$F_t$ & CDF on the line & $U(\alpha_1,\dots,\alpha_S)$ & multimarginal couplings\\
+\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\raggedright\footnotesize
+\textbf{Convention.} Noise at $t=0$, data at $t=1$, as in the exercise sheet. Parts of the course book put the noise at $t=1$ (e.g.\ Prop.~16.7): swap $t$ and $1-t$ when you compare.
+\end{frame}
+
+\end{document}

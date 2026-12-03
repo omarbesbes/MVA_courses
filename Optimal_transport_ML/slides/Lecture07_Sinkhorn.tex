@@ -1,0 +1,773 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 7 (18 November 2026, G. Peyre): entropic regularisation
+%  and Sinkhorn's algorithm.
+%  Study deck built from the handwritten notes of the lecture
+%  and from the exercise sheet "Sinkhorn".
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,decorations.pathmorphing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+% ---------- macros added for this lecture ----------
+\newcommand{\Ucal}{\mathrm{U}}
+\newcommand{\dH}{d_{\mathcal H}}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\LSE}{LSE}
+\newcommand{\softmin}{\min\nolimits_{\varepsilon}}
+
+\title[Lecture 7: entropic OT and Sinkhorn]{Lecture 7: entropic regularisation and Sinkhorn's algorithm}
+\subtitle{Blur the transport plan a little, and optimal transport becomes\\a matrix scaling problem, solved by alternate normalisations}
+\author[OT for ML, MVA]{Study deck for the lecture of Gabriel Peyr\'e (18 November 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built from the handwritten notes of the lecture and the exercise sheet ``Sinkhorn''}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Entropy}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+Exact optimal transport is a linear program: about $n^3$ operations, and a sparse optimal plan. Adding $\varepsilon$ times the entropy of the plan makes the problem strictly convex. Its unique solution is dense, of the form $P=\diag(u)\,K\diag(v)$ with $K=e^{-C/\varepsilon}$. The scalings $u,v$ are found by \textbf{Sinkhorn's algorithm}: rescale the rows, then the columns, and repeat. Each step costs two matrix--vector products. The temperature $\varepsilon$ trades accuracy (small $\varepsilon$) for speed (large $\varepsilon$).
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{enumerate}
+\item \textbf{Entropy}: the regularised problem.
+\item \textbf{Sinkhorn}: scale rows, then columns.
+\item \textbf{Convergence}: Hilbert's metric.
+\item \textbf{Divergences}: KL and $\varphi$-divergences.
+\end{enumerate}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item \textbf{General measures}: the limits in $\varepsilon$.
+\item \textbf{Dual}: soft $c$-transforms, log domain.
+\item \textbf{Uses}: gradients, unbalanced transport.
+\item \textbf{Wrap-up}: the exercise sheet.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{The entropic problem: blur the plan}
+\sofar{Kantorovich (Lecture 2) is a linear program: about $n^3\log n$ operations, and a sparse optimal plan (a vertex).}
+\begin{block}{Entropic regularisation}
+\[
+\min_{P\in\Ucal(a,b)}\ \ip CP+\varepsilon H(P),\qquad H(P)=\sum_{i,j}P_{ij}\log P_{ij},
+\]
+\where{$\Ucal(a,b)=\{P\in\R_+^{n\times m}:P\1=a,\ P^\top\1=b\}$ are the couplings, $C_{ij}=c(x_i,y_j)$, and $\varepsilon>0$ is the \textbf{temperature}. $H$ (minus the entropy) is convex, and small when $P$ is spread out.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\begin{exampleblock}{Running example (Exercise 1, $p=0.3$)}
+$a=(0.3,0.7)$, $b=(\frac12,\frac12)$, $C=\big(\begin{smallmatrix}0&1\\1&0\end{smallmatrix}\big)$. All couplings:
+\(
+P(x)=\big(\begin{smallmatrix}x&0.3-x\\0.5-x&0.2+x\end{smallmatrix}\big)
+\), $x\in[0,0.3]$.
+Cost $\ip C{P(x)}=0.8-2x$: exact OT is $x=0.3$.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=14mm,y=10mm]
+\draw[very thick,black!40] (0,0) -- (3,0);
+\fill[black!60] (0,0) circle (0.9mm);
+\node[below=1mm] at (0,0) {$x=0$};
+\fill[orange] (1.5,0) circle (1.1mm);
+\node[orange!80!black,below=1mm,align=center] at (1.5,0) {$a\otimes b$\\$x=0.15$};
+\fill[bleu] (3,0) circle (1.1mm);
+\node[bleu,below=1mm,align=center] at (3,0) {exact OT\\$x=0.3$};
+\fill[vert] (2.88,0) circle (1.1mm);
+\node[vert!70!black,anchor=south east,align=right] at (3.05,0.15) {$P_\varepsilon$ for $\varepsilon=\frac12$\\$x=0.288$};
+\end{tikzpicture}
+
+{\footnotesize the segment $\Ucal(a,b)$; as $\varepsilon$ decreases,\\$P_\varepsilon$ slides from $a\otimes b$ to exact OT\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{A unique solution, with all entries positive}
+\begin{block}{Proposition}
+If $a_i>0$ and $b_j>0$ for all $i,j$, then for every $\varepsilon>0$ the entropic problem has a \textbf{unique} solution $P_\varepsilon$, and $(P_\varepsilon)_{ij}>0$ for all $i,j$.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item \textbf{Unique}: $H$ is strictly convex; $\Ucal(a,b)$ is convex and compact.
+\item \textbf{Positive}: $s\log s$ has slope $-\infty$ at $s=0$. If some $P_{ij}=0$, moving a little towards $a\otimes b$ lowers the objective (appendix). So the solution is never on a vertex.
+\end{itemize}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=30mm,y=40mm]
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (1.12,0) node[right]{$s$};
+\draw[-{Stealth[length=1.3mm]}] (0,-0.5) -- (0,0.12);
+\draw[very thick,bleu] plot coordinates {(0.000,0.0000) (0.005,-0.0265) (0.010,-0.0461) (0.020,-0.0782) (0.040,-0.1288) (0.070,-0.1861) (0.100,-0.2303) (0.150,-0.2846) (0.200,-0.3219) (0.300,-0.3612) (0.368,-0.3679) (0.450,-0.3593) (0.600,-0.3065) (0.750,-0.2158) (0.900,-0.0948) (1.000,0.0000)};
+\draw[rouge,thick,dashed] (0,0) -- (0.025,-0.47) node[right]{slope $-\infty$};
+\node[below] at (1,0) {1};
+\node[bleu] at (0.62,-0.2) {$s\log s$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\begin{block}{Where it comes from: Schr\"odinger (1931)}
+Brownian particles are observed at $t=0$ and at $t=1$. Their most likely joint law of (start, end) solves this problem, with $c(x,y)=\frac12\|x-y\|^2$ and $\varepsilon$ the noise level. More in section ``General''.
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Sinkhorn}
+% ============================================================
+
+\begin{frame}{The Gibbs form of the solution}
+\begin{block}{Proposition}
+$P$ solves the entropic problem $\iff$ there are $u\in\R_+^n$, $v\in\R_+^m$ with
+\[
+P_{ij}=u_i\,K_{ij}\,v_j,\quad\text{i.e.}\quad P=\diag(u)\,K\diag(v),\qquad K_{ij}=e^{-C_{ij}/\varepsilon},
+\]
+\where{$K$ is the \textbf{Gibbs kernel}, and $\diag(u)$ the diagonal matrix with $u$ on its diagonal.}
+\end{block}
+\textbf{Why.} Put multipliers $f\in\R^n$, $g\in\R^m$ on the two marginal constraints:
+\[
+\mathcal L(P,f,g)=\ip CP+\varepsilon H(P)+\ip f{a-P\1}+\ip g{b-P^\top\1}.
+\]
+No multiplier is needed for $P\ge0$: the solution is positive anyway. Setting $\partial\mathcal L/\partial P_{ij}=0$:
+\[
+C_{ij}+\varepsilon(\log P_{ij}+1)-f_i-g_j=0
+\ \Longrightarrow\
+P_{ij}=\underbrace{e^{f_i/\varepsilon-1/2}}_{u_i}\;e^{-C_{ij}/\varepsilon}\;\underbrace{e^{g_j/\varepsilon-1/2}}_{v_j}.
+\]
+\textbf{Gain}: only $n+m$ unknowns $(u,v)$ instead of the $nm$ entries of $P$.
+\end{frame}
+
+\begin{frame}{Sinkhorn's algorithm: fix the rows, then the columns}
+The marginal constraints become two equations in $(u,v)$:
+\[
+P\1=a\iff u\odot(Kv)=a,\qquad P^\top\1=b\iff v\odot(K^\top u)=b,
+\]
+\where{$\odot$ and $\oslash$ are the entrywise product and division of vectors.}
+\begin{block}{Sinkhorn's algorithm (also called IPFP, or matrix scaling)}
+Start from $v^{(0)}=\1$, and repeat for $\ell=0,1,2,\dots$
+\[
+u^{(\ell+1)}=a\oslash\big(Kv^{(\ell)}\big),\qquad v^{(\ell+1)}=b\oslash\big(K^\top u^{(\ell+1)}\big).
+\]
+After $L$ steps, return $P^{(L)}=\diag(u^{(L)})\,K\diag(v^{(L)})$.
+\end{block}
+\begin{itemize}
+\item The $u$-update makes the \textbf{rows} exact; the $v$-update makes the \textbf{columns} exact.
+\item One step $=$ two matrix--vector products: $O(nm)$, fully parallel (GPU).
+\item Economists know it as the ``gravity model''. With $a=b=\frac1n\1$: every positive matrix can be scaled into a bistochastic one (Sinkhorn, 1964).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Running example: Sinkhorn by hand at $\varepsilon=\frac12$}
+\begin{columns}[c]
+\begin{column}{0.36\textwidth}
+\[
+K=e^{-C/\varepsilon}=\begin{pmatrix}1&e^{-2}\\e^{-2}&1\end{pmatrix},
+\]
+\where{$e^{-2}\approx0.135$; start from $v^{(0)}=\1$.}
+
+\vspace{2mm}
+After each step the columns are exact. The table shows the row error $\|P^{(\ell)}\1-a\|_\infty$: it shrinks by a factor $2$ to $3$ per step.
+\end{column}
+\begin{column}{0.6\textwidth}
+\centering\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$\ell$ & $u^{(\ell)}$ & $v^{(\ell)}$ & $P^{(\ell)}_{11}$ & row error\\
+\midrule
+1 & $(0.264,\,0.617)$ & $(1.438,\,0.766)$ & 0.380 & 0.107\\
+2 & $(0.195,\,0.728)$ & $(1.706,\,0.663)$ & 0.332 & 0.049\\
+3 & $(0.167,\,0.784)$ & $(1.831,\,0.620)$ & 0.306 & 0.020\\
+4 & $(0.157,\,0.806)$ & $(1.881,\,0.604)$ & 0.295 & 0.0075\\
+5 & $(0.153,\,0.815)$ & $(1.900,\,0.598)$ & 0.290 & 0.0028\\
+6 & $(0.151,\,0.818)$ & $(1.907,\,0.596)$ & 0.289 & 0.0010\\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+{\small Limit: $P_\varepsilon\approx\big(\begin{smallmatrix}0.288&0.012\\0.212&0.488\end{smallmatrix}\big)$, i.e.\ $x_\varepsilon=0.2879$.\par}
+\end{column}
+\end{columns}
+\vspace{2mm}
+\begin{exampleblock}{A check that needs no iteration}
+$\diag(u)K\diag(v)$ keeps the cross-ratio of $K$ (the factors $u_iv_j$ cancel):
+\(
+\frac{P_{11}P_{22}}{P_{12}P_{21}}=\frac{K_{11}K_{22}}{K_{12}K_{21}}=e^{(C_{12}+C_{21}-C_{11}-C_{22})/\varepsilon}=e^4 .
+\)
+With $P=P(x)$: a quadratic in $x$, with root $x_\varepsilon=0.2879$ in $[0,0.3]$ (Exercise 1).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{How much does it cost?}
+\begin{block}{Two sources of error}
+\begin{itemize}
+\item \textbf{The blur}: $0\le\ip C{P_\varepsilon}-L_C(a,b)\le\varepsilon\log n$ (for $n\le m$).
+\item \textbf{Stopping after $L$ steps}: $P^{(L)}$ is not exactly $P_\varepsilon$; the smaller $\varepsilon$, the more steps are needed.
+\end{itemize}
+\where{$L_C(a,b)=\min_{P\in\Ucal(a,b)}\ip CP$ is the exact transport cost.}
+\end{block}
+\begin{block}{Theorem (complexity, as stated in the lecture)}
+To get $|\ip C{P^{(L)}}-L_C(a,b)|\le\delta$, take $\varepsilon\approx\delta/\log n$ and $L\approx1/\delta^2$ steps: about $n^2/\delta^2$ operations (up to log factors). An exact solver needs about $n^3\log n$.
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\textbf{Grids are even cheaper.} For $n=n_0^d$ points on a grid and a separable cost ($c(x,y)=\sum_k|x_k-y_k|^p$), $K=K_1\otimes\dots\otimes K_1$, so $Kv$ costs about $d\,n^{1+1/d}$ instead of $n^2$ ($n^{3/2}$ in 2D). For $\|x-y\|^2$, applying $K$ is a Gaussian blur.
+\end{column}
+\begin{column}{0.4\textwidth}
+\begin{exampleblock}{Running example}
+$\ip C{P_\varepsilon}=0.224$ against $0.2$: the blur costs $0.024\le\frac12\log2=0.35$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Convergence}
+% ============================================================
+
+\begin{frame}{Hilbert's projective metric \ {\normalsize\color{black!60}(said in the lecture: not for the exam)}}
+\begin{columns}[c]
+\begin{column}{0.62\textwidth}
+$u$ and $v$ are only defined up to a factor: $(\lambda u,v/\lambda)$ gives the same $P$. So we compare \textbf{rays}: $u\sim u'$ iff $u=\lambda u'$ for some $\lambda>0$.
+\begin{block}{Definition}
+For $u,u'\in\R^n$ with positive entries,
+\[
+\dH(u,u')=\big\|\log u-\log u'\big\|_V=\max_i\log\frac{u_i}{u'_i}-\min_i\log\frac{u_i}{u'_i},
+\]
+\where{$\|z\|_V=\max_iz_i-\min_iz_i$ is the variation seminorm.}
+\end{block}
+\begin{itemize}
+\item $\dH(u,u')=0$ iff $u\sim u'$; $\dH$ is a complete distance between rays.
+\item Dividing by $u$ is an isometry: $\dH(a\oslash u,a\oslash u')=\dH(u,u')$.
+\end{itemize}
+\end{column}
+\begin{column}{0.34\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\fill[vert!15] (0,0) -- (2.6,1.2) arc (24.8:65:2.86) -- cycle;
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (3,0);
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,3);
+\draw[rouge,thick] (0,0) -- (2.85,0.55) node[right]{$u'$};
+\draw[rouge,thick] (0,0) -- (0.7,2.8) node[above]{$u$};
+\draw[bleu,thick] (0,0) -- (2.35,1.35) node[right]{$Ku'$};
+\draw[bleu,thick] (0,0) -- (1.35,2.35) node[above right=-1pt]{$Ku$};
+\node[vert!60!black] at (2.35,2.45) {$K\R^2_+$};
+\end{tikzpicture}
+
+{\footnotesize a positive $K$ squeezes the quadrant into a thinner cone: rays get closer\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Birkhoff's theorem: Sinkhorn converges linearly}
+\begin{block}{Theorem (Birkhoff contraction)}
+If $K>0$ entrywise, then $\dH(Kv,Kv')\le\lambda(K)\,\dH(v,v')$ for some $\lambda(K)<1$. For the Gibbs kernel,
+\[
+\lambda(K)\le\tanh\Big(\frac R{2\varepsilon}\Big)\approx1-2e^{-R/\varepsilon},
+\]
+\where{$R=\max_{ij}C_{ij}-\min_{ij}C_{ij}$ is the spread of the costs ($R=\|C\|_\infty$ when $\min C=0$).}
+\end{block}
+\textbf{Consequence.} A step $u\mapsto a\oslash K(b\oslash K^\top u)$ is two contractions and two isometries:
+\[
+\dH\big(u^{(L)},u^\star\big)\le\lambda(K)^{2L}\,\dH\big(u^{(0)},u^\star\big)\qquad\text{(linear convergence)},
+\]
+\where{$u^\star$ is the scaling of the solution $P_\varepsilon$.}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Trap: small $\varepsilon$ is slow}
+$\lambda\to1$ as $\varepsilon\to0$: accuracy costs speed.
+\end{alertblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Running example}
+$R=1$, $\varepsilon=\frac12$: $\lambda=\tanh1\approx0.76$, $\lambda^2\approx0.58$ per step.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Divergences}
+% ============================================================
+
+\begin{frame}{The Kullback--Leibler divergence}
+\begin{block}{Definition}
+For nonnegative matrices (or vectors) $P,Q$:
+\[
+\KL(P|Q)=\sum_{i,j}\Big(P_{ij}\log\frac{P_{ij}}{Q_{ij}}-P_{ij}+Q_{ij}\Big),
+\]
+\where{the last two terms cancel when $P$ and $Q$ have the same total mass, and $\KL(P|Q)=+\infty$ if some $Q_{ij}=0$ while $P_{ij}>0$.}
+
+\vspace{1mm}
+
+For measures $\pi,\xi$: $\KL(\pi|\xi)=\int\log\frac{d\pi}{d\xi}\,d\pi$ if $\pi$ has a density $\frac{d\pi}{d\xi}$ with respect to $\xi$, and $+\infty$ otherwise.
+\end{block}
+\begin{itemize}
+\item $\KL(\pi|\xi)\ge0$, with equality iff $\pi=\xi$. It is \textbf{not symmetric}.
+\item $+\infty$ as soon as $\pi$ puts mass where $\xi$ has none: e.g.\ $\KL(\delta_x|\delta_y)=+\infty$ for $x\ne y$ (Lecture 1).
+\item The entropy is a KL to the all-ones matrix: $H(P)=\KL(P|\1\1^\top)+\text{constant}$ for a probability matrix $P$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{$\varphi$-divergences: one recipe, many divergences}
+\begin{block}{Definition (Csisz\'ar)}
+\[
+D_\varphi(\pi|\xi)=\int\varphi\Big(\frac{d\pi}{d\xi}\Big)\,d\xi,
+\]
+\where{$\varphi:\R_+\to\R$ is convex with $\varphi(1)=0$. If $\varphi(s)/s\to+\infty$ as $s\to\infty$, then $D_\varphi=+\infty$ when $\pi$ has no density with respect to $\xi$.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.46\textwidth}
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+$\varphi(s)$ & $D_\varphi(\pi|\xi)$\\
+\midrule
+$s\log s$ & $\KL(\pi|\xi)$\\
+$-\log s$ & $\KL(\xi|\pi)$ (reverse KL)\\
+$(s-1)^2$ & $\chi^2$ divergence\\
+$|s-1|$ & total variation $\|\pi-\xi\|_{\TV}$\\
+$(\sqrt s-1)^2$ & squared Hellinger\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{block}{Proposition}
+If $\varphi$ is strictly convex: $D_\varphi(\pi|\xi)\ge0$, with equality iff $\pi=\xi$ (Jensen: $\int\varphi(\frac{d\pi}{d\xi})d\xi\ge\varphi(1)=0$). And $(\pi,\xi)\mapsto D_\varphi(\pi|\xi)$ is jointly convex.
+\end{block}
+\end{column}
+\end{columns}
+\vspace{1mm}
+{\footnotesize\color{black!65}They return in unbalanced transport, where they measure how far the plan's marginals are from $\alpha$ and $\beta$ (Exercise 10).\par}
+\end{frame}
+
+\begin{frame}{The clean version: KL with respect to $a\otimes b$}
+\begin{block}{Entropic problem, KL form}
+\[
+\min_{P\in\Ucal(a,b)}\ \ip CP+\varepsilon\,\KL(P|a\otimes b),
+\]
+\where{$a\otimes b=ab^\top$ is the independent coupling, $(a\otimes b)_{ij}=a_ib_j$.}
+\end{block}
+\textbf{Same solution as with $H$.} For $P\in\Ucal(a,b)$, expanding the logarithm,
+\[
+\KL(P|a\otimes b)=H(P)-\sum_ia_i\log a_i-\sum_jb_j\log b_j=H(P)+\text{constant}.
+\]
+More generally $\KL(P|a'\otimes b')=\KL(P|a\otimes b)+\KL(a|a')+\KL(b|b')$ for $P\in\Ucal(a,b)$.
+\vspace{1mm}
+\begin{itemize}
+\item \textbf{Why prefer it}: $\KL(\pi|\alpha\otimes\beta)$ makes sense for \emph{any} measures $\alpha,\beta$, not only histograms; it is $\ge0$, and $0$ only at the independent coupling.
+\item The exercise sheet uses $\sum P_{ij}(\log P_{ij}-1)=H(P)-1$ on $\Ucal(a,b)$: again the same solution (appendix: conventions).
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{General}
+% ============================================================
+
+\begin{frame}{General measures: the Schr\"odinger problem}
+\begin{block}{Entropic transport between any $\alpha$ and $\beta$}
+\[
+\inf_{\pi}\Big\{\int c\,d\pi+\varepsilon\,\KL(\pi|\alpha\otimes\beta)\ :\ \pi_1=\alpha,\ \pi_2=\beta\Big\},
+\]
+\where{$\pi$ is a probability measure on $X\times Y$ with marginals $\pi_1=\alpha$ and $\pi_2=\beta$ (a coupling, Lecture 3).}
+\end{block}
+\begin{block}{Proposition}
+If $X,Y$ are compact and $c$ is continuous, there is a unique solution $\pi_\varepsilon$.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\textbf{Probabilistic reading.} If $(X,Y)\sim\pi$, then $\KL(\pi|\alpha\otimes\beta)=I(X,Y)$, the \textbf{mutual information}. The problem reads
+\[
+\min_{X\sim\alpha,\ Y\sim\beta}\ \E\big[c(X,Y)\big]+\varepsilon\,I(X,Y).
+\]
+Transport cheaply, without making $Y$ too predictable from $X$.
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\foreach \yy in {0.3,0.9,1.5} {
+  \fill[bleu] (0,\yy) circle (0.8mm);
+  \fill[rouge] (2.6,\yy+0.25) circle (0.8mm);
+  \draw[black!55,decorate,decoration={random steps,segment length=1.5mm,amplitude=0.6mm}] (0.1,\yy) -- (2.5,\yy+0.25);
+}
+\node[bleu,below] at (0,0.05) {$t=0$: $\alpha$};
+\node[rouge,below] at (2.6,0.3) {$t=1$: $\beta$};
+\node at (1.3,2.15) {Brownian particles};
+\end{tikzpicture}
+
+{\footnotesize most likely paths, given both ends\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The two limits: transport at $\varepsilon\to0$, independence at $\varepsilon\to\infty$}
+\begin{block}{Proposition}
+\[
+\pi_\varepsilon\xrightarrow[\varepsilon\to0]{}\ \text{an optimal Kantorovich plan},\qquad
+\pi_\varepsilon\xrightarrow[\varepsilon\to\infty]{}\ \alpha\otimes\beta\qquad(\text{weak convergence}).
+\]
+For histograms with several optimal plans, the limit at $\varepsilon\to0$ is the optimal plan of largest entropy.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+\item $\varepsilon$ is a \textbf{blur dial}: small $\varepsilon$, a sharp plan close to exact transport; large $\varepsilon$, everything is mixed.
+\item The cost $\ip C{P_\varepsilon}$ tends to $L_C(a,b)$.
+\end{itemize}
+\begin{exampleblock}{Running example}
+$x_\varepsilon=0.2432$ at $\varepsilon=1$, $0.2879$ at $\frac12$, $0.2997$ at $\frac14$. Near $0$: $0.3-x_\varepsilon\approx0.75\,e^{-2/\varepsilon}$ (Exercise 1).
+\end{exampleblock}
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=12mm,y=110mm]
+\draw[-{Stealth[length=1.3mm]}] (-1,0.13) -- (2.3,0.13);
+\draw[-{Stealth[length=1.3mm]}] (-1,0.13) -- (-1,0.33) node[above]{$x_\varepsilon$};
+\foreach \t in {-1,0,1,2} \draw (\t,0.13) -- (\t,0.124) node[below]{$\t$};
+\node at (0.6,0.085) {$\log_{10}\varepsilon$};
+\draw[dashed,bleu] (-1,0.3) -- (2.1,0.3) node[right]{exact OT};
+\draw[dashed,orange] (-1,0.15) -- (2.1,0.15) node[right]{$a\otimes b$};
+\node[left] at (-1,0.3) {0.3}; \node[left] at (-1,0.15) {0.15};
+\draw[very thick,vert] plot coordinates {(-1.0,0.3) (-0.9,0.3) (-0.8,0.3) (-0.7,0.3) (-0.6,0.2997) (-0.5,0.2987) (-0.4,0.2953) (-0.3,0.2878) (-0.2,0.2755) (-0.1,0.2599) (0.0,0.2432) (0.1,0.2273) (0.2,0.2131) (0.3,0.201) (0.4,0.191) (0.5,0.1828) (0.6,0.1762) (0.7,0.1708) (0.8,0.1666) (0.9,0.1632) (1.0,0.1605) (1.1,0.1583) (1.2,0.1566) (1.3,0.1553) (1.4,0.1542) (1.5,0.1533) (1.6,0.1526) (1.7,0.1521) (1.8,0.1517) (1.9,0.1513) (2.0,0.151)};
+\fill[vert] (-0.301,0.2879) circle (0.8mm);
+\node[vert!70!black,anchor=north east] at (-0.33,0.284) {$\varepsilon=\frac12$};
+\end{tikzpicture}
+
+{\footnotesize the entropic plan slides from exact OT to $a\otimes b$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Dual}
+% ============================================================
+
+\begin{frame}{The dual: a smooth problem without constraints}
+Put multipliers $f,g$ on the marginal constraints and swap $\inf$ and $\sup$:
+\[
+\sup_{f,g}\ \int f\,d\alpha+\int g\,d\beta+\underbrace{\inf_{\pi\ge0}\Big[\int\big(c-f\oplus g\big)\,d\pi+\varepsilon\KL(\pi|\alpha\otimes\beta)\Big]}_{(\ast)},
+\]
+\where{$(f\oplus g)(x,y)=f(x)+g(y)$, and the KL includes the mass terms ($\pi\ge0$ need not have mass 1).}
+\begin{itemize}
+\item $\varepsilon=0$: $(\ast)=0$ if $f\oplus g\le c$, and $-\infty$ otherwise: the Kantorovich dual (Lecture 4).
+\item $\varepsilon>0$: minimise pointwise in the density $r=\frac{d\pi}{d(\alpha\otimes\beta)}$: $r=e^{(f\oplus g-c)/\varepsilon}$, and $(\ast)=-\varepsilon\iint e^{(f\oplus g-c)/\varepsilon}d\alpha\,d\beta+\varepsilon$.
+\end{itemize}
+\begin{block}{Theorem: the entropic dual}
+\[
+\max_{f,g}\ \int f\,d\alpha+\int g\,d\beta-\varepsilon\iint e^{\frac{f(x)+g(y)-c(x,y)}{\varepsilon}}\,d\alpha(x)\,d\beta(y)+\varepsilon .
+\]
+Unconstrained, concave and smooth: the hard constraint $f\oplus g\le c$ became a smooth penalty. The plan is read off: $d\pi_\varepsilon=e^{(f\oplus g-c)/\varepsilon}\,d(\alpha\otimes\beta)$.
+\end{block}
+\end{frame}
+
+\begin{frame}{Soft $c$-transforms}
+\begin{block}{Maximising the dual in $g$ for a fixed $f$}
+\[
+f^{c,\varepsilon}(y)=-\varepsilon\log\int e^{\frac{f(x)-c(x,y)}{\varepsilon}}\,d\alpha(x),
+\qquad\text{discrete: }\ f^{c,\varepsilon}_j=-\varepsilon\log\sum_ia_i\,e^{\frac{f_i-C_{ij}}{\varepsilon}},
+\]
+\where{set the derivative in $g(y)$ to zero: $1=e^{g(y)/\varepsilon}\int e^{(f(x)-c(x,y))/\varepsilon}d\alpha(x)$. Symmetrically, maximising in $f$ gives $g^{c,\varepsilon}$.}
+\end{block}
+\textbf{It is a soft minimum.} For numbers $z_i$ with weights $a_i$:
+\[
+\softmin(z)=-\varepsilon\log\sum_ia_ie^{-z_i/\varepsilon}\ \xrightarrow[\varepsilon\to0]{}\ \min_iz_i .
+\]
+So $f^{c,\varepsilon}(y)=\min\nolimits_{\varepsilon,x}\big(c(x,y)-f(x)\big)\to f^c(y)=\min_x\big(c(x,y)-f(x)\big)$: the $c$-transform of Lecture 4.
+\begin{exampleblock}{Example: $z=(0,1)$, $a=(\frac12,\frac12)$}
+$\softmin(z)=0.283$ at $\varepsilon=\frac12$, $0.069$ at $\varepsilon=0.1$, $0.0069$ at $\varepsilon=0.01$: it tends to $\min z=0$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Sinkhorn in the log domain}
+\begin{block}{Algorithm (alternate maximisation of the dual)}
+\[
+f^{(0)}=0,\qquad g^{(\ell+1)}=\big(f^{(\ell)}\big)^{c,\varepsilon},\qquad f^{(\ell+1)}=\big(g^{(\ell+1)}\big)^{c,\varepsilon},
+\qquad P_{ij}=a_ib_j\,e^{\frac{f_i+g_j-C_{ij}}{\varepsilon}},
+\]
+\where{the factor $a_ib_j$ comes from $\KL(\cdot|a\otimes b)$: do not forget it.}
+\end{block}
+\textbf{Same updates as before}, with $u_i=a_ie^{f_i/\varepsilon}$, $v_j=b_je^{g_j/\varepsilon}$: $g\leftarrow f^{c,\varepsilon}$ is exactly $v\leftarrow b\oslash K^\top u$.
+\begin{alertblock}{Trap: underflow when $\varepsilon$ is small}
+$C_{ij}=1$, $\varepsilon=10^{-3}$: $K_{ij}=e^{-1000}$ is exactly $0$ in double precision, and $a\oslash Kv$ breaks.
+\end{alertblock}
+\begin{block}{The fix: shift before exponentiating (the log-sum-exp trick)}
+\[
+\softmin(z)=\min_iz_i-\varepsilon\log\sum_ia_i\,e^{-(z_i-\min z)/\varepsilon},
+\]
+\where{every exponent is $\le0$ and one is $0$: no overflow, no total underflow. Same idea: $\LSE(z)=\max z+\LSE(z-\max z)$, with $\LSE(z)=\log\sum_ie^{z_i}$.}
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Uses}
+% ============================================================
+
+\begin{frame}{Gradients of the entropic cost (for learning)}
+Let $W_\varepsilon(a,b;C)=\min_{P\in\Ucal(a,b)}\ip CP+\varepsilon H(P)$, with solution $P_\varepsilon$.
+\begin{block}{Envelope theorem}
+$\frac{d}{d\theta}\min_PF(P,\theta)=\partial_\theta F(P_\theta,\theta)$, where $P_\theta$ is the minimiser: no need to differentiate $P_\theta$.
+\end{block}
+\begin{itemize}
+\item \textbf{In the cost}: $\nabla_CW_\varepsilon=P_\varepsilon$.
+\item \textbf{In the positions}, with $C_{ij}=\frac12\|x_i-y_j\|^2$:
+\[
+\nabla_{x_i}W_\varepsilon=\sum_j(P_\varepsilon)_{ij}(x_i-y_j)=a_i\big(x_i-T_\varepsilon(x_i)\big),\qquad T_\varepsilon(x_i)=\frac1{a_i}\sum_j(P_\varepsilon)_{ij}\,y_j,
+\]
+\where{$T_\varepsilon(x_i)$ is the \textbf{barycentric projection}: the average target of $x_i$ under the blurred plan.}
+\item \textbf{In the weights} (from the dual): $\nabla_aW_\varepsilon=f^\star$, an optimal potential (up to a constant).
+\end{itemize}
+\begin{exampleblock}{Why it matters}
+To fit points $x_i$ to data, run Sinkhorn, then move each $x_i$ along $-\nabla_{x_i}W_\varepsilon$, i.e.\ towards $T_\varepsilon(x_i)$. As $\varepsilon\to0$, $T_\varepsilon(x_i)\to T(x_i)$, the Monge map when it exists (Exercise 11).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Unbalanced transport, briefly}
+\textbf{Why.} Balanced OT must move all the mass: bad with outliers. Penalise the marginals instead.
+\begin{block}{Unbalanced entropic transport}
+\[
+\min_{P\ge0}\ \ip CP+\varepsilon\sum_{i,j}P_{ij}(\log P_{ij}-1)+\tau\,\KL(P\1|a)+\tau\,\KL(P^\top\1|b),
+\]
+\where{$\KL(r|a)=\sum_i\big(r_i\log\frac{r_i}{a_i}-r_i+a_i\big)$, and $\tau>0$ is the price of creating or destroying mass. As $\tau\to\infty$, the penalties become the constraints $P\1=a$, $P^\top\1=b$.}
+\end{block}
+\begin{block}{Sinkhorn survives, with a damping exponent (Exercise 9)}
+\[
+u\leftarrow\big(a\oslash Kv\big)^{\frac{\tau}{\tau+\varepsilon}},\qquad v\leftarrow\big(b\oslash K^\top u\big)^{\frac{\tau}{\tau+\varepsilon}},\qquad P=\diag(u)K\diag(v),
+\]
+\where{the exponent is in $]0,1[$ and tends to $1$ as $\tau\to\infty$. With the sheet's entropy term these updates are exact. Without entropy: Exercise 8.}
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{Exercise sheet ``Sinkhorn'' at a glance (1/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1 & $2\times2$: $a=(p,1-p)$, $b=(\frac12,\frac12)$, cost $0$ on the diagonal, $1$ off it & one free entry $x$; $F'_\varepsilon=-\infty$ at the left end, $+\infty$ at the right end & rows $(x,\,p-x)$, $(\frac12-x,\,\frac12-p+x)$, $x\in[\max(0,p-\frac12),\min(p,\frac12)]$; optimum: $x(\frac12-p+x)=e^{2/\varepsilon}(p-x)(\frac12-x)$ (quadratic); $x_\varepsilon=p-\frac p{1-2p}e^{-2/\varepsilon}+\dots$ ($p<\frac12$)\\
+2 & dual of $\min_{A(P)=b}\ip CP+\varepsilon H(P)$ & $\min_{t\ge0}st+\varepsilon t(\log t-1)=-\varepsilon e^{-s/\varepsilon}$ & $\max_\lambda\ip\lambda b-\varepsilon\sum_ie^{(A^\top\lambda-C)_i/\varepsilon}$; $P=e^{(A^\top\lambda-C)/\varepsilon}$; for OT, $A^\top(f,g)=f\oplus g$\\
+3 & 3 marginals & same, with $f\oplus g\oplus h$ & $f_i\leftarrow\varepsilon\log a_i-\varepsilon\LSE_{j,k}\big((g_j+h_k-C_{ijk})/\varepsilon\big)$, then $g$, then $h$; Hilbert's argument fails: $\dH(v\otimes w,v'\otimes w')=\dH(v,v')+\dH(w,w')$\\
+4 & Gaussians, $c=\frac12(x-y)^2$ & complete the square; Gaussian integral & $g$ quadratic $\Rightarrow$ updated $f$ quadratic; the potentials stay quadratic and $\pi^\star$ is Gaussian\\
+5 & gradients of $W_\varepsilon$ & envelope theorem & $\nabla_CW_\varepsilon=P_\varepsilon$; $\nabla_{x_1}W_\varepsilon=\sum_j(P_\varepsilon)_{1j}(x_1-y_j)$; $\nabla_aW_\varepsilon=f^\star$\\
+6 & convexity; semi-relaxed problem & a sup of affine functions is convex & $W_\varepsilon$ jointly convex in $(a,b)$; $\min_a$ keeps only $P^\top\1=b$: $P_{ij}=b_je^{-C_{ij}/\varepsilon}/\sum_ke^{-C_{kj}/\varepsilon}$\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~1(4)}: the sheet's ``$e^{-\varepsilon/2}$'' should read $e^{-2/\varepsilon}$; with $p=0.3$, $0.3-x_\varepsilon\approx0.75\,e^{-2/\varepsilon}$. \textbf{Conventions}: the sheet uses $\sum P_{ij}(\log P_{ij}-1)$, and a dual without $a_ib_j$ (appendix).
+\end{frame}
+
+\begin{frame}{Exercise sheet ``Sinkhorn'' at a glance (2/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.2cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+7 & invariances & $\int(u(x)+v(y))d\pi$ is fixed by the marginals; factor out $\lambda$ & $c+u\oplus v$: same plan; $\pi_{\lambda c,\varepsilon}=\pi_{c,\varepsilon/\lambda}$: only $c/\varepsilon$ matters\\
+8 & unbalanced OT and its dual & $\inf_{P\ge0}$ of a linear form is $0$ or $-\infty$; $\inf_r\tau\KL(r|a)-fr=\tau a(1-e^{f/\tau})$ & $\max\tau\sum_ia_i(1-e^{f_i/\tau})+\tau\sum_jb_j(1-e^{g_j/\tau})$ s.t.\ $f_i+g_j\ge-C_{ij}$; $\tau\to\infty$: Kantorovich dual (for $-f,-g$)\\
+9 & unbalanced $+$ entropy & combine Ex.~2 and Ex.~8 & unconstrained dual; $u\leftarrow(a\oslash Kv)^{\tau/(\tau+\varepsilon)}$; $\tau\to\infty$: entropic dual\\
+10 & dual of a $\varphi$-divergence & Fenchel--Young, pointwise & $D_\varphi(\alpha|\beta)=\sup_f\int f\,d\alpha-\int\varphi^*(f)\,d\beta$; unbalanced dual: $\sup-\int\varphi^*(f)d\alpha-\int\varphi^*(g)d\beta$ s.t.\ $f\oplus g\ge-c$; KL: $\varphi^*(t)=e^t-1$\\
+11 & barycentric projection & finite sums; divide by $a_i$ & $T_\varepsilon(x_i)\to T(x_i)$; $T_\varepsilon(x_i)=x_i-\frac1{a_i}\nabla_{x_i}W_\varepsilon$\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~8, printed solution}: it derives $C_{ij}+f_i+g_j\ge0$, then writes the constraint as $f_i+g_j\le C_{ij}$ without flipping the signs in the objective. As printed, the dual is wrong (it can exceed the primal). The form above is the correct one; after $f,g\to-f,-g$: $\max\tau\sum a(1-e^{-f/\tau})+\tau\sum b(1-e^{-g/\tau})$ s.t.\ $f\oplus g\le C$.
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Computing}
+\begin{itemize}
+\item Entropic problem: write $P=\diag(u)K\diag(v)$, $K=e^{-C/\varepsilon}$.
+\item Sinkhorn: $v=\1$, then $u\leftarrow a\oslash Kv$, $v\leftarrow b\oslash K^\top u$.
+\item Every entropic dual uses one scalar fact: $\min_{t\ge0}\,st+\varepsilon t(\log t-1)=-\varepsilon e^{-s/\varepsilon}$, at $t=e^{-s/\varepsilon}$.
+\item Soft $c$-transform: set the derivative of the dual in $g(y)$ to zero.
+\item Gradient of an optimal value: envelope theorem.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Checking}
+\begin{itemize}
+\item $\varepsilon\to0$: an optimal Kantorovich plan; $\varepsilon\to\infty$: $a\otimes b$.
+\item $P_\varepsilon$ has all entries $>0$, and the cross-ratios of $K$.
+\item $c+u\oplus v$ gives the same plan; $(\lambda c,\varepsilon)$ is $(c,\varepsilon/\lambda)$.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Traps}
+Three conventions ($H$, $H-1$, $\KL(\cdot|a\otimes b)$): same plan, different values and duals. Small $\varepsilon$: underflow (use the log domain) and slow convergence ($\lambda\to1$).
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item Entropic OT: $\min_{P\in\Ucal(a,b)}\ip CP+\varepsilon\KL(P|a\otimes b)$. Unique, dense solution $P=\diag(u)K\diag(v)$, $K=e^{-C/\varepsilon}$.
+\item Sinkhorn: $u\leftarrow a\oslash Kv$, $v\leftarrow b\oslash K^\top u$. Linear convergence (Hilbert metric), slower when $\varepsilon$ is small. About $n^2/\delta^2$ operations for accuracy $\delta$.
+\item Limits: $\varepsilon\to0$ gives optimal transport, $\varepsilon\to\infty$ gives the independent coupling.
+\item Dual: unconstrained and smooth; alternate soft $c$-transforms $=$ Sinkhorn in the log domain (use $\LSE$).
+\item Uses: gradients by the envelope theorem; unbalanced transport with a damped Sinkhorn.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next lecture: Wasserstein gradient flows}
+Let a distribution evolve by steepest descent of an energy, measured with $W_2$: the JKO scheme, PDEs (heat, Fokker--Planck) as gradient flows, the training of two-layer networks, and tokens moving through a transformer.
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: why the solution is unique and positive}
+\textbf{Existence and uniqueness.} The objective is continuous on the compact set $\Ucal(a,b)$, so a minimiser exists. $s\mapsto s\log s$ is strictly convex, so $\ip CP+\varepsilon H(P)$ is strictly convex: at most one minimiser.
+
+\vspace{2mm}
+\textbf{Positivity.} Let $P\in\Ucal(a,b)$ with $P_{ij}=0$ for some $(i,j)$. Set $P_t=(1-t)P+t\,a\otimes b\in\Ucal(a,b)$ and $h(t)=\ip C{P_t}+\varepsilon H(P_t)$. Then
+\[
+h'(t)=\ip C{a\otimes b-P}+\varepsilon\sum_{k,l}\big((a\otimes b)_{kl}-P_{kl}\big)\big(\log(P_t)_{kl}+1\big).
+\]
+\where{for the entry $(i,j)$, $(P_t)_{ij}=t\,a_ib_j$, so its term is $\varepsilon a_ib_j(\log(ta_ib_j)+1)\to-\infty$ as $t\to0$; the other terms stay bounded.}
+
+\vspace{1mm}
+So $h'(t)\to-\infty$: $h(t)<h(0)$ for small $t>0$, and $P$ is not optimal. Hence the minimiser has all entries $>0$.
+
+\vspace{2mm}
+\textbf{Gibbs form, converse.} If $P=\diag(u)K\diag(v)\in\Ucal(a,b)$, then with $f=\varepsilon\log u$, $g=\varepsilon\log v$ (up to the constants), the first-order condition holds; the problem is convex, so $P$ is the minimiser.
+\end{frame}
+
+\begin{frame}{Appendix: three conventions, one plan}
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Regulariser & Dual objective & Plan from the potentials\\
+\midrule
+$\varepsilon\sum P_{ij}\log P_{ij}$ (lecture, first part) & $\ip fa+\ip gb-\varepsilon\sum_{ij}e^{(f_i+g_j-C_{ij})/\varepsilon-1}$ & $P_{ij}=e^{(f_i+g_j-C_{ij})/\varepsilon-1}$\\
+$\varepsilon\sum P_{ij}(\log P_{ij}-1)$ (exercise sheet) & $\ip fa+\ip gb-\varepsilon\sum_{ij}e^{(f_i+g_j-C_{ij})/\varepsilon}$ & $P_{ij}=e^{(f_i+g_j-C_{ij})/\varepsilon}$\\
+$\varepsilon\KL(P|a\otimes b)$ (lecture, general) & $\ip fa+\ip gb-\varepsilon\sum_{ij}a_ib_je^{(f_i+g_j-C_{ij})/\varepsilon}+\varepsilon$ & $P_{ij}=a_ib_je^{(f_i+g_j-C_{ij})/\varepsilon}$\\
+\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\raggedright\small
+\begin{itemize}
+\item On $\Ucal(a,b)$ the three regularisers differ by constants: $\sum P(\log P-1)=H(P)-1$ and $\KL(P|a\otimes b)=H(P)-\sum a_i\log a_i-\sum b_j\log b_j$. \textbf{Same minimiser $P_\varepsilon$}, different optimal values.
+\item The potentials differ by constants too: the scalings $(u,v)$ absorb them.
+\item Each dual comes from the same scalar fact: $\min_{t\ge0}\,st+\varepsilon t(\log t-1)=-\varepsilon e^{-s/\varepsilon}$ (shift $s$ or the reference measure).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Appendix: going further (syllabus items not in the handwritten notes)}
+\begin{block}{Sinkhorn divergence: removing the blur bias}
+The entropic cost $\mathrm{OT}_\varepsilon(\alpha,\beta)$ is not zero at $\beta=\alpha$: fitting $\beta$ to $\alpha$ with it shrinks $\beta$. The debiased version
+\[
+S_\varepsilon(\alpha,\beta)=\mathrm{OT}_\varepsilon(\alpha,\beta)-\tfrac12\mathrm{OT}_\varepsilon(\alpha,\alpha)-\tfrac12\mathrm{OT}_\varepsilon(\beta,\beta)
+\]
+is $\ge0$ and vanishes at $\beta=\alpha$ (for the usual costs). It goes from OT ($\varepsilon\to0$) to a kernel distance of MMD type ($\varepsilon\to\infty$).
+\end{block}
+\begin{block}{Sample complexity: why entropy helps statistically}
+From $n$ samples in $\R^d$, $W_p$ is estimated at the rate $n^{-1/d}$ (for $d>2p$): the curse of dimension. MMD, and Sinkhorn divergences at fixed $\varepsilon$, are estimated at the rate $n^{-1/2}$, with a constant that blows up as $\varepsilon\to0$.
+\end{block}
+{\footnotesize\color{black!65}References: Feydy et al.\ (2019) for Sinkhorn divergences, Genevay et al.\ (2019) for sample complexity. These points appear in the syllabus but not in the handwritten notes or the exercise sheet.\par}
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\small
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+$a,b$ & histograms (weights of the points) & $\odot$, $\oslash$ & entrywise product, division\\
+$\Ucal(a,b)$ & couplings: $P\ge0$, $P\1=a$, $P^\top\1=b$ & $\diag(u)$ & diagonal matrix with $u$ on it\\
+$C$ & cost matrix, $C_{ij}=c(x_i,y_j)$ & $\dH$ & Hilbert's projective metric\\
+$\varepsilon$ & temperature (regularisation strength) & $\|z\|_V$ & $\max z-\min z$\\
+$H(P)$ & $\sum P_{ij}\log P_{ij}$ (minus the entropy) & $\lambda(K)$ & Birkhoff contraction factor\\
+$\KL(P|Q)$ & Kullback--Leibler divergence & $f\oplus g$ & $(x,y)\mapsto f(x)+g(y)$\\
+$D_\varphi$ & $\varphi$-divergence & $f^{c,\varepsilon}$ & soft $c$-transform\\
+$K$ & Gibbs kernel $e^{-C/\varepsilon}$ & $\LSE$ & $\log\sum e^{z_i}$\\
+$u,v$ & scalings, $P=\diag(u)K\diag(v)$ & $I(X,Y)$ & mutual information\\
+$P_\varepsilon$, $\pi_\varepsilon$ & entropic optimal plan & $T_\varepsilon$ & barycentric projection\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\end{document}

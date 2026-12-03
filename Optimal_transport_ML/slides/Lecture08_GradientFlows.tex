@@ -1,0 +1,853 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 8 (9 December 2026, G. Peyre): Wasserstein gradient flows.
+%  Study deck built BEFORE the lecture from the course book
+%  (CourseOT, OT4ML, course notes), exercise sheet 8
+%  ("Gradient flows") and the study guide. To be updated after
+%  the lecture.
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+% ---------- macros added for this lecture ----------
+\DeclareMathOperator{\dv}{div}
+\newcommand{\gW}{\nabla_{\!W}}
+\newcommand{\Pt}{\mathcal{P}_2(\R^d)}
+\newcommand{\Id}{\mathrm{Id}}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title[Lecture 8: Wasserstein gradient flows]{Lecture 8: Wasserstein gradient flows}
+\subtitle{Letting a distribution slide downhill: the JKO scheme, the limit PDEs,\\particles, and three uses in machine learning}
+\author[OT for ML, MVA]{Study deck for the lecture of Gabriel Peyr\'e (9 December 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built before the lecture from the course book, exercise sheet 8 and the study guide;\\to be updated after the lecture}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Motivation}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+Many problems minimise a function $f(\alpha)$ of a probability distribution: a divergence to data, an energy, the loss of a network seen through the distribution of its neurons. A gradient flow lets $\alpha$ slide downhill, and we measure the length of each step with $W_2$. Each step is then a small transport problem (the JKO scheme). When the step shrinks, the flow becomes a PDE: mass moves with velocity $-\nabla\delta f(\alpha)$. The heat and Fokker--Planck equations, particle methods, two-layer networks and transformers all fit this picture.
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+\item \textbf{Gradient flows in $\R^d$}: explicit and implicit steps.
+\item \textbf{The JKO scheme} and the Wasserstein gradient.
+\item \textbf{The limit PDEs}, particles, Langevin.
+\item \textbf{Convexity} along geodesics, and rates.
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item \textbf{Gaussians}: flows that stay Gaussian.
+\item \textbf{Applications}: networks, transformers, cells.
+\item \textbf{Wrap-up}: exercise sheet 8 in two tables.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{What we minimise, and how a distribution can move}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Functions of a measure} $f(\alpha)$:
+\begin{itemize}
+\item potential energy $\int V\,d\alpha$;
+\item entropy $\int\rho\log\rho\,dx$;
+\item interaction $\frac12\iint W(x-y)\,d\alpha(x)\,d\alpha(y)$;
+\item $\KL(\alpha\Vert\nu)$, \ $W_2^2(\alpha,\beta)$;
+\item the loss of a network whose neurons have distribution $\alpha$.
+\end{itemize}
+\where{$\rho$ is the density of $\alpha$, $V$ a potential, $W$ an interaction kernel, $\nu,\beta$ fixed distributions.}
+\begin{exampleblock}{Running example}
+$f(\alpha)=\KL\big(\alpha\Vert\Gauss(0,1)\big)$, started from $\alpha_0=\Gauss(m_0,s_0^2)$ on $\R$.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{Two ways to move $\alpha$ a little.}
+
+\vspace{1mm}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=6mm,y=6mm]
+\begin{scope}
+\draw[black!35] (-0.2,0) -- (7.2,0);
+\draw[very thick,bleu] plot[domain=0:4,samples=40] (\x,{2*exp(-(\x-2)^2/0.5)});
+\draw[thick,bleu,dashed] plot[domain=0:4,samples=40] (\x,{1.2*exp(-(\x-2)^2/0.5)});
+\draw[thick,rouge,dashed] plot[domain=3.5:7,samples=40] (\x,{0.8*exp(-(\x-5.2)^2/0.5)});
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (2,2.2) -- (2,1.4);
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (5.2,0.1) -- (5.2,0.7);
+\node[anchor=west] at (3.2,2.0) {vertical: mix};
+\end{scope}
+\begin{scope}[yshift=-30mm]
+\draw[black!35] (-0.2,0) -- (7.2,0);
+\draw[very thick,bleu] plot[domain=0:4,samples=40] (\x,{2*exp(-(\x-2)^2/0.5)});
+\draw[thick,rouge,dashed] plot[domain=1.5:5.5,samples=40] (\x,{2*exp(-(\x-3.5)^2/0.5)});
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (2.1,1.0) -- (3.4,1.0);
+\node[anchor=west] at (4.3,2.0) {horizontal: slide};
+\end{scope}
+\end{tikzpicture}
+
+\vspace{1mm}
+\raggedright\footnotesize
+Vertical: $(1-\varepsilon)\alpha+\varepsilon\beta$, mass fades here and appears there.\\
+Horizontal: $(\Id+\varepsilon v)\push\alpha$, mass slides with a velocity $v$.\\
+\textbf{A Wasserstein flow moves horizontally.}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Euclid}
+% ============================================================
+
+\begin{frame}{The model: gradient flows in $\R^d$}
+\begin{block}{Gradient flow of $h:\R^d\to\R$}
+\(
+\dot x(t)=-\nabla h\big(x(t)\big),
+\qquad
+\frac{d}{dt}h(x(t))=-\|\nabla h(x(t))\|^2\le0 .
+\)
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\textbf{Two time discretisations}, step $\tau>0$:
+\begin{itemize}
+\item \textbf{explicit} (gradient descent): $x_{k+1}=x_k-\tau\nabla h(x_k)$;
+\item \textbf{implicit}: $x_{k+1}=x_k-\tau\nabla h(x_{k+1})$, that is
+\[
+x_{k+1}\in\argmin_x\ \frac1{2\tau}\|x-x_k\|^2+h(x).
+\]
+\end{itemize}
+\where{optimality: $\frac{x-x_k}\tau+\nabla h(x)=0$.}
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{exampleblock}{Example: $h(x)=\frac\lambda2x^2$}
+Explicit: $x_{k+1}=(1-\tau\lambda)x_k$, unstable if $\tau>\frac2\lambda$.\\
+Implicit: $x_{k+1}=\frac{x_k}{1+\tau\lambda}$, stable for every $\tau$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{Why the implicit step generalises}
+It only uses a \textbf{distance} and the \textbf{values} of $h$. Replace $\|x-x_k\|$ by $W_2(\alpha,\alpha_k)$.
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{JKO}
+% ============================================================
+
+\begin{frame}{The JKO scheme: an implicit step measured with $W_2$}
+\begin{block}{Definition (Jordan, Kinderlehrer, Otto, 1998)}
+\[
+\alpha_{k+1}\in\argmin_{\alpha\in\Pt}\ \frac1{2\tau}W_2^2(\alpha_k,\alpha)+f(\alpha)
+\]
+\where{$\tau>0$ is the time step, $W_2$ the Wasserstein distance (Lecture 3), $\Pt$ the distributions with finite second moment; $\alpha_k$ approximates the flow at time $k\tau$.}
+\end{block}
+\begin{itemize}
+\item \textbf{Diracs}: with $\alpha=\delta_x$, $\alpha_k=\delta_{x_k}$ and $h(x)=f(\delta_x)$, it is the implicit Euler step of the previous slide, because $W_2(\delta_x,\delta_y)=\|x-y\|$.
+\item \textbf{Each step} is a transport problem plus the energy $f$. No derivative of $f$ is needed: $f$ may be the entropy, which is $+\infty$ on discrete measures.
+\item \textbf{As $\tau\to0$}, the steps converge to a curve $(\alpha_t)_{t\ge0}$: the Wasserstein gradient flow. JKO proved it for $f=\KL(\cdot\Vert e^{-V})$, whose flow is the Fokker--Planck equation.
+\item \textbf{On the line}, $W_2$ is the $L^2$ distance between quantile functions (Lecture 1): the step is an implicit Euler step on the quantile function.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Running example: one JKO step by hand}
+$f=\KL(\cdot\Vert\Gauss(0,1))$, $\alpha_k=\Gauss(m,s^2)$. The minimiser is again Gaussian (it satisfies the optimality condition, and the step has a unique minimiser here), so we minimise over $\alpha=\Gauss(m',s'^2)$:
+\[
+\frac1{2\tau}\Big[(m'-m)^2+(s'-s)^2\Big]+\frac12\Big(s'^2+m'^2-1-\log s'^2\Big)
+\]
+\where{the first term is $W_2^2$ between 1D Gaussians (Lecture 1), the second is $\KL(\Gauss(m',s'^2)\Vert\Gauss(0,1))$.}
+\begin{columns}[T]
+\begin{column}{0.52\textwidth}
+\textbf{Set the derivatives to zero:}
+\[
+\frac{m'-m}\tau=-m',\qquad \frac{s'-s}\tau=\frac1{s'}-s' .
+\]
+So $m'=\frac{m}{1+\tau}$ and $s'=\frac{s+\sqrt{s^2+4\tau(1+\tau)}}{2(1+\tau)}$.
+
+\vspace{1mm}
+This is the implicit Euler step of
+\(
+\dot m=-m,\ \dot s=\frac1s-s .
+\)
+\end{column}
+\begin{column}{0.44\textwidth}
+\begin{exampleblock}{Numbers}
+$m=2$, $s=0.4$, $\tau=0.5$:\\
+$m'=1.333$, $s'=0.726$.\\
+Check: $\frac{0.726-0.4}{0.5}=0.652=\frac1{0.726}-0.726$.
+\end{exampleblock}
+{\footnotesize The mean is pulled to 0, the width is pulled to 1: $\alpha$ slides towards $\Gauss(0,1)$.\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The first variation: derivative when the mass is \emph{mixed}}
+\begin{block}{Definition}
+\[
+f\big((1-\varepsilon)\alpha+\varepsilon\beta\big)=f(\alpha)+\varepsilon\int\delta f(\alpha)\,d(\beta-\alpha)+o(\varepsilon)
+\]
+\where{$\delta f(\alpha):\R^d\to\R$ is a function, defined up to an additive constant (because $\beta-\alpha$ has total mass 0).}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\centering\small
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+$f(\alpha)$ & $\delta f(\alpha)(x)$\\
+\midrule
+$\int V\,d\alpha$ & $V(x)$\\
+$\int\rho\log\rho\,dx$ & $\log\rho(x)+1$\\
+$\int g(\rho)\,dx$ & $g'(\rho(x))$\\
+$\iint k(x,y)\,d\alpha\,d\alpha$ & $\int\big(k(x,y)+k(y,x)\big)d\alpha(y)$\\
+$\frac12\iint W(x-y)\,d\alpha\,d\alpha$, $W$ even & $(W*\alpha)(x)$\\
+$\KL(\alpha\Vert\nu)$ & $\log\frac{d\alpha}{d\nu}(x)+1$\\
+$\frac12W_2^2(\alpha,\beta)$ & $\varphi(x)$, Kantorovich potential\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.36\textwidth}
+\begin{itemize}
+\item Discrete analogue: $\partial f/\partial a_i$ for weights $a_i$ on fixed points.
+\item $\frac12W_2^2$: duality (Lecture 4) and the envelope theorem.
+\end{itemize}
+\begin{exampleblock}{Running example}
+$\delta f(\alpha)=\log\rho+\frac{x^2}2+$ const.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Wasserstein gradient: derivative when the mass \emph{slides}}
+\begin{block}{Horizontal derivative and Wasserstein gradient}
+\[
+\frac{d}{d\varepsilon}f\big((\Id+\varepsilon v)\push\alpha\big)\Big|_{\varepsilon=0}=\int\ip{\nabla\delta f(\alpha)(x)}{v(x)}\,d\alpha(x),
+\quad
+\gW f(\alpha):=\nabla_x\,\delta f(\alpha)
+\]
+\where{$v:\R^d\to\R^d$ is a velocity field. $\gW f(\alpha)$ is a vector field: the gradient for the norm $\|v\|^2_{L^2(\alpha)}=\int\|v\|^2d\alpha$ (Otto's formal Riemannian metric). Proof in the appendix.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\centering\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}ll@{}}
+\toprule
+$f(\alpha)$ & $\gW f(\alpha)(x)$\\
+\midrule
+$\int V\,d\alpha$ & $\nabla V(x)$\\
+$\int\rho\log\rho\,dx$ & $\nabla\log\rho(x)$, the \textbf{score}\\
+$\frac12\iint W(x-y)\,d\alpha\,d\alpha$ & $(\nabla W*\alpha)(x)$\\
+$\KL(\alpha\Vert\nu)$ & $\nabla\log\frac{d\alpha}{d\nu}(x)$\\
+$\frac12W_2^2(\alpha,\beta)$ & $x-T(x)$, $T$ Brenier map\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.4\textwidth}
+\begin{exampleblock}{Running example}
+$\gW f(\alpha)(x)=\nabla\log\rho(x)+x$.\\
+For $\alpha=\Gauss(m,s^2)$:
+\[
+\gW f(\alpha)(x)=x-\frac{x-m}{s^2},
+\]
+\textbf{affine} in $x$.
+\end{exampleblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{From the JKO step to a PDE}
+\textbf{Look for the step as a small displacement}: $\alpha=(\Id+\tau v)\push\alpha_k$. To first order in $\tau$,
+\[
+\frac1{2\tau}W_2^2(\alpha_k,\alpha)\approx\frac\tau2\int\|v\|^2d\alpha_k,
+\qquad
+f(\alpha)\approx f(\alpha_k)+\tau\int\ip{\gW f(\alpha_k)}{v}\,d\alpha_k .
+\]
+The JKO objective is $f(\alpha_k)+\tau\int\big(\frac12\|v\|^2+\ip{\gW f(\alpha_k)}{v}\big)d\alpha_k$, minimised pointwise by $v=-\gW f(\alpha_k)$.
+\begin{block}{The Wasserstein gradient flow}
+\[
+\partial_t\alpha_t+\dv(\alpha_tv_t)=0,\qquad v_t=-\gW f(\alpha_t)=-\nabla\delta f(\alpha_t)
+\]
+\where{$\dv$ is the divergence. The first equation (continuity equation, Lecture 6) says that mass is conserved and moves with velocity $v_t$.}
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{The energy decreases:}
+\[
+\frac{d}{dt}f(\alpha_t)=-\int\|\gW f(\alpha_t)\|^2\,d\alpha_t\ \le0 .
+\]
+\end{column}
+\begin{column}{0.46\textwidth}
+{\footnotesize Proof: $\frac{d}{dt}f=\int\delta f\,\partial_t\alpha_t=\int\delta f\,\dv(\alpha_t\nabla\delta f)=-\int\|\nabla\delta f\|^2d\alpha_t$ (integration by parts).\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{PDEs}
+% ============================================================
+
+\begin{frame}{One equation, the classical flows}
+For $\alpha_t=\rho_t\,dx$, the flow reads $\partial_t\rho_t=\dv\big(\rho_t\nabla\delta f(\rho_t)\big)$:
+\vspace{1mm}
+\begin{center}
+\small\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}llll@{}}
+\toprule
+$f(\alpha)$ & velocity $v=-\nabla\delta f$ & PDE & name\\
+\midrule
+$\int V\,d\alpha$ & $-\nabla V$ & $\partial_t\rho=\dv(\rho\nabla V)$ & transport\\
+$\int\rho\log\rho$ & $-\nabla\log\rho$ & $\partial_t\rho=\Delta\rho$ & heat equation\\
+$\int\frac{\rho^m}{m-1}$, $m>1$ & $-\frac{m}{m-1}\nabla\rho^{m-1}$ & $\partial_t\rho=\Delta(\rho^m)$ & porous medium\\
+$\frac12\iint W(x-y)$ & $-\nabla W*\rho$ & $\partial_t\rho=\dv(\rho\,\nabla W*\rho)$ & aggregation\\
+$\KL(\alpha\Vert e^{-V}/Z)$ & $-\nabla\log\rho-\nabla V$ & $\partial_t\rho=\Delta\rho+\dv(\rho\nabla V)$ & Fokker--Planck\\
+\bottomrule
+\end{tabular}
+\end{center}
+\where{$\Delta=\dv\nabla$ is the Laplacian, $*$ the convolution, $Z$ the normalising constant. Heat: $\rho\nabla\log\rho=\nabla\rho$.}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Running example ($V=\frac{x^2}2$)}
+$\partial_t\rho=\Delta\rho+\dv(x\rho)$ (Ornstein--Uhlenbeck). From $\Gauss(m_0,s_0^2)$:
+\(
+m_t=m_0e^{-t},\ s_t^2=1+(s_0^2-1)e^{-2t}.
+\)
+\end{exampleblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Trap}
+One PDE, several (energy, metric) pairs: heat is also the $L^2$ flow of $\int\|\nabla\rho\|^2$ (Ex.~2).
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Particles: the flow seen from the moving points}
+\textbf{If $\alpha_0=\frac1n\sum_i\delta_{x_i(0)}$} and $\nabla\delta f$ makes sense at discrete measures (potentials, interactions), the flow stays discrete, $\alpha_t=\frac1n\sum_i\delta_{x_i(t)}$, and each point follows the velocity field:
+\[
+\dot x_i=-\gW f(\alpha_t)(x_i)=-n\,\nabla_{x_i}F(X),\qquad F(X):=f\Big(\frac1n\sum_i\delta_{x_i}\Big)
+\]
+\where{$X=(x_1,\dots,x_n)$. The factor $n$ appears because $\nabla_{x_i}F=\frac1n\nabla\delta f(\alpha)(x_i)$.}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item \textbf{Gradient descent on the points} is the Wasserstein flow of their empirical measure (time rescaled by $n$).
+\item \textbf{Interaction}: $\dot x_i=-\frac1n\sum_j\nabla W(x_i-x_j)$. With $W(z)=\frac12\|z\|^2$: $\dot x_i=-(x_i-\bar x)$, the cloud shrinks to its mean $\bar x$.
+\item \textbf{MMD to data $\beta$}: self-repulsion plus attraction to $\beta$.
+\item \alert{The entropy is $+\infty$ on particles}: it needs a density. Next slide: noise.
+\end{itemize}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=8mm]
+\foreach \a/\r in {10/1.4,80/1.1,150/1.5,220/1.2,290/1.45,350/1.0}
+  { \fill[bleu] (\a:\r) circle (1.2mm);
+    \draw[-{Stealth[length=1.3mm]},thick,black!55] (\a:\r-0.15) -- (\a:0.45*\r); }
+\fill[rouge] (0,0) circle (0.9mm) node[below right=-1pt]{$\bar x$};
+\end{tikzpicture}
+
+{\footnotesize aggregation with $W=\frac12\|z\|^2$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Noise instead of entropy: Langevin dynamics}
+\begin{block}{Langevin diffusion}
+\[
+dX_t=-\nabla V(X_t)\,dt+\sqrt2\,dB_t
+\quad\Longrightarrow\quad
+\rho_t=\text{law}(X_t)\text{ solves }\ \partial_t\rho=\Delta\rho+\dv(\rho\nabla V)
+\]
+\where{$B_t$ is a Brownian motion. This is the Fokker--Planck equation: the Wasserstein flow of $\KL(\cdot\Vert e^{-V}/Z)$.}
+\end{block}
+\textbf{One flow, three representations:}
+\begin{enumerate}
+\item the PDE on the density $\rho_t$;
+\item independent noisy particles (the SDE above): no density needed;
+\item deterministic particles $\dot x=-\nabla V(x)-\nabla\log\rho_t(x)$: needs the score of $\rho_t$.
+\end{enumerate}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Running example}
+$V=\frac{x^2}2$: $dX=-X\,dt+\sqrt2\,dB$, so $X_t=e^{-t}X_0+\sqrt2\int_0^te^{-(t-u)}dB_u$, variance $e^{-2t}s_0^2+1-e^{-2t}$.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{Trap: discretised Langevin is biased}
+$X_{k+1}=X_k-\tau\nabla V(X_k)+\sqrt{2\tau}Z_k$. For $V=\frac{x^2}2$ its stationary variance is $\frac1{1-\tau/2}\neq1$.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Convexity}
+% ============================================================
+
+\begin{frame}{Geodesic convexity: convex along McCann interpolations}
+\begin{block}{Definition}
+$f$ is $\lambda$-geodesically convex if, along every $W_2$ geodesic $(\alpha_t)_{t\in[0,1]}$,
+\[
+f(\alpha_t)\le(1-t)f(\alpha_0)+tf(\alpha_1)-\frac\lambda2t(1-t)W_2^2(\alpha_0,\alpha_1)
+\]
+\where{$\alpha_t=((1-t)\Id+tT)\push\alpha_0$ is McCann's interpolation (Lecture 3), $T$ the optimal map.}
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\textbf{Examples.}
+\begin{itemize}
+\item $\int V\,d\alpha$: $\lambda$-convex if $V$ is $\lambda$-convex.
+\item $\frac12\iint W(x-y)$: convex if $W$ is convex.
+\item $\int\rho\log\rho$, $\int\frac{\rho^m}{m-1}$ ($m\ge1-\frac1d$): convex.
+\item $\KL(\cdot\Vert e^{-V})$: $\lambda$-convex if $V$ is $\lambda$-convex.
+\end{itemize}
+\runex: $V=\frac{x^2}2$ is $1$-convex, so $\KL(\cdot\Vert\Gauss(0,1))$ is $1$-convex.
+\end{column}
+\begin{column}{0.40\textwidth}
+\begin{alertblock}{Trap: not convexity along mixtures}
+$\int V\,d\alpha$ is linear along mixtures $(1-t)\alpha_0+t\alpha_1$, for every $V$. Between Diracs, along the geodesic it is $V((1-t)x+ty)$: convex only if $V$ is.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Rates of convergence}
+\begin{block}{Theorem (formal)}
+Let $f$ be $\lambda$-geodesically convex with minimiser $\alpha^\star$, and $(\alpha_t)$ its Wasserstein flow.
+\begin{itemize}
+\item $\lambda>0$: \ $W_2(\alpha_t,\alpha^\star)\le e^{-\lambda t}W_2(\alpha_0,\alpha^\star)$ \ and \ $f(\alpha_t)-f(\alpha^\star)\le e^{-2\lambda t}\big(f(\alpha_0)-f(\alpha^\star)\big)$.
+\item $\lambda=0$: \ $f(\alpha_t)-f(\alpha^\star)\le\frac{W_2^2(\alpha_0,\alpha^\star)}{2t}$.
+\end{itemize}
+\end{block}
+\begin{itemize}
+\item Same rates as for a convex function on $\R^d$. The energy rate comes from the inequality $\|\gW f(\alpha)\|^2_{L^2(\alpha)}\ge2\lambda\big(f(\alpha)-f(\alpha^\star)\big)$ plugged into the dissipation $\frac{d}{dt}f=-\|\gW f\|^2$.
+\item For $f=\KL(\cdot\Vert\nu)$ this inequality is the \textbf{log-Sobolev inequality} $\KL(\alpha\Vert\nu)\le\frac1{2\lambda}\int\big\|\nabla\log\frac{d\alpha}{d\nu}\big\|^2d\alpha$.
+\end{itemize}
+\begin{exampleblock}{Running example ($\lambda=1$)}
+$m_t=m_0e^{-t}$ and $s_t^2-1=(s_0^2-1)e^{-2t}$: $W_2(\alpha_t,\Gauss(0,1))\to0$ at rate $e^{-t}$, and $\KL$ at rate $e^{-2t}$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{A flow you can solve: $f=W_2^2(\cdot,\beta)$ (Exercise 6)}
+\begin{columns}[T]
+\begin{column}{0.58\textwidth}
+\begin{itemize}
+\item First variation: $\delta f(\alpha)=2\varphi_\alpha$, with $\varphi_\alpha$ the Kantorovich potential for the cost $\frac12\|x-y\|^2$.
+\item Brenier: $\nabla\varphi_\alpha(x)=x-T_\alpha(x)$, so $\gW f(\alpha)(x)=2\big(x-T_\alpha(x)\big)$.\\
+\where{$T_\alpha$ is the Brenier map from $\alpha$ to $\beta$ (Lecture 1).}
+\item The velocity $2(T_\alpha-\Id)$ points along the McCann geodesic from $\alpha$ to $\beta$.
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\draw[thick,black!50] (0,0) -- (4,0);
+\fill[bleu] (0,0) circle (1.6mm) node[below=2mm]{$\alpha_0$};
+\fill[rouge] (4,0) circle (1.6mm) node[below=2mm]{$\beta$};
+\foreach \t in {0.1,0.25,0.5,1} {
+  \pgfmathsetmacro{\s}{4*(1-exp(-2*\t))}
+  \fill[vert] (\s,0) circle (0.9mm);
+  \node[above=1.5mm,vert!70!black] at (\s,0) {\t};
+}
+\node[above=1.5mm,vert!70!black,anchor=south east] at (0.25,0) {$t=$};
+\end{tikzpicture}
+
+{\footnotesize the flow at time $t$ sits at $s(t)=1-e^{-2t}$ on the geodesic from $\alpha_0$ to $\beta$\par}
+\end{column}
+\end{columns}
+\begin{block}{Result}
+The flow is McCann's geodesic run with the clock $s(t)=1-e^{-2t}$:
+\[
+\alpha_t=\big((1-s(t))\Id+s(t)T\big)\push\alpha_0,
+\qquad
+W_2(\alpha_t,\beta)=e^{-2t}\,W_2(\alpha_0,\beta)
+\]
+\where{$T$ is the Brenier map $\alpha_0\to\beta$. Check: the point $x_s=(1-s)x_0+sT(x_0)$ moves at speed $2(1-s)\big(T(x_0)-x_0\big)$, so $\dot s=2(1-s)$.}
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Gaussians}
+% ============================================================
+
+\begin{frame}{Affine velocities keep Gaussians Gaussian (Exercise 3)}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\textbf{If} $v_t(x)=-A_tx-b_t$, each point solves a linear ODE, so $X_t=R_tX_0+c_t$: a Gaussian stays Gaussian, with
+\[
+\dot m_t=-A_tm_t-b_t,\qquad \dot\Sigma_t=-\big(A_t\Sigma_t+\Sigma_tA_t^\top\big)
+\]
+\where{$m_t,\Sigma_t$: mean and covariance; the second equation is a Lyapunov ODE.}
+\par\smallskip
+\textbf{When is $\gW f$ affine?} When $\delta f(\alpha)$ is a quadratic polynomial in $x$: quadratic $V$, quadratic kernels (next slide), $\KL$ to a Gaussian, $W_2^2$ to a Gaussian.
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=11mm,y=22mm]
+\fill[black!5] (-0.2,0) rectangle (2.5,1.25);
+\draw[-{Stealth[length=1.3mm]}] (-0.2,0) -- (2.6,0) node[right]{$m$};
+\draw[-{Stealth[length=1.3mm]}] (0,-0.05) -- (0,1.35) node[above]{$s$};
+\draw[very thick,vert] plot[domain=0:4,samples=50] ({2*exp(-\x)},{sqrt(1-0.84*exp(-2*\x))});
+\fill[bleu] (2,0.4) circle (0.9mm) node[below right=-1pt]{$\alpha_0$};
+\fill[rouge] (0,1) circle (0.9mm) node[left]{$\Gauss(0,1)$};
+\draw[densely dotted] (0,1) -- (2.4,1);
+\node[left] at (0,0.4) {$0.4$};
+\node[below] at (2,0) {$2$};
+\end{tikzpicture}
+
+{\footnotesize running example from $\Gauss(2,0.4^2)$ in the half-plane $(m,s)$\par}
+\end{column}
+\end{columns}
+\begin{exampleblock}{Running example}
+$v(x)=-x+\frac{x-m}{s^2}$: $A=1-\frac1{s^2}$, $b=\frac m{s^2}$. So $\dot m=-m$ and $\frac{d}{dt}s^2=2(1-s^2)$. In the $(m,s)$ half-plane, where $W_2$ is Euclidean (Lecture 1), this is the ordinary gradient flow of $\frac12(s^2+m^2-1-\log s^2)$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Quadratic kernels (Exercise 4)}
+$f(\alpha)=\iint k(x,y)\,d\alpha(x)\,d\alpha(y)$ with $k$ not symmetric: $\delta f(\alpha)(x)=\int\big(k(x,y)+k(y,x)\big)d\alpha(y)$.
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{$k(x,y)=\ip{Ax}{y}$}
+$f(\alpha)=\ip{Am}{m}$, \ $\delta f(\alpha)(x)=\ip{x}{(A+A^\top)m}$,
+\[
+\gW f(\alpha)=(A+A^\top)m\quad\text{(constant)}.
+\]
+All points move together: $m_t=e^{-t(A+A^\top)}m_0$ and $\alpha_t$ is $\alpha_0$ translated by $m_t-m_0$.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{$k(x,y)=\ip{Ax}{y}\ip{Bx}{y}$}
+$f(\alpha)=\tr(AMB^\top M)$, \ $\delta f(\alpha)(x)=x^\top(A^\top MB+AMB^\top)x$,
+\[
+\gW f(\alpha)(x)=G(M)\,x\quad\text{(linear)}
+\]
+\where{$G(M)=A^\top MB+B^\top MA+AMB^\top+BMA^\top$.}
+\end{block}
+\end{column}
+\end{columns}
+\where{$m=\int x\,d\alpha$ is the mean and $M=\int xx^\top d\alpha$ the second moment matrix.}
+\begin{exampleblock}{Consequence}
+From $\alpha_0=\Gauss(0,\Sigma_0)$ the velocity $-G(M_t)x$ is linear, the mean stays $0$, $M_t=\Sigma_t$, and
+\(
+\dot\Sigma_t=-\big(G(\Sigma_t)\Sigma_t+\Sigma_tG(\Sigma_t)\big).
+\)
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Applications}
+% ============================================================
+
+\begin{frame}{Training a two-layer network: a flow of its neurons}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+\textbf{Model with $n$ neurons} $\theta_i=(a_i,w_i)$:
+\[
+g(z)=\frac1n\sum_{i=1}^n\psi(\theta_i,z)=\int\psi(\theta,z)\,d\alpha(\theta)
+\]
+\where{$\psi(\theta,z)=a\,\sigma(\ip wz)$ is one neuron, $\sigma$ an activation, $\alpha=\frac1n\sum_i\delta_{\theta_i}$ the distribution of the neurons.}
+\textbf{Loss} on data $(z_k,y_k)_{k\le N}$:
+\(
+f(\alpha)=\frac1{2N}\sum_k\big(g(z_k)-y_k\big)^2 .
+\)
+\end{column}
+\begin{column}{0.4\textwidth}
+\begin{itemize}
+\item Gradient descent on the $\theta_i$ = Wasserstein flow of $\alpha$ (particles slide).
+\item $f$ is quadratic in $\alpha$: $\delta f(\alpha)(\theta)=\int K(\theta,\theta')d\alpha(\theta')+b(\theta)$.
+\end{itemize}
+\where{$K(\theta,\theta')=\frac1N\sum_k\psi(\theta,z_k)\psi(\theta',z_k)$, $b(\theta)=-\frac1N\sum_ky_k\psi(\theta,z_k)$.}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{Why it helps}
+$f$ is convex along mixtures ($\alpha\mapsto g$ is linear), but \textbf{not} geodesically convex. Chizat--Bach (2018): with many neurons, a well spread initialisation and a homogeneous $\psi$ (e.g.\ ReLU), if the flow converges, its limit is a global minimiser.
+\end{block}
+{\footnotesize Exercise 5: with a linear neuron $\psi=u\ip zv$, the velocity is linear in $\theta$, so a Gaussian $\Gauss(0,\Sigma_0)$ of neurons stays Gaussian.\par}
+\end{frame}
+
+\begin{frame}{Transformers: tokens are particles, depth is time}
+\textbf{One attention layer with a skip connection}, depth $T$, tokens $x_1,\dots,x_n$:
+\[
+x_i\ \mapsto\ x_i+\frac1T\sum_{j=1}^n\frac{e^{\ip{Qx_i}{Kx_j}}}{\sum_\ell e^{\ip{Qx_i}{Kx_\ell}}}\,Vx_j
+\ =\ x_i+\tau\,\Gamma[\alpha](x_i),
+\qquad
+\Gamma[\alpha](x)=\frac{\int e^{\ip{Qx}{Ky}}Vy\,d\alpha(y)}{\int e^{\ip{Qx}{Ky}}d\alpha(y)}
+\]
+\where{$Q,K,V$ are the query, key and value matrices, $\alpha=\frac1n\sum_j\delta_{x_j}$ the measure of tokens, $\tau=1/T$.}
+\begin{itemize}
+\item One layer is one explicit Euler step: $\alpha_{t+\tau}=(\Id+\tau\Gamma[\alpha_t])\push\alpha_t$.
+\item Many thin layers ($T\to\infty$): $\partial_t\alpha_t+\dv(\alpha_t\Gamma[\alpha_t])=0$, a continuity equation (Sander et al., 2022).
+\item The velocity depends on all tokens, like an interaction, but in general it is \alert{not} $-\nabla\delta f(\alpha)$: \textbf{not} a Wasserstein gradient flow.
+\item With the score $-\|x-y\|^2/(2\varepsilon)$ and $V=\Id$, $\Gamma[\alpha](x)$ is a local average $m_\varepsilon(x)$ of the tokens. The velocity $m_\varepsilon(x)-x=\varepsilon\nabla\log\rho_\varepsilon(x)$ is \textbf{mean shift}: tokens climb their smoothed density $\rho_\varepsilon=e^{-\|\cdot\|^2/2\varepsilon}*\alpha$.
+\end{itemize}
+{\footnotesize Training (choosing the parameters at each depth) is an open problem.\par}
+\end{frame}
+
+\begin{frame}{Cells: trajectories from snapshots}
+\begin{columns}[T]
+\begin{column}{0.58\textwidth}
+\begin{itemize}
+\item \textbf{Data}: sequencing destroys the cell. Each day $t_k$ gives a new population $\alpha_{t_k}$ of gene-expression profiles: snapshots, not trajectories.
+\item \textbf{Couplings}: an OT plan between days $k$ and $k+1$ gives soft ancestor--descendant masses; chaining plans gives fate probabilities (Waddington-OT, Schiebinger et al., 2019; unbalanced: cells divide and die).
+\item \textbf{Gradient-flow model}: $\alpha_t$ follows the flow of
+\(
+f(\alpha)=\int V\,d\alpha+\sigma^2\int\rho\log\rho,
+\)
+i.e.\ each cell follows $dX=-\nabla V(X)\,dt+\sqrt{2}\,\sigma\,dB$. Fit $V$ so that the flow passes near the snapshots.
+\end{itemize}
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=7mm]
+\foreach \d/\lab in {0/day 0,1.5/day 1,3/day 2} {\draw[black!35] (\d,-0.2) -- (\d,3.2); \node[below] at (\d,-0.2) {\lab};}
+\foreach \y in {1.3,1.5,1.7} \fill[bleu] (0,\y) circle (0.9mm);
+\foreach \y in {0.8,1.2,1.9,2.3} \fill[bleu] (1.5,\y) circle (0.9mm);
+\foreach \y in {0.3,0.6,2.5,2.8} \fill[bleu] (3,\y) circle (0.9mm);
+\foreach \a/\b in {1.3/0.8,1.3/1.2,1.5/1.2,1.5/1.9,1.7/1.9,1.7/2.3} \draw[black!40] (0,\a) -- (1.5,\b);
+\foreach \a/\b in {0.8/0.3,1.2/0.6,1.9/2.5,2.3/2.8} \draw[black!40] (1.5,\a) -- (3,\b);
+\end{tikzpicture}
+
+{\footnotesize couplings between snapshots: two fates appear\par}
+\vspace{1mm}
+\begin{alertblock}{Trap: why a gradient drift}
+\raggedright Snapshots cannot see a motion that keeps the density fixed (rotating a round Gaussian). The drift $-\nabla V$ removes this ambiguity.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{Exercise sheet 8 at a glance (1/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.1cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1.1 & $D_\varphi(\alpha\Vert\nu)\ge0$ & Jensen for the probability $\nu$ & $\int\varphi(\rho)\,d\nu\ge\varphi(\int\rho\,d\nu)=\varphi(1)=0$\\
+1.2 & first variation, gradient, PDE & perturb $\rho$ by $\varepsilon\frac{d\chi}{d\nu}$ and differentiate & $\delta f=\varphi'(\rho)$, $\gW f=\nabla\varphi'(\rho)$; $\partial_ta=\dv\big(a\nabla\varphi'(a/n)\big)$\\
+1.2c & $\varphi(s)=s\log s$ & $\varphi'(s)=1+\log s$ & $\KL$; $\gW f=\nabla\log a-\nabla\log n$; $\nu\propto e^{-V}$: $\partial_ta=\Delta a+\dv(a\nabla V)$\\
+2.1 & Dirichlet $E=\int\|\nabla\rho\|^2$ & expand, integrate by parts & $\delta E=-2\Delta\rho$; $L^2$: $\partial_t\rho=2\Delta\rho$; $W_2$: $\partial_t\rho=-2\dv(\rho\nabla\Delta\rho)$\\
+2.2 & Fisher $I=\int\frac{\|\nabla\rho\|^2}\rho$ & $I=4\int\|\nabla\sqrt\rho\|^2$ & $\delta I=-4\frac{\Delta\sqrt\rho}{\sqrt\rho}$; $L^2$: $\partial_t\rho=4\frac{\Delta\sqrt\rho}{\sqrt\rho}$; $W_2$: $\partial_t\rho=-4\dv\big(\rho\nabla\frac{\Delta\sqrt\rho}{\sqrt\rho}\big)$\\
+3 & $X_{t+1}=(I-\tau A_t)X_t$ & a linear image of a Gaussian is Gaussian & $\Sigma_{t+1}=(I-\tau A_t)\Sigma_t(I-\tau A_t)^\top$; $\tau\to0$: $\dot\Sigma=-(A\Sigma+\Sigma A^\top)$\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+$\rho=\frac{d\alpha}{d\nu}$; $a,n$ are the Lebesgue densities of $\alpha_t,\nu$. \textbf{Two slips in the sheet} (see appendix): the $L^2$ flow is $\partial_t\rho=-\delta E$ (with $+$ the energy increases), and the Fisher information has a factor $\rho$: $\int\|\nabla\log\rho\|^2\rho\,dx$.
+\end{frame}
+
+\begin{frame}{Exercise sheet 8 at a glance (2/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.1cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+4.1 & $k=\ip{Ax}{y}$ & $f$ only sees the mean $m$ & $f=\ip{Am}{m}$; $\gW f=(A+A^\top)m$; $\alpha_t=\alpha_0$ shifted by $(e^{-t(A+A^\top)}-I)m_0$\\
+4.2 & $k=\ip{Ax}{y}\ip{Bx}{y}$ & $f=\tr(AMB^\top M)$, $M=\int xx^\top d\alpha$ & $\gW f=G(M)x$, linear; from $\Gauss(0,\Sigma_0)$: $\dot\Sigma=-(G(\Sigma)\Sigma+\Sigma G(\Sigma))$\\
+5 & two-layer linear network & $g_\alpha(z)=\int u\ip zv\,d\alpha$; expand the square & $k=uu'\,v^\top Kv'$, $b=-2u\ip v{c_h}$, $K=\int zz^\top d\rho$, $c_h=\int zh\,d\rho$; velocity linear in $(u,v)$: Gaussian kept\\
+6.1 & $\delta f$ for $f=W_2^2(\cdot,\beta)$ & dual problem + envelope theorem & $\delta f=2\varphi_\alpha$ (cost $\frac12\|x-y\|^2$)\\
+6.2 & $\gW f$ & Brenier: $\nabla\varphi_\alpha=\Id-T_\alpha$ & $\gW f(\alpha)=2(\Id-T_\alpha)$\\
+6.3 & link with McCann & the velocity points along the geodesic & $\alpha_t=$ geodesic at $s=1-e^{-2t}$; $W_2(\alpha_t,\beta)=e^{-2t}W_2(\alpha_0,\beta)$\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+$G(M)=A^\top MB+B^\top MA+AMB^\top+BMA^\top$. \textbf{Ex.~5}: $\delta f(\theta)=2u\ip{v}{Kw-c_h}$ with $w=\int u'v'\,d\alpha$, so $\nabla_uf=2\ip v{Kw-c_h}$, $\nabla_vf=2u(Kw-c_h)$: linear in $\theta=(u,v)$ and no constant term, so the mean stays 0.
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Computing a flow}
+\begin{enumerate}
+\item First variation: perturb $\alpha\to\alpha+\varepsilon\chi$ ($\chi$ of mass 0), keep the order-$\varepsilon$ term, integrate by parts until $\chi$ is alone.
+\item Gradient: $\gW f=\nabla\delta f$ (drop constants).
+\item PDE: $\partial_t\rho=\dv(\rho\nabla\delta f)$.
+\item Particles: $\dot x_i=-\nabla\delta f(\alpha_t)(x_i)$.
+\item Non-symmetric kernel: $\int(k(x,y)+k(y,x))d\alpha(y)$.
+\end{enumerate}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Shortcuts}
+\begin{itemize}
+\item $\gW f$ affine in $x$ $\Rightarrow$ Gaussians stay Gaussian: $\dot\Sigma=-(A\Sigma+\Sigma A^\top)$.
+\item $\lambda$-convex $\Rightarrow$ rates $e^{-\lambda t}$ ($W_2$), $e^{-2\lambda t}$ (energy).
+\item $W_2^2(\cdot,\beta)$: follow McCann's geodesic with $s=1-e^{-2t}$.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Sanity checks}
+$\frac{d}{dt}f(\alpha_t)\le0$; mass is conserved ($\int\partial_t\rho=0$); entropy alone gives the heat equation; a Dirac and $\int V$ give $\dot x=-\nabla V(x)$.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item JKO: $\alpha_{k+1}\in\argmin_\alpha\frac1{2\tau}W_2^2(\alpha_k,\alpha)+f(\alpha)$, the implicit Euler step with $W_2$ as distance.
+\item Limit: $\partial_t\alpha_t=\dv\big(\alpha_t\nabla\delta f(\alpha_t)\big)$; the Wasserstein gradient is $\gW f=\nabla\delta f$.
+\item Entropy gives the heat equation, $\KL(\cdot\Vert e^{-V})$ the Fokker--Planck equation, i.e.\ Langevin particles.
+\item Particles follow $-\nabla\delta f$: gradient descent on neurons, MMD flows; tokens follow attention (not a gradient flow).
+\item Geodesic $\lambda$-convexity gives exponential rates; affine velocities keep Gaussians Gaussian.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next: the exam (16 December)}
+Written, no documents. It follows the exercise sheets and the numerical sessions: review the exercise tables of the eight decks and their ``Reflexes for the exam'' slides.
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: why the Wasserstein gradient is $\nabla\delta f$}
+\textbf{Step 1: moving the mass, to first order.} For a test function $g$,
+\[
+\int g\,d\big((\Id+\varepsilon v)\push\alpha\big)=\int g(x+\varepsilon v(x))\,d\alpha(x)=\int g\,d\alpha+\varepsilon\int\ip{\nabla g}{v}\,d\alpha+o(\varepsilon).
+\]
+So $(\Id+\varepsilon v)\push\alpha=\alpha-\varepsilon\dv(\alpha v)+o(\varepsilon)$ (in the weak sense: $\int\ip{\nabla g}{v}d\alpha=-\int g\,\dv(\alpha v)$).
+
+\vspace{1mm}
+\textbf{Step 2: use the first variation} with the zero-mass perturbation $-\varepsilon\dv(\alpha v)$:
+\[
+f\big((\Id+\varepsilon v)\push\alpha\big)=f(\alpha)-\varepsilon\int\delta f(\alpha)\,\dv(\alpha v)+o(\varepsilon)=f(\alpha)+\varepsilon\int\ip{\nabla\delta f(\alpha)}{v}\,d\alpha+o(\varepsilon).
+\]
+\textbf{Step 3: read off the gradient.} The derivative is the $L^2(\alpha)$ inner product of $v$ with $\nabla\delta f(\alpha)$. For the norm $\int\|v\|^2d\alpha$, the gradient is therefore $\gW f(\alpha)=\nabla\delta f(\alpha)$, and the steepest descent velocity is $-\nabla\delta f(\alpha)$.
+
+\vspace{1mm}
+{\footnotesize\color{black!65}Formal: it assumes enough smoothness and decay to integrate by parts. The course notes print $\alpha+\tau\dv(v\alpha)$ in Step 1; the sign is minus.\par}
+\end{frame}
+
+\begin{frame}{Appendix: Exercise 2 in detail, and the two slips}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Dirichlet energy} $E=\int\|\nabla\rho\|^2$:
+\[
+E(\rho+\varepsilon\chi)=E(\rho)+2\varepsilon\int\ip{\nabla\rho}{\nabla\chi}+O(\varepsilon^2),
+\]
+and $\int\ip{\nabla\rho}{\nabla\chi}=-\int\Delta\rho\,\chi$, so $\delta E=-2\Delta\rho$.
+\begin{itemize}
+\item $L^2$ flow: $\partial_t\rho=-\delta E=2\Delta\rho$, a heat equation.
+\item $W_2$ flow: $\partial_t\rho=-2\dv(\rho\nabla\Delta\rho)$, fourth order (thin-film equation).
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{Fisher information} $I=\int\|\nabla\rho\|^2/\rho=4\int\|\nabla\sqrt\rho\|^2$:
+\[
+\delta I=-2\Delta\log\rho-\|\nabla\log\rho\|^2=-4\frac{\Delta\sqrt\rho}{\sqrt\rho}.
+\]
+\begin{itemize}
+\item $L^2$ flow: $\partial_t\rho=4\frac{\Delta\sqrt\rho}{\sqrt\rho}$.
+\item $W_2$ flow: $\partial_t\rho=-4\dv\big(\rho\nabla\frac{\Delta\sqrt\rho}{\sqrt\rho}\big)$ (Derrida--Lebowitz--Speer--Spohn).
+\end{itemize}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{alertblock}{The two slips in the statement}
+\textbf{Sign}: along $\partial_t\rho=\pm\delta E$, $\frac{d}{dt}E=\pm\int(\delta E)^2$, so steepest descent is $\partial_t\rho=-\delta E$.\\
+\textbf{Factor $\rho$}: for $\Gauss(0,s^2)$, $\|\nabla\log\rho\|^2=x^2/s^4$, so $\int\|\nabla\log\rho\|^2dx=+\infty$, while $\int\|\nabla\log\rho\|^2\rho\,dx=1/s^2$.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\small
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+$\Pt$ & distributions with $\int\|x\|^2d\alpha<\infty$ & $\delta f(\alpha)$ & first variation (a function)\\
+$\rho$ & density of $\alpha$ & $\gW f(\alpha)$ & Wasserstein gradient $\nabla\delta f(\alpha)$\\
+$\tau$ & time step & $\dv$, $\Delta$ & divergence, Laplacian $\dv\nabla$\\
+$(\Id+v)\push\alpha$ & mass moved by $x\mapsto x+v(x)$ & $W*\alpha$ & convolution $\int W(x-y)d\alpha(y)$\\
+$\alpha_k$, $\alpha_t$ & JKO steps, flow at time $t$ & $\nabla\log\rho$ & score of $\rho$\\
+$v_t$ & velocity field & $B_t$ & Brownian motion\\
+$T$, $\varphi$ & Brenier map, Kantorovich potential & $m$, $\Sigma$, $M$ & mean, covariance, $\int xx^\top d\alpha$\\
+$\lambda$ & geodesic convexity constant & $\KL$, $D_\varphi$ & Kullback--Leibler, $\varphi$-divergence\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\end{document}
