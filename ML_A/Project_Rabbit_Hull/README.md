@@ -16,6 +16,8 @@ DINOv2 experiments support each point.
 | Slides (11 + 3 backup) | `slides/slides.pdf` (source `slides/slides.tex`) |
 | Speaker notes | `slides/speaker_notes.md` |
 | Study guide | `guide/index.html`, to open in a browser; the other pages are linked from it |
+| Study deck 1: the paper, part by part (41 pages) | `decks/paper_deck.pdf` (source `decks/paper_deck.tex`) |
+| Study deck 2: the project's contribution (34 pages) | `decks/contribution_deck.pdf` (source `decks/contribution_deck.tex`) |
 
 Pages of the guide (all in `guide/`):
 
@@ -92,6 +94,7 @@ DINOv2 experiments.
 ```
 cd report && latexmk -pdf report.tex        # report/report.pdf
 cd slides && latexmk -pdf slides.tex        # slides/slides.pdf
+cd decks && latexmk -pdf paper_deck.tex     # decks/paper_deck.pdf; likewise contribution_deck.tex
 cd guide/_source && node build.mjs          # all pages; or: node build.mjs 06_critical_reading.html
 cd guide/_source && node tools/check_page.cjs 06_critical_reading.html   # check one built page
 ```
