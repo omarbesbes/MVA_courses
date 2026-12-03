@@ -1,0 +1,846 @@
+% ============================================================
+%  Box or simplex? What this project adds
+%  Study deck 2: the arguments, the toy examples and the checks on DINOv2
+%  of the project report (report/report.pdf), step by step.
+%  Style: the Frankfurt setup of tutor_presentation_2.tex.
+%  Compile: pdflatex (twice). Single file. Figures: ../slides/figures (talk versions of the report figures).
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\graphicspath{{../slides/figures/}{../report/figures/}}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\LN}{\operatorname{LN}}
+\newcommand{\msum}{\oplus}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cQ}{\mathcal{Q}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\Sph}{\mathbb{S}}
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+% what the paper says / what the project finds / what our own result does not cover
+\newcommand{\paperclaim}[1]{\textcolor{bleu}{\textbf{The paper:}} #1}
+\newcommand{\finding}[1]{\textcolor{vert}{\textbf{We find:}} #1}
+\newcommand{\limit}[1]{\textcolor{rouge}{\textbf{Limit:}} #1}
+\newcommand{\src}[1]{\par{\scriptsize\color{black!55}#1\par}}
+% reading list: mark, authors, title, venue
+\newcommand{\rf}[4]{{\noindent\hangindent=3mm\hangafter=1\makebox[3mm][l]{#1}#2. \textit{#3.} {\color{black!60}#4}\par\vspace{0.4mm}}}
+\newcommand{\rhead}[1]{{\scriptsize\bfseries\color{bleu}\MakeUppercase{#1}\par\vspace{0.5mm}}}
+
+\title[Box or simplex? What this project adds]{Box or simplex? What this project adds}
+\subtitle{A critical study of the Minkowski representation hypothesis:\\the arguments, the toy examples and the checks on DINOv2}
+\author[O. Besbes]{Omar Besbes}
+\institute{Master MVA, ENS Paris-Saclay\\Study deck 2 of 2: the contribution (report: \texttt{report/report.pdf})}
+\date{December 2026}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{The question}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+The paper proposes that DINOv2 tokens are sums of convex mixtures of archetypes, the Minkowski representation hypothesis (MRH), and supports it with an argument on attention and three empirical signatures. The project asks three questions that any hypothesis about geometry must answer. \textbf{What does it assert that the linear hypothesis does not? What do its arguments establish? What observation could contradict it?} It answers with short proofs, toy examples whose geometry is known, and small checks on DINOv2 against null models.
+\end{block}
+\vspace{2mm}
+\begin{enumerate}
+\item \textbf{Box or simplex}: the two hypotheses are nested, and differ only in how codes are coupled.
+\item \textbf{The attention argument}: what it shows, and why LayerNorm leaves no room for a polytope.
+\item \textbf{The three signatures} under null models: each is passed by data without archetypes.
+\item \textbf{Identifiability}: the proof is flawed; what remains true, and what it does not show.
+\item \textbf{Position}: the one factor we can observe is additive, but its summands are curves.
+\item \textbf{What stands}, and what would count as evidence.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{The claim under examination}
+\sofar{deck 1 explains the paper; this deck examines its Part III.}
+\textbf{MRH.} Archetypes $a_j$ grouped into tiles $\cT_i$, polytopes $\cP_i=\conv\{a_j:\ j\in\cT_i\}$:
+\[
+\text{(i)}\ \ \cX=\cP_1\msum\cdots\msum\cP_m,\qquad
+\text{(ii)}\ \ x=\sum_{i\in S}\ \sum_{j\in\cT_i}z_ja_j,\quad z_{\cT_i}\in\Delta,\quad|S|\ll m .
+\]
+\where{$\cX$ is the set of activations, $\msum$ the Minkowski sum, $\Delta$ the simplex and $S$ the active tiles.}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\footnotesize
+\textbf{Support offered}
+\begin{itemize}
+\item Attention: $y\in\bigoplus_hW_O^{(h)}\conv(V_h)$.
+\item (E1) Straight lines between tokens leave the data; graph paths do not.
+\item (E2) Archetypal analysis per image beats the SAE.
+\item (E3) Co-activations of archetypes are block-diagonal.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\footnotesize
+\textbf{Consequences drawn}
+\begin{itemize}
+\item (I1) Concepts are points and regions.
+\item (I2) Steering saturates at an archetype.
+\item (I3) The decomposition cannot be recovered from one layer.
+\end{itemize}
+\textbf{The authors' own status}: ``compatible evidence, not proof''; a ``working hypothesis''.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Method: proofs, toy examples, null models}
+\textbf{Principle.} A signature supports a hypothesis only if data \emph{without} that structure fail it. So every test runs on three kinds of data.
+\vspace{1mm}
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}p{2.6cm}X>{\raggedright\arraybackslash}p{3.4cm}@{}}
+\toprule
+Data & What it is & Role\\
+\midrule
+DINOv2 tokens & ViT-B/14 with registers, last layer after the final LayerNorm; 1,000 Imagenette validation images (10 classes), 256 patch tokens each & the object of study\\
+Random twin & same architecture, random weights, same images & is the effect learned?\\
+Gaussian null & same mean and covariance as the tokens (global or per image) & convex support, no archetype\\
+Planted structure & uniform in a simplex or a cube; mixtures of 10 vertices; union or sum of triangles & a known answer\\
+\bottomrule
+\end{tabularx}
+
+\vspace{2mm}
+\raggedright
+\begin{itemize}
+\item CPU only, small samples (at most 50,000 tokens): \textbf{checks, not benchmarks}.
+\item Every number of the report comes from a script in \texttt{code/} (table in the appendix).
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{1. Box or simplex}
+% ============================================================
+
+\begin{frame}{First, a repair of the definition}
+\sofar{(i) sums all $m$ tiles; (ii) uses few of them.}
+\begin{itemize}
+\item A Minkowski sum of convex sets is convex, and a point of $\bigoplus_{i=1}^{m}\cP_i$ receives a contribution from \textbf{every} tile. Item (ii) uses only a few.
+\item The two items agree only if inactive tiles contribute a fixed point. The set that the text describes (``a union over attention patterns'') is
+\[
+\cX=\bigcup_{S\in\cS}\ \bigoplus_{i\in S}\cP_i ,
+\]
+\where{$\cS$ is the family of admissible active sets.}
+\item This is the exact counterpart of sparse coding, whose activations fill a \textbf{union of low-dimensional cones}, one per support.
+\end{itemize}
+\vspace{1mm}
+\begin{block}{From now on}
+MRH $=$ ``activations lie in a union of sums of a few polytopes''. With one tile per token ($|S|=1$) it is a union of polytopes: \textbf{clusters} with convex cells.
+\end{block}
+\end{frame}
+
+\begin{frame}{The linear hypothesis is a special case}
+\begin{block}{Proposition (nested hypotheses)}
+\textbf{(a)} Let $x=\sum_{j\in S}z_jd_j$ with $|S|\le k$ and $0\le z_j\le M$. Then $x$ satisfies MRH (ii) with the same active set and the two-point tiles $\cT_j=\{0,\ Md_j\}$.\\
+\textbf{(b)} Conversely, an MRH code is a non-negative linear code over the archetypes, with at most $\sum_{i\in S}|\cT_i|$ non-zero entries and the $|S|$ constraints $\sum_{j\in\cT_i}z_j=1$.
+\end{block}
+\where{$d_j$ are the atoms of a sparse code, $k$ its sparsity and $M$ a bound on its coefficients.}
+
+\smallskip
+\textbf{Proof.} (a) $z_jd_j=\big(1-\tfrac{z_j}{M}\big)\,0+\tfrac{z_j}{M}\,(Md_j)$ is a convex combination of the two archetypes of $\cT_j$. (b) rewrites (ii).
+\begin{itemize}
+\item Signed codes: take $\cT_j=\{-Md_j,\ Md_j\}$. Strictly, each tile has its own copy of the origin, since tiles are disjoint.
+\item Codes computed on a finite data set are bounded, so \textbf{the code of an SAE is a block-convex code whose tiles are segments}; its activations fill a union of zonotopes.
+\item A tile with two archetypes $\{a,b\}$ contributes $a+\lambda(b-a)$: one bounded linear feature, plus an offset.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Where the two hypotheses part: box or simplex}
+\begin{columns}[c]
+\begin{column}{0.52\textwidth}
+A tile with three archetypes $\{a,b,c\}$:
+\[
+x=a+\lambda_b(b-a)+\lambda_c(c-a).
+\]
+\begin{itemize}
+\item \textbf{MRH}: $(\lambda_b,\lambda_c)$ lies in the triangle $\lambda_b,\lambda_c\ge0$, $\lambda_b+\lambda_c\le1$. The two features \textbf{share a unit budget}.
+\item \textbf{LRH} with two bounded features along $b-a$ and $c-a$: $(\lambda_b,\lambda_c)$ lies in the square. Both can be large together.
+\end{itemize}
+\vspace{1mm}
+\begin{block}{The content of MRH beyond the LRH}
+Inside a tile, features compete for a unit budget; across tiles they do not. A categorical variable, relaxed to its simplex.
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+\begin{tikzpicture}[x=0.82mm,y=0.82mm,font=\scriptsize]
+% box
+\fill[orange!10] (0,0) rectangle (22,22); \draw[thick,orange] (0,0) rectangle (22,22);
+\draw[densely dashed,black!40] (22,0) -- (0,22);
+\foreach \p in {(3,16),(7,4),(5,10),(10,2),(2,3),(17,3),(9,8),(13,6)} \fill[bleu] \p circle (0.7);
+\foreach \p in {(13,18),(18,11),(19,19),(15,14)} \fill[rouge] \p circle (0.7);
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (26,0) node[right]{$\lambda_b$};
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,26) node[above]{$\lambda_c$};
+\node[align=center] at (11,-6) {LRH: a box};
+% simplex
+\fill[bleu!10] (38,0) -- (60,0) -- (38,22) -- cycle; \draw[thick,bleu] (38,0) -- (60,0) -- (38,22) -- cycle;
+\foreach \p in {(40,3),(43,12),(48,5),(53,2),(39,15),(45,7),(49,7),(42,4),(41,9),(56,3),(45,11)} \fill[bleu] \p circle (0.7);
+\draw[-{Stealth[length=1.3mm]}] (38,0) -- (64,0) node[right]{$\lambda_b$};
+\draw[-{Stealth[length=1.3mm]}] (38,0) -- (38,26) node[above]{$\lambda_c$};
+\node[align=center] at (49,-6) {MRH: a simplex};
+\node[align=center,rouge] at (30,-14) {red: both features large,\\allowed by the box only};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{One support, two hypotheses: the hexagon}
+\centering
+\includegraphics[width=0.82\textwidth]{talk_hexagon}
+\raggedright
+\[
+H\;=\;S_1\msum S_2\msum S_3\;=\;T\msum(-T),
+\]
+\where{$S_k$ is a unit segment centred at $0$ along $g_k$ (angles $0^\circ,60^\circ,120^\circ$), $T$ the equilateral triangle with unit sides, centred at the origin, with edges parallel to the $g_k$, and $H$ the regular hexagon with unit sides.}
+\begin{itemize}
+\item (a) Three bounded linear features in the plane (LRH). (b) Two ternary tiles (MRH). \textbf{Same set.}
+\item (c, d) What differs is the \textbf{law} of the points: sparse independent codes load the three lines; codes near the archetypes load the six corners and the centre.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Lesson of part 1}
+\textbf{Why the two sums agree.} The edges of a planar Minkowski sum are the edges of the summands, sorted by angle. $T$ and $-T$ give six unit edges at $60^\circ$ steps; so do the three segments (two opposite edges each). Same edges, same centre: same hexagon.
+\vspace{2mm}
+\begin{alertblock}{A test that looks only at the set of activations cannot succeed}
+The two hypotheses can generate exactly the same set. They differ in the \textbf{joint law of the codes} of a group of atoms: a box (independent features) or a simplex (one budget).
+\end{alertblock}
+\vspace{2mm}
+\begin{itemize}
+\item MRH is not ``LRH replaced'' but \textbf{LRH plus a constraint}: mutual exclusion inside groups of atoms.
+\item This constraint is testable, on codes, for factors whose value is known (part 5 and conclusion).
+\item The next parts ask whether the paper's arguments bear on this constraint at all.
+\end{itemize}
+\vspace{2mm}
+\src{Report \S4.1 (Proposition~1, Figure~1). Toy: \texttt{code/toy/t4\_hexagon.py}: both identities hold to $10^{-15}$ on vertices and on 720 support directions.}
+\end{frame}
+
+% ============================================================
+\section{2. Attention}
+% ============================================================
+
+\begin{frame}{The attention argument is about softmax, not about DINOv2}
+\sofar{the paper: one attention update lies in $\bigoplus_hW_O^{(h)}\conv(V_h)$. True.}
+\begin{columns}[c]
+\begin{column}{0.62\textwidth}
+\textbf{1. The polytopes are rebuilt for every image.} The values are $v_{h,j}=W_V^{(h)}\LN(x_j)$, with $x_j$ the tokens of the current image. The statement holds for random weights and for noise inputs. MRH needs a \textbf{fixed} dictionary of archetypes shared by all images.
+
+\smallskip
+\textbf{2. Equality is out of reach.} The logits $Kq$ span at most $d_k=64$ dimensions; equality needs $\rank K+1\ge t=261$. And each query is tied to its token: an image realises exactly $t$ points of each polytope.
+
+\smallskip
+\finding{rank 64 for every head of the last block, on every image tested.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\fill[bleu!12] (0,0) -- (16,-3) -- (24,10) -- (10,18) -- (-2,9) -- cycle;
+\draw[thick,bleu] (0,0) -- (16,-3) -- (24,10) -- (10,18) -- (-2,9) -- cycle;
+\foreach \p in {(0,0),(16,-3),(24,10),(10,18),(-2,9),(8,6),(13,9),(5,11)} \fill[bleu] \p circle (0.7);
+\fill[orange!15,opacity=0.8] (10,-8) -- (30,-6) -- (33,6) -- (18,4) -- cycle;
+\draw[thick,orange] (10,-8) -- (30,-6) -- (33,6) -- (18,4) -- cycle;
+\foreach \p in {(10,-8),(30,-6),(33,6),(18,4),(22,-2),(26,1)} \fill[orange] \p circle (0.7);
+\node[bleu] at (6,21) {image 1};
+\node[orange] at (28,9) {image 2};
+\node[align=center] at (14,-15) {values of one head:\\a new polytope per image};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\src{Report \S4.2. Measured: \texttt{code/dino/r4\_attention\_anatomy.py}.}
+\end{frame}
+
+\begin{frame}{Attention is diffuse, and a token is not an attention update}
+\textbf{3. Diffuse attention.} In the last block, a patch token attends to the equivalent of \textbf{33 to 78 tokens} ($e^{\text{entropy}}$, by head), with 10\% to 49\% of its mass on the five special tokens: far from the sharp regime in which outputs sit on vertices.
+
+\smallskip
+\textbf{4. The residual stream.} $x^{(12)}=x^{(0)}+\sum_\ell a^{(\ell)}+\sum_\ell m^{(\ell)}$ (checked to $10^{-7}$). Share of each term in the final token, $\langle\text{term},x\rangle/\|x\|^2$:
+\vspace{1mm}
+
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\node[left] at (0,8) {raw token};
+\fill[bleu!70] (0,5.5) rectangle (65,10.5); \node[white] at (32.5,8) {attention 0.65};
+\fill[orange!80] (65,5.5) rectangle (100,10.5); \node[white] at (82.5,8) {MLP 0.35};
+\node[left] at (0,0) {image mean removed};
+\fill[bleu!70] (0,-2.5) rectangle (46,2.5); \node[white] at (23,0) {attention 0.46};
+\fill[orange!80] (46,-2.5) rectangle (100,2.5); \node[white] at (73,0) {MLP 0.54};
+\end{tikzpicture}
+
+\raggedright
+\vspace{1mm}
+\begin{itemize}
+\item The geometry \emph{within} an image is made of the centred part: more than half of it comes from MLPs, which are not convex combinations.
+\item The last block alone carries 82\% of the token (70\% after centring).
+\end{itemize}
+\src{Report \S4.2. Random twin, for comparison: attention nearly uniform ($\approx$255 tokens).}
+\end{frame}
+
+\begin{frame}{LayerNorm puts every token on an ellipsoid}
+\[
+\LN(x)=\gamma\odot u+\beta,\qquad u=\frac{x-\mu(x)\1}{\sigma(x)},
+\]
+\where{$\mu(x)$ and $\sigma(x)$ are the mean and standard deviation of the $d$ coordinates of $x$, $\gamma,\beta\in\R^d$ are learned, and $\odot$ is the entrywise product.}
+\begin{itemize}
+\item $u$ satisfies $\1^\top u=0$ and $\|u\|^2=d$: it lies on a sphere $\Sph$ of dimension $d-2$, inside the hyperplane $\1^\perp$.
+\item $\Phi(u)=\gamma\odot u+\beta$ is affine, and injective when every $\gamma_k\neq0$. The tokens lie on the ellipsoid $\cE=\Phi(\Sph)$.
+\item \textbf{Example} ($d=3$): $x=(1,2,6)$, $\mu=3$, $\sigma=\sqrt{14/3}$, $u=(-2,-1,3)/\sigma$: the coordinates sum to $0$ and $\|u\|^2=14/(14/3)=3=d$.
+\end{itemize}
+\vspace{1mm}
+\finding{on 256,000 DINOv2 tokens, $\|u\|/\sqrt d=1\pm10^{-7}$ (the size of the stabilising constant), and $0.19\le\gamma_k\le14.9$: no $\gamma_k$ is zero, and the ellipsoid is very elongated (axis ratio 78).}
+\src{Report \S4.2. Measured: \texttt{code/dino/r1\_layernorm\_ellipsoid.py}.}
+\end{frame}
+
+\begin{frame}{Proposition: no segment after LayerNorm}
+\begin{columns}[c]
+\begin{column}{0.7\textwidth}
+\begin{block}{Proposition (our report, Prop.~2)}
+Assume $\gamma_k\neq0$ for all $k$ and neglect the stabilising constant in $\sigma$.
+\textbf{(a)} For two distinct outputs $y\neq y'$, no point $(1-s)y+sy'$, $0<s<1$, is an output.
+\textbf{(b)} If a set of outputs is a Minkowski sum $\cP_1\msum\cdots\msum\cP_m$, every $\cP_i$ is a single point.
+\end{block}
+\textbf{Proof.} (a) For $u\neq u'$ on $\Sph$, strict convexity of the norm gives $\|(1-s)u+su'\|<\sqrt d$: the open segment misses $\Sph$. $\Phi$ maps segments to segments and is injective, so the segment $]y,y'[$ misses $\cE$.
+(b) If $\cP_i\ni p\neq p'$, pick $q_j\in\cP_j$ for $j\neq i$: then $\sum_{j\neq i}q_j+[p,p']$ is a segment inside $\cE$, which (a) forbids.
+\end{column}
+\begin{column}{0.28\textwidth}
+\centering
+\includegraphics[width=\linewidth]{talk_ellipse}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\footnotesize\textbf{It excludes} exact MRH (i), and its union version, for normalised tokens, whatever the archetypes.
+\end{column}
+\begin{column}{0.48\textwidth}
+\footnotesize\textbf{It does not exclude} the per-token statements (MRH (ii), the LRH), nor MRH as a local approximation where $\cE$ is flat.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{How far does a chord leave the ellipsoid?}
+\begin{itemize}
+\item On a sphere of radius $R$, a chord subtending an angle $\theta$ has half-length $R\sin\frac\theta2$, and its midpoint lies at depth $R\big(1-\cos\frac\theta2\big)$ below the surface:
+\[
+\frac{\text{depth}}{\text{half-chord}}=\frac{1-\cos(\theta/2)}{\sin(\theta/2)}=\tan\frac\theta4 .
+\]
+\item DINOv2: two tokens of one image are $56^\circ$ apart on average, so $\tan14^\circ\approx0.25$ on the sphere ($u$ coordinates). In token coordinates, where $\cE$ is elongated, the exact distance from the midpoint to $\cE$ is \textbf{10\% of the half-chord} (12.5\% for tokens of different images, $78^\circ$ apart).
+\end{itemize}
+\vspace{1mm}
+\begin{alertblock}{Consequence for signature (E1)}
+The paper's peak is \textbf{half a chord} to the nearest sample: ten times more than what curvature explains. The chord does leave the support, but only slightly. The peak needs another explanation (part 3).
+\end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{3. Signatures}
+% ============================================================
+
+\begin{frame}{E1: what the chord test measures}
+\vspace{-2mm}
+\[
+\rho=\frac{\text{distance from the midpoint of a chord to the nearest sample}}{\text{length of the chord}}\in\big[0,\tfrac12\big]
+\]
+\vspace{-1mm}
+\where{$\rho=\frac12$: the nearest sample to the midpoint is an endpoint, the ``triangle'' of the paper's Fig.~17 (left).}
+\centering
+\includegraphics[width=0.6\textwidth]{talk_chords}
+\raggedright
+\begin{itemize}
+\item \textbf{(a) Toy}, $N=20{,}000$ points: simplex, cube (a sum of $d$ segments), Gaussian, sphere (not convex). Convex supports: $\rho=0.01$ at $d=2$, $0.23$--$0.27$ at $d=10$, $0.49$--$0.50$ from $d=50$.
+\item Concentration of distances: filling a $d$-dimensional body takes $N$ exponential in $d$ ($d=20$: $\rho$ drops only from 0.44 to 0.34 as $N$ goes from $10^3$ to $10^5$).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{E1 on DINOv2: the Gaussian passes too}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+50,000 tokens & $\rho$, straight & graph path, middle 60\% & nearest neighbour / chord\\
+\midrule
+DINOv2 tokens & 0.50 & 0.16 & 0.35\\
+Gaussian, same mean and covariance & 0.50 & 0.19 & 0.80\\
+Random twin & 0.43 & 0.10 & 0.29\\
+\bottomrule
+\end{tabular}
+
+\vspace{2mm}
+\raggedright
+\begin{itemize}
+\item \textbf{Same picture as the paper} for a Gaussian, which has a convex support and no archetype: $\rho$ is \textbf{saturated} in both clouds.
+\item The graph path stays close to the data \textbf{by construction}: each of its points is within half an edge of a sample.
+\item What separates the clouds is local density: a token's nearest neighbour is at 0.35 chord, against 0.80 for the Gaussian. \textbf{Tokens are clustered}, which is what the graph path exploits.
+\end{itemize}
+\vspace{1mm}
+\finding{(E1) is a property of finite samples in high dimension, sharpened by clustering. It does not bear on the shape of the support.}
+\src{Report \S4.3. \texttt{code/toy/t1\_chords.py}, \texttt{code/dino/r2\_interpolation\_nulls.py}.}
+\end{frame}
+
+\begin{frame}{E2: archetypal analysis has two natural neighbours}
+\begin{block}{Lemma (sandwich)}
+For any data set and any $K$, the optimal reconstruction errors satisfy
+\[
+\mathrm{err}[\mathrm{PCA}_{K-1}]\ \le\ \mathrm{err}[\mathrm{AA}_K]\ \le\ \mathrm{err}[k\text{-means}_K].
+\]
+\end{block}
+\where{$\mathrm{AA}_K$ is archetypal analysis with $K$ archetypes, and $\mathrm{PCA}_{K-1}$ the best affine subspace of dimension $K-1$.}
+
+\smallskip
+\textbf{Proof.} AA reconstructions are convex combinations of $K$ points: they lie in an affine subspace of dimension $\le K-1$, where PCA does best. Centroids are averages of data points and one-hot codes lie in the simplex: every $k$-means solution is feasible for AA.
+\begin{itemize}
+\item On DINOv2 (per image, mean squared error per coordinate) we \textbf{reproduce the paper's curve}: 0.32, 0.25, 0.18 for $K=3,5,10$ (paper: 0.32, 0.26, 0.19).
+\item At $K=10$, $k$-means (0.21) and PCA with 9 components (0.15) are \textbf{also below the SAE's 0.227}.
+\end{itemize}
+\finding{``matching the SAE with ten archetypes'' rewards any model refitted on each image, against one dictionary shared by all images. It is not specific to convex mixing.}
+\end{frame}
+
+\begin{frame}{E2 made into a test: the gap ratio}
+\begin{columns}[c]
+\begin{column}{0.4\textwidth}
+\centering
+\includegraphics[width=0.92\linewidth]{talk_sandwich}
+\end{column}
+\begin{column}{0.58\textwidth}
+\[
+g=\frac{\mathrm{AA}-\mathrm{PCA}}{k\text{-means}-\mathrm{PCA}}\in[0,1]
+\]
+\where{$g=0$: AA as good as PCA; $g=1$: as bad as $k$-means. Where AA sits in its sandwich.}
+
+\smallskip
+\centering\footnotesize
+\begin{tabular}{@{}lc@{}}
+\toprule
+At $K=10$ & $g$\\
+\midrule
+\textit{Toy, 256 points in $\R^{50}$, same moments:} & \\
+\quad mixtures of 10 vertices & 0.19\\
+\quad Gaussian & 0.49\\
+\textit{DINOv2, 256 tokens of one image:} & \\
+\quad ten-vertex polytope planted in the image & 0.26\\
+\quad Gaussian with the image's covariance & 0.51\\
+\quad \textbf{the tokens themselves} & \textbf{0.47}\\
+\bottomrule
+\end{tabular}
+\raggedright
+\end{column}
+\end{columns}
+\finding{by this measure, the token cloud of an image is barely closer to a small polytope than a Gaussian cloud is.}\\
+\limit{polytopes with many more than ten vertices are not excluded by this test.}
+\end{frame}
+
+\begin{frame}{E3: a sum is not a union}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item \textbf{Blocks} in $A^\top A$ mean that each token uses the archetypes of \emph{one} group: a union of polytopes, i.e.\ clusters ($|S|=1$).
+\item \textbf{Tiles that add up}: $x=p+q$, $p\in\cP_1$, $q\in\cP_2$. The vertices of the set are the sums $a_i+b_j$, and one admissible code is the product $\alpha_i\beta_j$: \textbf{every pair co-activates}.
+\end{itemize}
+\textbf{Example.} Two segments $\{a_1,a_2\}$ and $\{b_1,b_2\}$; $p$ with codes $\alpha=(0.7,0.3)$, $q$ with $\beta=(0.4,0.6)$. On the four vertices $a_i+b_j$:
+\[
+\alpha_i\beta_j=(0.28,\ 0.42,\ 0.12,\ 0.18),
+\]
+all positive, sum $1$, and $\sum_{ij}\alpha_i\beta_j(a_i+b_j)=p+q$. Codes on these vertices are not unique, so we check numerically.
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\draw[very thick,bleu] (0,0) -- (14,0); \fill[bleu] (0,0) circle (0.8) (14,0) circle (0.8);
+\node[below] at (0,0) {$a_1$}; \node[below] at (14,0) {$a_2$};
+\node at (19,0) {$\msum$};
+\draw[very thick,orange] (24,-4) -- (30,8); \fill[orange] (24,-4) circle (0.8) (30,8) circle (0.8);
+\node[below] at (24,-4) {$b_1$}; \node[above] at (30,8) {$b_2$};
+\fill[vert!15] (0,-24) -- (14,-24) -- (20,-12) -- (6,-12) -- cycle;
+\draw[thick,vert] (0,-24) -- (14,-24) -- (20,-12) -- (6,-12) -- cycle;
+\foreach \p/\l/\a in {{(0,-24)}/{a_1{+}b_1}/below,{(14,-24)}/{a_2{+}b_1}/below,{(20,-12)}/{a_2{+}b_2}/above,{(6,-12)}/{a_1{+}b_2}/above}
+  {\fill[vert!70!black] \p circle (0.8); \node[\a] at \p {$\l$};}
+\fill[rouge] (7.8,-16.8) circle (0.9); \node[rouge,right] at (8.2,-16.8) {$p+q$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{E3 checked: blocks for a union, none for a sum}
+\centering
+\includegraphics[width=0.95\textwidth]{talk_coactivation}
+\raggedright
+\begin{itemize}
+\item \textbf{(a) Union} of four triangles in $\R^{20}$: the four blocks hold 99.9\% of the off-diagonal co-activation (18\% for an unstructured matrix).
+\item \textbf{(b) Sum} of two triangles: 97\% of the pairs of archetypes co-activate; the best cut into 3 blocks holds 42\%, against 36\% by chance.
+\item \textbf{(c) DINOv2}, 200 archetypes, ordered by the class each draws most of its usage from: blocks that largely follow the classes (next slide).
+\end{itemize}
+\end{frame}
+
+\begin{frame}{E3 on DINOv2: the blocks follow the classes}
+\textbf{Setting.} Archetypal analysis with 200 archetypes on the 25,600 tokens of 100 images (10 per class), then the co-activation matrix $A^\top A$ (panel (c) of the previous figure).
+\vspace{1mm}
+
+\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & measured & if unrelated\\
+\midrule
+archetypes drawing $>$half of their usage from one class & 95\% & --\\
+archetypes drawing $>$half of their usage from one image & 52\% & --\\
+off-diagonal co-activation between archetypes of the same class & 52\% & 10\%\\
+agreement of a 10-block clustering with the classes (AMI) & 0.62 & 0\\
+agreement of the same clustering with the images (AMI) & 0.29 & 0\\
+\bottomrule
+\end{tabular}
+
+\raggedright
+\vspace{2mm}
+\finding{tokens of similar objects, often of the same image, share archetypes, which any clustering would show. (E3) supports MRH in its weakest form, one active group per token, and gives no sign of tiles that add up.}
+\src{Report \S4.3. \texttt{code/toy/t3\_sum\_union.py}, \texttt{code/dino/r5\_coactivation.py}.}
+\end{frame}
+
+\begin{frame}{The three signatures at a glance}
+\centering\footnotesize
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & DINOv2 tokens & Null (no archetypes) & Planted structure\\
+\midrule
+(E1) $\rho$, straight / graph & 0.50 / 0.16 & Gaussian: 0.50 / 0.19 & simplex, $d=50$: 0.49 / 0.15\\
+(E2) gap ratio $g$, $K=10$ & 0.47 & Gaussian: 0.51 & 10-vertex polytope: 0.26\\
+(E3) co-activation & blocks $\approx$ classes & union: 99.9\% in blocks & sum: no blocks\\
+\bottomrule
+\end{tabular}
+
+\vspace{4mm}
+\raggedright
+\begin{exampleblock}{Reading the table}
+\begin{itemize}
+\item (E1): DINOv2 and the null look the same. The test does not see the support.
+\item (E2): DINOv2 sits next to the null, far from the planted polytope.
+\item (E3): DINOv2 looks like a \textbf{union} (clusters), not like a \textbf{sum}.
+\end{itemize}
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{4. Identifiability}
+% ============================================================
+
+\begin{frame}{The paper's proof, and where it breaks}
+\begin{columns}[c]
+\begin{column}{0.64\textwidth}
+\paperclaim{support functions add, $h_{\cP\msum\cQ}=h_\cP+h_\cQ$. Take any sublinear $s$ with $0\le s\le h_\cX$; then $h_\cX=(h_\cX-s)+s$ is a decomposition.}
+
+\smallskip
+\textbf{The gap.} $h_\cX-s$ is sublinear only when the set with support function $s$ is a summand of $\cX$.
+
+\smallskip
+\textbf{Counter-example.} $\cX=T$, the triangle with one vertex up, centred at $0$; $Q=[-0.1,0.1]\times\{0\}\subset T$; $s=h_Q$; $f=h_T-s$.
+\begin{itemize}
+\item $0\le s\le h_T$ in every direction (checked on 3,600).
+\item $u,v$ at $60^\circ$ and $120^\circ$: $h_T=\frac12$, $h_Q=0.05$, so $f(u)=f(v)=0.45$.
+\item $u+v=(0,\sqrt3)$: $h_T=1$, $h_Q=0$, so $f(u+v)=1>0.9$.
+\end{itemize}
+$f$ is not subadditive, hence not a support function. Indeed a triangle has no summand other than its own homothets.
+\end{column}
+\begin{column}{0.34\textwidth}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\fill[bleu!10] (0,17.3) -- (-15,-8.66) -- (15,-8.66) -- cycle;
+\draw[thick,bleu] (0,17.3) -- (-15,-8.66) -- (15,-8.66) -- cycle;
+\draw[very thick,orange] (-3,0) -- (3,0); \node[orange,below] at (0,0) {$Q$};
+\draw[-{Stealth[length=1.4mm]},thick] (0,0) -- (60:12) node[right]{$u$};
+\draw[-{Stealth[length=1.4mm]},thick] (0,0) -- (120:12) node[left]{$v$};
+\draw[-{Stealth[length=1.4mm]},thick,densely dashed,rouge] (0,0) -- (90:24) node[above]{$u+v$};
+\node[bleu] at (10,10) {$T$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\src{Report \S4.4. Checked in \texttt{code/toy/t4\_hexagon.py} (part c).}
+\end{frame}
+
+\begin{frame}{What remains true, and what it does not show}
+\textbf{True.} Decompositions are never unique, for trivial reasons: translating summands in opposite directions, splitting $\cP=\lambda\cP\msum(1-\lambda)\cP$, regrouping (the paper's rectangle is an instance). Up to these, a polytope is a sum of indecomposable ones, and that is not unique either: the \textbf{hexagon} again (segments and triangles are indecomposable).
+
+\smallskip
+\textbf{What it does not show.}
+\begin{itemize}
+\item It concerns the \textbf{support}, with \textbf{all} tiles active. Within one family it says more than the paper suggests: a sum of segments determines the directions and total lengths of its generators; only lengths can be split, not directions.
+\item Nobody learns a dictionary from a support. Dictionaries are identifiable because codes are \textbf{sparse} (Donoho and Elad; Aharon et al.) and because of the \textbf{law} of the codes (independence, non-Gaussianity: ICA). Both concern the law of the data on its support.
+\item MRH has the same resources: (ii) is a sparsity assumption. That sparse activity identifies tiles in general is \textbf{our conjecture}, not proved.
+\end{itemize}
+\vspace{1mm}
+\finding{consequence (I3) is too strong as stated. The practical advice stands: attention weights are available, and they are the codes of the attention formula.}
+\end{frame}
+
+% ============================================================
+\section{5. Position}
+% ============================================================
+
+\begin{frame}{A factor we can observe: position}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\[
+P_{ij}\approx r_i+c_j
+\]
+\where{$P_{ij}$ is the mean token at grid position $(i,j)$ over 1,000 images (centred), $r_i$ and $c_j$ the row and column effects.}
+\begin{itemize}
+\item The additive model is a Minkowski sum: a set of 16 row effects plus a set of 16 column effects.
+\item It explains \textbf{97.4\%} of the variance of $P$: 94.7\% on held-out images, for a ceiling of 95.2\%; a generic table would give 11.8\%.
+\end{itemize}
+\vspace{1mm}
+\finding{on the one factor we can observe, the additive composition postulated by MRH holds. A positive result for the hypothesis.}
+
+\smallskip
+\limit{position is only 4.8\% of the variance of the tokens, and the random twin also reaches 0.90 (in-sample): part of this additivity comes with the architecture.}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\includegraphics[width=\linewidth]{talk_position}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{But the summands are curves, not simplices}
+\begin{itemize}
+\item The 16 row effects lie on an \textbf{arc}: 72\% of their variance on one direction, 96\% on two (columns: 77\% and 97\%). The coordinate is monotone in the index; rows and columns use orthogonal directions (cosine 0.05). A straight line in the index explains $R^2=0.71$.
+\item Each factor is a \textbf{one-parameter curve}. A signed linear code with two directions per factor represents it as well as a tile with 16 archetypes does.
+\item The test \textbf{cannot separate a box from a simplex}: a position is a single point of each factor, never a mixture of positions.
+\end{itemize}
+\vspace{1mm}
+\begin{block}{It explains two anomalies of the paper's dictionary}
+\begin{itemize}
+\item The \textbf{dense} ``left'', ``right'', ``bottom'' atoms: an axis that always has a value is always active.
+\item The \textbf{antipodal} pairs: a non-negative sparse code needs two opposite atoms for each signed axis.
+\end{itemize}
+\end{block}
+\src{Report \S4.5. \texttt{code/dino/r6\_position\_additive.py}, \texttt{code/dino/r6b\_position\_plane.py}.}
+\end{frame}
+
+% ============================================================
+\section{Conclusion}
+% ============================================================
+
+\begin{frame}{What stands, and what does not follow}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{What stands}
+\begin{itemize}
+\item Parts I and II of the paper: a careful natural history of a large dictionary.
+\item A non-negative, sparse, nearly orthogonal code is too narrow for DINOv2: some variables are always active, some are signed, atoms cluster.
+\item MRH asks a real question that the LRH does not formulate: do features \textbf{compete} inside groups?
+\item Additive composition holds where we can test it (position).
+\end{itemize}
+\end{exampleblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{alertblock}{What does not follow}
+\begin{itemize}
+\item The three signatures: each is passed by data without archetypes.
+\item The attention argument: true of any softmax, on any input.
+\item Exact Minkowski geometry after LayerNorm: impossible.
+\item Non-identifiability as a feature of MRH: the proof is flawed, and the statement is about supports.
+\end{itemize}
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What would count as evidence}
+\begin{exampleblock}{The decisive experiment}
+Measure the \textbf{joint law of the codes} of a group of atoms: do they fill a \textbf{box} or a \textbf{simplex}?
+\end{exampleblock}
+\begin{itemize}
+\item On factors of known value: categorical attributes, for which a simplex is plausible, and continuous ones such as position, found additive across coordinates and one-dimensional within each.
+\item Before the last normalisation, or with convexity understood along the ellipsoid.
+\item Per head, with the attention weights as codes: they are the exact codes of the attention formula. Two caveats: all heads are active for every token, and the polytopes move with the image.
+\end{itemize}
+\vspace{1mm}
+\begin{alertblock}{Limits of this study}
+One model; 1,000 images of ten classes; at most 50,000 tokens. Null models match first and second moments only. No access to the paper's SAE, so the box-or-simplex test on its codes remains to be done. We assumed that the paper analyses tokens after the last normalisation.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{The contribution in one slide}
+\begin{exampleblock}{What the project adds}
+\begin{enumerate}
+\item \textbf{Nested hypotheses}: a bounded linear code is a Minkowski code with segment tiles. MRH $=$ LRH $+$ a unit budget inside tiles: box or simplex. The hexagon shows one support for both.
+\item \textbf{Attention}: the convex-combination argument holds for any softmax and rebuilds its polytopes per image; after LayerNorm, tokens lie on an ellipsoid that contains no segment, so no exact Minkowski sum.
+\item \textbf{Signatures}: chords leave any high-dimensional sample (a Gaussian passes); archetypal analysis sits next to a Gaussian in its PCA/$k$-means sandwich; block co-activations mark a union, not a sum.
+\item \textbf{Identifiability}: a counter-example to the proof; the true statement concerns supports and applies to linear codes as well.
+\item \textbf{Position}: additive to 97\%, a sum of two curves; explains dense and antipodal atoms.
+\end{enumerate}
+All with small proofs, toy examples of known geometry, and CPU checks on DINOv2.
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: slips found in the paper}
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}X@{}}
+\toprule
+Where & What\\
+\midrule
+\S4, Fig.~7 & text: one cls-only concept; the bar chart shows about 30\\
+\S7, Def.~2 & the text refers to a ``criterion (iii)'' that the definition does not number\\
+Fig.~14 & layer axes 0--11 and 1--12; stable rank 2.6--2.8 incompatible with $R^2\approx1$ for two components (stable rank $\le2/R^2$)\\
+Lemma~1 & ``$\mathrm{Im}(K^\top)$'' where the logits $Kq$ span the column space of $K$; softmax declared on $\R^d$, used on $\R^m$\\
+Lemma~1 & softmax never outputs 0: the attainable set is the relative interior of the hull\\
+App.~J, affine lemma & ``norms become affine in evaluation'': true of BatchNorm, not of LayerNorm (per-token statistics)\\
+Prop.~2, proof & $h_\cX-s$ need not be sublinear (counter-example in part 4)\\
+Prop.~2, remark & ``segments with varying directions'': a sum of segments fixes their directions\\
+App.~E & the random baseline is normalised to half the stated norm\\
+Footnote, \S6 & DINO/iBOT heads (128k prototypes, two heads) differ from the default official configuration (65,536, one shared head)\\
+App.~C.3 vs Fig.~6 & the shadow family is most sensitive to blur in the figure, to median filtering in the text\\
+Fig.~17, left & a distance up to 13 while the text says cosine distance (at most 2): the plot is Euclidean\\
+Notation & $A$, $Z$ and $\cX$ each have two or three meanings\\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Appendix: experiments, scripts and results}
+\centering\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Experiment & Script (in \texttt{code/}) & Results (in \texttt{code/results/})\\
+\midrule
+T1 chords on convex and non-convex supports & \texttt{toy/t1\_chords.py} & \texttt{t1\_chords.json}\\
+T2 sandwich and gap ratio on toy sets & \texttt{toy/t2\_sandwich.py} & \texttt{t2\_sandwich.json}\\
+T3 union or sum of triangles & \texttt{toy/t3\_sum\_union.py} & \texttt{t3\_sum\_union.json}\\
+T4 hexagon, proof counter-example & \texttt{toy/t4\_hexagon.py} & \texttt{t4\_hexagon.json}\\
+\midrule
+R0 feature extraction & \texttt{dino/r0\_extract.py} & \texttt{r0\_image\_lists.json}\\
+R1 LayerNorm ellipsoid & \texttt{dino/r1\_layernorm\_ellipsoid.py} & \texttt{r1\_layernorm\_ellipsoid.json}\\
+R2 chord test with nulls & \texttt{dino/r2\_interpolation\_nulls.py} & \texttt{r2\_interpolation\_nulls.json}\\
+R3 archetypal analysis in its sandwich & \texttt{dino/r3\_aa\_sandwich.py} & \texttt{r3\_aa\_sandwich.json}\\
+R4 attention anatomy & \texttt{dino/r4\_attention\_anatomy.py} & \texttt{r4\_attention\_anatomy.json}\\
+R5 co-activation and image identity & \texttt{dino/r5\_coactivation.py} & \texttt{r5\_coactivation.json}\\
+R6 additivity of the position code & \texttt{dino/r6\_position\_additive.py} & \texttt{r6\_position\_additive.json}\\
+R7 position across layers & \texttt{dino/r7\_position\_layers.py} & \texttt{r7\_position\_layers.json}\\
+\bottomrule
+\end{tabular}
+
+\vspace{2mm}
+\raggedright\footnotesize
+Model: DINOv2 ViT-B/14 with registers (official hub). Data: Imagenette validation images. Shared code: \texttt{rh/aa.py} (archetypal analysis, $k$-means, PCA), \texttt{rh/interp.py} (chord test), \texttt{rh/nulls.py}; tests in \texttt{tests/}.
+\end{frame}
+
+\begin{frame}{Appendix: questions you may be asked (1/2)}
+\footnotesize
+\textbf{Did you use the paper's SAE?} No. We reproduced its archetypal-analysis curve and placed its reported SAE error on our axes. The box-or-simplex test on its codes remains to be done.
+
+\smallskip
+\textbf{Does the nested proposition make MRH empty?} No. It says MRH is the LRH plus a constraint, a unit budget inside tiles. The constraint has content, and it is testable on codes.
+
+\smallskip
+\textbf{Isn't the union version just clustering?} With one tile per token, yes: clusters with convex cells, i.e.\ archetypal analysis. The content of MRH beyond clustering lies in sums with two or more active tiles, which (E3) does not show.
+
+\smallskip
+\textbf{Is the ellipsoid argument fair if MRH is only approximate?} It shows that the exact statement cannot hold after normalisation, and that chords leave the support only slightly (10\% of a half-chord). Locally, where the ellipsoid is flat, MRH can still be a good model.
+
+\smallskip
+\textbf{Why a Gaussian null?} It has a convex support and no archetype, and it matches the first two moments of the tokens: the simplest distribution that should fail a test of polytope structure.
+\end{frame}
+
+\begin{frame}{Appendix: questions you may be asked (2/2)}
+\footnotesize
+\textbf{Does the gap ratio exclude large polytopes?} No. It is calibrated for about ten vertices per image, the number the paper uses. Polytopes with many more vertices, or sums of several tiles, are not excluded.
+
+\smallskip
+\textbf{Which activations?} Patch tokens after the final LayerNorm, the standard DINOv2 output. Before the normalisation, (E1) gives the same picture and the gap ratio is slightly lower (0.40 at $K=10$).
+
+\smallskip
+\textbf{Position is additive: doesn't that support MRH?} Partly, and the report says so. But each summand is a curve, not a simplex, a two-direction linear code fits it as well, and the random network is also additive to 0.90.
+
+\smallskip
+\textbf{Why does the flaw in the non-identifiability proof matter?} The paper draws a methodological conclusion from it. The true statement concerns supports with all tiles active, applies to linear codes as well, and says nothing about learning from sparse data, which is how dictionaries are identified.
+
+\smallskip
+\textbf{What would you do next?} The decisive test: the joint law of the codes of groups of atoms of the paper's SAE, on attributes of known value, before normalisation, and per head with attention weights as codes.
+\end{frame}
+
+\begin{frame}{Appendix: reading list for the arguments}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\fontsize{6.6}{7.8}\selectfont
+\rhead{The paper and its tools}
+\rf{$\bullet$}{Fel, Wang et al}{Into the Rabbit Hull: From Task-Relevant Concepts in DINO to Minkowski Geometry}{ICLR 2026}
+\rf{$\bullet$}{Cutler, Breiman}{Archetypal Analysis}{Technometrics 1994}
+\rf{$\bullet$}{Fel et al}{Archetypal SAE: Adaptive and Stable Dictionary Learning for Concept Extraction in Large Vision Models}{ICML 2025}
+\vspace{0.8mm}
+\rhead{Convex geometry}
+\rf{$\bullet$}{Schneider}{Convex Bodies: The Brunn--Minkowski Theory}{Cambridge 2014}
+\rf{$\bullet$}{Smilansky}{Decomposability of Polytopes and Polyhedra}{Geometriae Dedicata 1987}
+\vspace{0.8mm}
+\rhead{Identifiability of dictionaries}
+\rf{$\bullet$}{Donoho, Elad}{Optimally Sparse Representation in General (Nonorthogonal) Dictionaries via $\ell^1$ Minimization}{PNAS 2003}
+\rf{$\bullet$}{Aharon, Elad, Bruckstein}{On the Uniqueness of Overcomplete Dictionaries}{Lin.\ Alg.\ Appl.\ 2006}
+\rf{$\bullet$}{Comon}{Independent Component Analysis, a New Concept?}{Signal Processing 1994}
+\end{column}
+\begin{column}{0.49\textwidth}
+\fontsize{6.6}{7.8}\selectfont
+\rhead{High dimension}
+\rf{$\bullet$}{Beyer, Goldstein, Ramakrishnan, Shaft}{When Is ``Nearest Neighbor'' Meaningful?}{ICDT 1999}
+\rf{$\bullet$}{B\'ar\'any, F\"uredi}{On the Shape of the Convex Hull of Random Points}{PTRF 1988}
+\rf{$\bullet$}{Balestriero, Pesenti, LeCun}{Learning in High Dimension Always Amounts to Extrapolation}{arXiv 2110.09485}
+\vspace{0.8mm}
+\rhead{Normalisation and attention}
+\rf{$\bullet$}{Ba, Kiros, Hinton}{Layer Normalization}{arXiv 1607.06450}
+\rf{$\bullet$}{Brody, Alon, Yahav}{On the Expressivity Role of LayerNorm in Transformers' Attention}{Findings of ACL 2023}
+\vspace{0.8mm}
+\rhead{Beyond one-dimensional features}
+\rf{$\bullet$}{Engels et al}{Not All Language Model Features Are One-Dimensionally Linear}{ICLR 2025}
+\rf{$\bullet$}{Park, Choe, Jiang, Veitch}{The Geometry of Categorical and Hierarchical Concepts in LLMs}{ICLR 2025}
+\rf{$\bullet$}{Sun et al}{Dense SAE Latents Are Features, Not Bugs}{NeurIPS 2025}
+\rf{$\bullet$}{Hindupur, Lubana, Fel, Ba}{Projecting Assumptions: The Duality Between Sparse Autoencoders and Concept Geometry}{NeurIPS 2025}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}

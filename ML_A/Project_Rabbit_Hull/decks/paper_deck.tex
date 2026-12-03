@@ -1,0 +1,979 @@
+% ============================================================
+%  Into the Rabbit Hull, explained
+%  Study deck: the paper of Fel, Wang et al. (ICLR 2026), part by part.
+%  Style: the Frankfurt setup of tutor_presentation_2.tex.
+%  Compile: pdflatex (twice). Single file.
+%  Figures marked "Fig. n of the paper" are reproduced from the paper (CC BY 4.0).
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+\graphicspath{{../guide/_source/paper_figures/}{../slides/figures/}{../report/figures/}}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\diam}{\operatorname{diam}}
+\newcommand{\spn}{\operatorname{span}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\softmax}{\operatorname{softmax}}
+\newcommand{\msum}{\oplus}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cQ}{\mathcal{Q}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\cC}{\mathcal{C}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+% a trap for the reader of the paper
+\newcommand{\careful}[1]{\textcolor{rouge}{\textbf{Careful:}} #1}
+% a pointer to the second deck, where the project discusses the point
+\newcommand{\ours}[1]{{\footnotesize\textcolor{orange}{\textbf{Deck 2:}} #1\par}}
+% source of a figure or of a statement
+\newcommand{\src}[1]{\par{\scriptsize\color{black!55}#1\par}}
+\newcommand{\solid}{\textcolor{vert}{\textbf{solid}}}
+\newcommand{\sugg}{\textcolor{orange}{\textbf{suggestive}}}
+\newcommand{\spec}{\textcolor{rouge}{\textbf{speculative}}}
+% reading list: mark, authors, title, venue
+\newcommand{\rf}[4]{{\noindent\hangindent=3mm\hangafter=1\makebox[3mm][l]{#1}#2. \textit{#3.} {\color{black!60}#4}\par\vspace{0.4mm}}}
+\newcommand{\rhead}[1]{{\scriptsize\bfseries\color{bleu}\MakeUppercase{#1}\par\vspace{0.5mm}}}
+
+\title[Into the Rabbit Hull, explained]{Into the Rabbit Hull, explained}
+\subtitle{From task-relevant concepts in DINO to Minkowski geometry:\\the paper of Fel, Wang et al.\ (ICLR 2026), part by part}
+\author[O. Besbes]{Omar Besbes}
+\institute{Master MVA, ENS Paris-Saclay\\Study deck 1 of 2: the paper}
+\date{December 2026}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Overview}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+DINOv2 is a vision model trained without labels. Its features solve classification, segmentation and depth estimation with a single linear layer on top. The paper opens it with a dictionary of 32,000 concepts, learned under the usual assumption that a feature is a sparse sum of directions. It asks which concepts each task uses, checks whether the dictionary looks the way that assumption predicts, finds that it does not quite, and proposes another picture: \textbf{a token is a sum of convex mixtures of a few archetypes}.
+\end{block}
+\vspace{2mm}
+\begin{enumerate}
+\item \textbf{Background}: the model, its tokens, and the linear representation hypothesis.
+\item \textbf{Part I}: which concepts each task uses (Elsewhere, borders, depth cues, registers).
+\item \textbf{Part II}: the statistics and geometry of the concepts, and the shape of an image.
+\item \textbf{Part III}: the Minkowski representation hypothesis: definition, attention argument, evidence, consequences.
+\item \textbf{Conclusion}: the claims, how solid each one is, and what to remember.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{The overview figure of the paper}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\centering
+\includegraphics[width=\linewidth]{figure0.jpg}
+\src{Fig.~1 of the paper (p.~1), CC BY 4.0.}
+\end{column}
+\begin{column}{0.38\textwidth}
+\footnotesize
+\textbf{Top row: Part I}, what tasks use.
+\begin{itemize}
+\item Elsewhere concepts: classification.
+\item Border concepts: segmentation.
+\item Monocular cues: depth.
+\item Token-specific concepts: registers, cls.
+\end{itemize}
+\textbf{Bottom row: Parts II and III.}
+\begin{itemize}
+\item Geometry and statistics of the 32,000 concepts.
+\item Position inside the representation.
+\item The shape of one image's tokens.
+\item The Minkowski representation hypothesis.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Background}
+% ============================================================
+
+\begin{frame}{A vision transformer turns an image into tokens}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\fill[bleu!8] (0,0) rectangle (28,28);
+\draw[step=1.75,black!25,very thin] (0,0) grid (28,28);
+\draw[thick] (0,0) rectangle (28,28);
+\fill[bleu!40] (0,26.25) rectangle (1.75,28);
+\node[align=center,below] at (14,-0.5) {$224\times224$ pixels,\\$16\times16$ patches of $14\times14$};
+\draw[-{Stealth[length=1.6mm]},thick] (31,14) -- (39,14) node[midway,above]{embed};
+\fill[rouge!45] (42,11) rectangle ++(3.2,6);
+\foreach \i in {1,...,4} \fill[orange!45] (42+\i*3.8,11) rectangle ++(3.2,6);
+\foreach \i in {5,...,9} \fill[bleu!35] (42+\i*3.8,11) rectangle ++(3.2,6);
+\node at (82.5,14) {$\cdots$};
+\fill[bleu!35] (86,11) rectangle ++(3.2,6);
+\node[above] at (43.6,17.2) {cls};
+\draw[decorate,decoration={brace,amplitude=3pt}] (45.8,17.5) -- (60.4,17.5) node[midway,above=3pt]{4 registers};
+\draw[decorate,decoration={brace,amplitude=3pt}] (61,17.5) -- (89.2,17.5) node[midway,above=3pt]{256 patch tokens};
+\draw[decorate,decoration={brace,mirror,amplitude=3pt}] (42,10.5) -- (89.2,10.5) node[midway,below=3pt]{$t=261$ tokens, each a vector of $\R^{768}$};
+\end{tikzpicture}
+\vspace{1mm}
+\raggedright
+\begin{itemize}
+\item Each patch becomes a vector: a \textbf{patch token}. Two kinds of extra tokens: one \textbf{class token} (cls), used for image-level outputs, and four \textbf{registers} (reg), extra slots that absorb global computations (Darcet et al., 2024).
+\item The model of the paper, DINOv2 ViT-B/14 with registers: $t=261$ tokens of dimension $d=768$, \textbf{12 blocks}, 12 attention heads of dimension 64.
+\item The ``activations of a layer'' are the 261 vectors after that layer. The paper studies the last one.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Attention: a weighted average of the other tokens}
+\[
+y_i=\sum_{j=1}^{t}\alpha_{ij}\,v_j ,\qquad
+\alpha_{i\cdot}=\softmax\Big(\tfrac{q_i^\top k_1}{\sqrt{d_k}},\dots,\tfrac{q_i^\top k_t}{\sqrt{d_k}}\Big),
+\]
+\where{$q_i=W_Qx_i$ is the query of token $i$, $k_j=W_Kx_j$ and $v_j=W_Vx_j$ the key and value of token $j$ (computed after a LayerNorm), $d_k=64$, and $\softmax(s)_j=e^{s_j}/\sum_l e^{s_l}$.}
+\begin{itemize}
+\item The weights $\alpha_{ij}$ are non-negative and sum to one: $y_i$ is a \textbf{convex combination} of the values. Keep this in mind: it is the seed of Part III.
+\item \textbf{Several heads} run in parallel; their outputs are projected and \textbf{added}: $\sum_{h=1}^{12}W_O^{(h)}y_i^{(h)}$.
+\item \textbf{Residual stream}: each block adds an attention update and an MLP update to the token,
+\[
+x^{(L)}=x^{(0)}+\textstyle\sum_{\ell=1}^{L}\text{attn}^{(\ell)}+\sum_{\ell=1}^{L}\text{mlp}^{(\ell)},
+\]
+and a final \textbf{LayerNorm} is applied to the output.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{DINOv2: features learned without labels}
+\begin{itemize}
+\item \textbf{Self-distillation} (DINO): a student network must match a teacher, a moving average of itself, on different crops of the same image. Both heads output a softmax over learned \textbf{prototypes}: a soft assignment of the image to landmarks.
+\item \textbf{iBOT}: the same matching, on masked patch tokens. \textbf{KoLeo}: a regulariser that spreads the features apart.
+\item Used \textbf{frozen}: one linear layer on top (a \textbf{linear probe}) gives classification (ImageNet-1k), segmentation (ADE20K) and depth (NYU Depth v2).
+\end{itemize}
+\vspace{1mm}
+\begin{block}{The question of the paper}
+What do these features contain, and how is it organised, so that a linear read-out works for so many tasks? And how can a label-free objective produce it?
+\end{block}
+\end{frame}
+
+\begin{frame}{Interpretability: from neurons to directions}
+\begin{columns}[c]
+\begin{column}{0.68\textwidth}
+\begin{itemize}
+\item \textbf{Attribution} (saliency maps) shows \emph{where} the model looks, not \emph{what} it computes.
+\item \textbf{Concept-based} interpretability looks for interpretable variables inside the activations.
+\item Single neurons are a poor choice: they are \textbf{polysemantic} (one neuron, several unrelated concepts), they depend on an arbitrary basis, and there are only $d$ of them.
+\item \textbf{Superposition} (Elhage et al., 2022): if features are sparse, a $d$-dimensional space can store many more than $d$ nearly orthogonal directions. Interference stays small because few features are active at once.
+\end{itemize}
+\end{column}
+\begin{column}{0.3\textwidth}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\foreach \a/\n in {90/1,162/2,234/3,306/4,18/5}
+  \draw[-{Stealth[length=1.5mm]},thick,bleu] (0,0) -- (\a:11) node[pos=1.22]{$d_\n$};
+\fill (0,0) circle (0.5);
+\node[align=center] at (0,-18) {5 feature directions in $\R^2$:\\fine if at most one\\is active at a time};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The linear representation hypothesis (LRH)}
+\textbf{Definition 1 of the paper.} A token $a\in\R^d$ satisfies the LRH if
+\[
+a=z\,D=\sum_{i=1}^{c}z_i\,D_i ,\qquad
+\begin{cases}
+c\gg d & \text{(overcomplete)}\\
+\mu(D)=\max_{i\neq j}|D_iD_j^\top|\le\varepsilon,\ \ \|D_i\|_2=1 & \text{(quasi-orthogonal)}\\
+|\supp(z)|\le k\ll c & \text{(sparse)}
+\end{cases}
+\]
+\where{$a$ is a row vector, $D\in\R^{c\times d}$ is the dictionary whose rows $D_i$ are the \textbf{atoms} (the concepts), $z\in\R^c$ is the \textbf{code}, $\mu$ the mutual coherence and $\supp(z)$ the set of non-zero entries.}
+\begin{itemize}
+\item The ideal arrangement is a \textbf{Grassmannian frame}: unit vectors with the smallest possible coherence (cousins: Tammes' and Thomson's problems, spherical codes).
+\item Welch bound: $\mu\ge\sqrt{(c-d)/(d(c-1))}=0.036$ for $c=32{,}000$ atoms in $d=768$ dimensions.
+\item \careful{the paper uses the row convention everywhere: all tokens stacked as rows give $A\approx ZD$, with $A\in\R^{nt\times d}$.}
+\end{itemize}
+\src{\S2, p.~5.}
+\end{frame}
+
+\begin{frame}{From the LRH to dictionary learning}
+If the LRH holds, finding the concepts is a factorisation problem:
+\[
+\min_{Z,D}\ \|A-ZD\|_F^2\quad\text{under a constraint on $Z$ and $D$.}
+\]
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Method & Constraint & A concept is\dots\\
+\midrule
+$k$-means (ACE) & each row of $Z$ is one-hot & a centroid\\
+PCA (ICE) & $DD^\top=I$ & an orthogonal direction\\
+NMF (CRAFT) & $Z\ge0,\ D\ge0$ & a non-negative part\\
+Archetypal analysis & rows of $Z$ in the simplex, $D_i\in\conv(A)$ & an extreme point of the data\\
+Sparse autoencoder (SAE) & $Z=\Psi_\theta(A)$, $\|Z_i\|_0\le K$ & a direction, few active\\
+\bottomrule
+\end{tabular}
+
+\vspace{2mm}
+\raggedright
+\begin{itemize}
+\item An SAE computes the codes with an encoder $\Psi_\theta$ (cheap at scale); its decoder is the dictionary.
+\item \textbf{Each method presupposes a geometry} of the concepts and can only return concepts of that shape. This remark drives Part III.
+\end{itemize}
+\src{App.~B, p.~33.}
+\end{frame}
+
+\begin{frame}{The dictionary of the paper: an archetypal SAE}
+\[
+\min_{Z,D}\ \|A-ZD\|_F^2\quad\text{s.t.}\quad Z\ge0,\quad \|Z_i\|_0\le k,\quad D_i\in\conv(A)
+\]
+\where{$Z\ge0$ is entrywise, $\|Z_i\|_0$ counts the active concepts of token $i$, and $\conv(A)$ is the convex hull of the activations.}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\begin{itemize}
+\item Plain SAEs are \textbf{unstable}: two runs give different dictionaries.
+\item Fix (Fel et al., 2025): each atom is a convex mixture of real activations, $D=SC$, with $S$ row-stochastic and $C$ a set of $k$-means centroids of the tokens.
+\item \textbf{Reading the factors}: $Z$ holds the \emph{statistics} (which concepts fire, how often, how strongly), $D$ the \emph{geometry} (the directions).
+\end{itemize}
+\end{column}
+\begin{column}{0.42\textwidth}
+\centering\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+model & DINOv2-B, 4 registers\\
+width, tokens & $d=768$, $t=261$\\
+atoms & $c=32{,}000$\\
+active per token & $k=8$ (BatchTopK)\\
+centroids $C$ & 128,000\\
+data & 1.4M ImageNet images\\
+training & Adam, 50 epochs\\
+fit & $R^2>88\%$\\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\src{\S2, p.~5. Interactive demo of the 32,000 concepts: kempnerinstitute.github.io/dinovision (content warning at the entrance).}
+\end{frame}
+
+% ============================================================
+\section{Part I: tasks}
+% ============================================================
+
+\begin{frame}{Which concepts does a task use?}
+\sofar{each token is $a\approx zD$: about 8 active concepts out of 32,000.}
+For a linear probe,
+\[
+Y=AW^\top=(ZD)W^\top=Z\,W',\qquad W'=DW^\top\in\R^{c\times o},
+\]
+\where{$W\in\R^{o\times d}$ is the probe, $o$ its number of outputs (classes, or depth and segmentation maps), and $W'_{ij}$ the alignment of concept $i$ with output $j$.}
+
+\textbf{Importance} of concept $i$ for output $j$: $\ \E[Z_i]\,W'_{ij}$, the mean activation times the alignment.
+\begin{itemize}
+\item For a linear model this is gradient $\times$ input in the concept basis, and the optimal attribution for the deletion, insertion and $\mu$-fidelity criteria (Fel et al., 2023, Thm.~3).
+\item \careful{exact only because everything is linear. The reconstruction error of the SAE and the bias of the probe are left out, and scores are per token while the classifier pools tokens.}
+\end{itemize}
+\src{\S3, p.~6, and App.~C.1, p.~33.}
+\end{frame}
+
+\begin{frame}{Different tasks recruit different concepts}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\centering
+\includegraphics[width=\linewidth]{downstream_concepts.jpg}\\[1mm]
+\includegraphics[height=23mm]{intra-task_cossim.png}\hspace{2mm}%
+\includegraphics[height=23mm]{eigeinspectrum_per_task.png}
+\src{Figs.~2 and 3 of the paper (pp.~3, 6), CC BY 4.0.}
+\end{column}
+\begin{column}{0.43\textwidth}
+\footnotesize
+\begin{itemize}
+\item \textbf{Top}: UMAP of the 32,000 atoms, coloured by importance for each task.
+\item Classification uses many concepts, everywhere. Segmentation and depth use few, in compact regions.
+\item \textbf{Bottom left}: the top-100 concepts of a task are more aligned with each other than random pairs of atoms.
+\item \textbf{Bottom right}: their spectrum decays faster than that of random atoms.
+\item Conclusion: each task uses a \textbf{low-dimensional functional subspace}.
+\item \careful{UMAP keeps neighbourhoods, not global distances. The clusters suggest; the cosine and spectrum statistics measure.}
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Classification and the ``Elsewhere'' concepts}
+\centering
+\includegraphics[width=0.86\textwidth]{elsewhere.jpg}
+\src{Fig.~4 of the paper (p.~7), CC BY 4.0. Middle row: where the concept fires. Bottom row: what part of the image, when masked, switches it off.}
+\raggedright
+\begin{itemize}
+\item Among the top-3 concepts of many classes: a concept that fires on the tokens \textbf{around} the object, and only if the object is present. Masking the object switches it off (RISE, 8,000 random masks).
+\item Logic: ``not the object, but the object exists''. Useful because the classifier pools all tokens: class evidence is spread over the image.
+\item \alert{Where a concept fires is not what it is about}: a heat map would wrongly suggest the model uses the background.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Segmentation: borders. Depth: three monocular cues}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth]{border.jpg}
+\src{Fig.~5 of the paper (p.~8), CC BY 4.0.}
+\raggedright\footnotesize
+\begin{itemize}
+\item All top-50 segmentation concepts fire along object \textbf{contours}: ears, spires, spines, roof lines.
+\item They form a tight cluster in the UMAP: a dedicated region for boundaries.
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{depth.jpg}
+\src{Fig.~6 of the paper (p.~8), CC BY 4.0.}
+\raggedright\footnotesize
+\begin{itemize}
+\item Five perturbations of the image (local median, blur, high-pass, soft edges, warping); the sensitivity profiles of the top depth concepts form \textbf{three families}: projective geometry, shadows, local frequency changes.
+\item Classical monocular cues, learned from 2-D images alone. Many concepts mix several cues.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Concepts that live on one kind of token}
+\textbf{Footprint} of concept $i$: its mean activation at each of the 261 token positions,
+\[
+\omega_i=\frac1N\sum_{n=1}^{N}Z_{n,:,i}\in\R^{261},
+\]
+\where{$Z_{n,:,i}$ is the map of concept $i$ on image $n$, $N$ the number of images.} Entropy (once normalised): low if localised, $\ln 261\approx5.56$ if spread evenly.
+
+\centering
+\includegraphics[width=0.66\textwidth]{footprint.png}
+\src{Fig.~7 of the paper (p.~9), CC BY 4.0.}
+\raggedright
+\begin{itemize}
+\item Most concepts are spread out. A localised tail: position-specific (left only, bottom only), cls-only, and \textbf{hundreds of register-only} concepts.
+\item \careful{the text speaks of one cls-only concept; the bar chart of Fig.~7 (right) shows about 30.}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Register-only concepts: global properties of the scene}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\centering
+\includegraphics[width=\linewidth]{registers.jpg}
+\src{Fig.~8 of the paper (p.~10), CC BY 4.0.}
+\end{column}
+\begin{column}{0.4\textwidth}
+\begin{itemize}
+\item Concepts that fire \textbf{only on the four registers} are not about an object or a region.
+\item They encode \textbf{global} properties: motion blur, illumination and shadows, reflections, fisheye warping, rendering style (games, drawings), scene context.
+\item Asymmetry: about 150 register-only concepts against a handful on cls. The registers carry non-spatial information through their own pathway.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Part I in one slide}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Task & Concepts it relies on & Lesson\\
+\midrule
+Classification & many; among the top ones, ``Elsewhere'' & a heat map can mislead\\
+Segmentation & border detectors & a coherent region of concept space\\
+Depth & projective, shadow and frequency cues & 3-D cues from 2-D self-supervision\\
+(Registers) & global scene properties & special tokens carry non-spatial information\\
+\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\raggedright
+\begin{exampleblock}{Take-away}
+Tasks do not draw on scattered, independent atoms: each one draws on a family of related concepts that spans a low-dimensional subspace. This is the first hint that the dictionary has more structure than the LRH predicts.
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Part II: geometry}
+% ============================================================
+
+\begin{frame}{How concepts fire: frequency and energy}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth]{feature_dominance.png}
+\src{Fig.~9 of the paper (p.~11), CC BY 4.0.}
+\end{column}
+\begin{column}{0.42\textwidth}
+\footnotesize
+\begin{itemize}
+\item \textbf{(A)} One dot per concept: how many tokens it fires on ($\|Z\|_0$) against its mean activation when it fires.
+\item A triangular envelope: rare concepts fire strongly, frequent ones weakly. Some concepts dominate the norm of the token.
+\item \textbf{Three outliers fire on about 1e8 tokens}, i.e.\ roughly a quarter of the 1.4M $\times$ 261 tokens each (our estimate).
+\item \textbf{(B, C)} They encode \textbf{position}: left, right, bottom of the image.
+\item A hybrid regime: a few \textbf{dense}, always-on features next to many sparse ones (Sun et al., 2025: dense SAE latents are features, not bugs).
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Do concepts fire together?}
+\begin{columns}[c]
+\begin{column}{0.36\textwidth}
+\centering
+\includegraphics[width=\linewidth]{spectrum_ztz.png}
+\src{Fig.~9, right (p.~11), CC BY 4.0.}
+\end{column}
+\begin{column}{0.62\textwidth}
+Co-activation matrix $G=Z^\top Z\in\R^{c\times c}$: $G_{ij}$ is large when concepts $i$ and $j$ fire on the same tokens.
+\begin{itemize}
+\item Two baselines (App.~E): random codes with the same sparsity, and $G$ with its off-diagonal entries shuffled.
+\item The spectrum of $G$ lies between the two: no sharp gap, hence \textbf{no block of concepts that always fire together}. Co-activation is distributed.
+\item \careful{the three curves are within a factor of about 1.3 of each other: weak evidence either way.}
+\end{itemize}
+\vspace{1mm}
+\textbf{Does usage shape geometry?} The correlation between $Z^\top Z$ (usage) and $DD^\top$ (geometry) is $r=0.28$, $R^2=0.08$: weak. And a positive value is expected anyway, since $\operatorname{tr}(Z^\top Z\,DD^\top)=\|ZD\|_F^2\approx\|A\|_F^2$.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The geometry of the dictionary}
+\centering
+\includegraphics[width=\textwidth]{Figure_DDt_statistics.jpg}
+\src{Fig.~10 of the paper (p.~12), CC BY 4.0.}
+\vspace{1mm}
+\raggedright\footnotesize
+\begin{columns}[T]
+\begin{column}{0.32\textwidth}
+\textbf{(A) Inner products $D_iD_j^\top$.} Random unit vectors: within $\pm0.2$. A Grassmannian frame computed numerically: within $\pm0.066$. The SAE: tails up to $\pm0.9$. Atoms form \textbf{clusters}; they are not quasi-orthogonal.
+\end{column}
+\begin{column}{0.32\textwidth}
+\textbf{(B) Singular values of $D$.} A tight frame has them all equal to $\sqrt{c/d}=6.46$. The SAE goes from 22.5 down to about 3.5: \textbf{anisotropy}. Many atoms crowd the directions where tokens vary most.
+\end{column}
+\begin{column}{0.32\textwidth}
+\textbf{(C, D) Hoyer score} of each atom: about 0.22, against 0.20 for a Gaussian vector and 1 for a one-hot vector. Atoms are \textbf{distributed} over neurons, not neuron-aligned.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Antipodal pairs}
+\begin{columns}[c]
+\begin{column}{0.46\textwidth}
+\centering
+\includegraphics[width=\linewidth]{antipodal.png}
+\src{Fig.~11, left (p.~13), CC BY 4.0.}
+\end{column}
+\begin{column}{0.52\textwidth}
+\begin{itemize}
+\item Some pairs of atoms satisfy $D_i\approx-D_j$: vertical against horizontal lines, white against black shirt, person on the left against on the right.
+\item \textbf{Why}: codes are non-negative. A signed axis $s\,u$ with $s\in[-1,1]$ needs two atoms, $u$ for $s>0$ and $-u$ for $s<0$:
+\[
+s\,u=\max(s,0)\,u+\max(-s,0)\,(-u).
+\]
+\item The model uses \textbf{polarity} to encode opposite poles of one feature.
+\item \careful{a cosine near $-1$ means ``the two ends of one axis'', not ``unrelated''. Clustering or retrieval by cosine can get this wrong.}
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{What the LRH predicts, what the paper sees}
+\centering\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+The LRH predicts & The paper observes & Where\\
+\midrule
+sparse codes & three dense positional concepts & Fig.~9\\
+quasi-orthogonal atoms (near a Grassmannian frame) & heavy-tailed inner products, clusters & Fig.~10 (A)\\
+directions spread evenly & sharp decay of singular values & Fig.~10 (B)\\
+one direction per feature & antipodal pairs for signed axes & Fig.~11 (A)\\
+independent concepts & task concepts in low-dim.\ subspaces & Fig.~3\\
+\bottomrule
+\end{tabular}
+
+\vspace{4mm}
+\raggedright
+\begin{alertblock}{Diagnosis of the paper}
+Sparse coding is a useful start, but these observations ``point toward additional geometric constraints''. To look at the structure directly, the next step drops the dictionary and looks at the tokens of a single image.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{The shape of an image}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\includegraphics[width=\linewidth]{qualitative_snow_leopard.jpg}
+\src{Fig.~13 of the paper (p.~15), CC BY 4.0.}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item Take the 256 patch tokens of one image, run a PCA, and map components 1 to 3 to red, green and blue.
+\item The maps are \textbf{smooth} and follow the objects. With one PCA basis shared by five snow leopards, the animals land on the same colours: the geometry is not just relative to each image.
+\item ``PCA is linear, so it cannot fabricate curvature'': the image of a segment by a linear map is a segment. Smooth maps reflect structure in the tokens.
+\item 15 components explain about 81\% of the variance of an image: its token cloud is \textbf{low-dimensional}.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Is it just position?}
+\centering
+\includegraphics[width=\textwidth]{pca_basis_pca_2d.jpg}
+\src{Fig.~15 of the paper (p.~16), CC BY 4.0: PCA of the 256 position vectors at each layer, coloured by position on the grid (left).}
+\raggedright
+\begin{itemize}
+\item Decode a token's position on the grid linearly from each layer: almost perfect up to layer 7, then 82\%, 44\%, 34\%, 23\% at layers 8 to 11 (always perfect for cls and registers).
+\item The position code \textbf{compresses}: stable rank from 9 to about 2.7, two components explaining nearly 100\% at the end. From a ``place-cell'' code to a smooth \textbf{two-dimensional sheet}: an axis code.
+\item Yet position does not explain the smooth maps: it aligns with components 3 and 5 only, and the maps stay smooth once position is projected out (App.~I, Fig.~27).
+\item \careful{a stable rank of 2.6 is incompatible with two components explaining $\approx$100\% (stable rank $\le 2/R^2$): the two panels of Fig.~14 cannot describe the same matrix.}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Toward an interpolative geometry}
+\sofar{dense and signed features, clustered atoms, task subspaces, smooth low-dimensional token clouds that are not explained by position.}
+\begin{itemize}
+\item What remains, for the paper: tokens \textbf{interpolate between landmarks}.
+\item Support from training: the DINO and iBOT heads output a softmax over prototypes (128k each, according to the paper), i.e.\ soft assignments to landmarks; KoLeo spreads them over the space.
+\item Hence a conjecture: each token mixes landmarks from \textbf{several} vocabularies at once.
+\item \careful{the default official DINOv2 configuration lists 65,536 prototypes and one head shared by DINO and iBOT. The footnote does not match it; the argument is a conjecture either way.}
+\end{itemize}
+\vspace{1mm}
+\begin{block}{Bridge to Part III}
+Mixture of landmarks $=$ convex combination of archetypes. Several vocabularies at once $=$ a \textbf{sum} of several mixtures.
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Part III: Minkowski}
+% ============================================================
+
+\begin{frame}{Why another hypothesis?}
+\begin{itemize}
+\item The geometry that a method assumes decides what it can see. An SAE ``answers to'' the LRH: it can only return directions.
+\item \textbf{Conceptual spaces} (G\"ardenfors): a concept is a \textbf{convex region} in a space of quality dimensions (colour, size, texture\dots), organised around \textbf{prototypes}. If two objects belong to a concept, so does everything on the segment between them.
+\item Attention already computes convex combinations, and heads add up (Background).
+\end{itemize}
+\vspace{2mm}
+\begin{block}{The proposal}
+A token is a \textbf{sum of convex mixtures of archetypes}: a rabbit among animals, plus brown among colours, plus fluffy among textures. The set of activations is then a \textbf{Minkowski sum of polytopes}, and a concept is a point or a region rather than a direction.
+\end{block}
+\src{\S7, pp.~17--18.}
+\end{frame}
+
+\begin{frame}{Tool: the Minkowski sum}
+\[
+\cP\msum\cQ=\{\,p+q:\ p\in\cP,\ q\in\cQ\,\}
+\]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\fill[bleu!15] (0,0) -- (12,0) -- (0,12) -- cycle; \draw[thick,bleu] (0,0) -- (12,0) -- (0,12) -- cycle;
+\fill[bleu] (4,4) circle (0.8); \node[above right] at (4,4) {$p$};
+\node at (6,-4) {$\cP$ (a triangle)};
+\node at (20,6) {\Large$\msum$};
+\draw[very thick,orange] (27,0) -- (41,7); \fill[orange] (34,3.5) circle (0.8); \node[above left] at (34,3.5) {$q$};
+\node at (34,-4) {$\cQ$ (a segment)};
+\node at (49,6) {\Large$=$};
+\fill[vert!15] (56,0) -- (68,0) -- (82,7) -- (70,19) -- (56,12) -- cycle;
+\draw[thick,vert] (56,0) -- (68,0) -- (82,7) -- (70,19) -- (56,12) -- cycle;
+\draw[dashed,black!40] (56,0) -- (68,0) -- (56,12) -- cycle;
+\fill[vert!70!black] (67,7.5) circle (0.8); \node[right] at (67,7.5) {$p+q$};
+\node at (69,-4) {$\cP\msum\cQ$ (a pentagon)};
+\end{tikzpicture}
+
+\vspace{1mm}
+\raggedright
+\begin{itemize}
+\item A sum of convex sets is convex, and $\conv(V)\msum\conv(W)=\conv(V+W)$: the vertices of the sum are sums of vertices.
+\item Linear maps distribute over it: $L(\cP\msum\cQ)=L\cP\msum L\cQ$.
+\item A sum of segments is a \textbf{zonotope}: a box is the sum of $d$ segments, one per axis.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Definition: the Minkowski representation hypothesis}
+\textbf{Definition 2 of the paper.} Take archetypes $\cA=(a_1,\dots,a_c)\in\R^{c\times d}$, $c\gg d$, split into \textbf{tiles} $\cT_1,\dots,\cT_m$, and let $\cP_i=\conv\{a_j:\ j\in\cT_i\}$. The set $\cX$ of activations satisfies the MRH if
+\[
+\text{(i)}\ \ \cX=\cP_1\msum\cdots\msum\cP_m,\qquad
+\text{(ii)}\ \ x=\sum_{i\in S}\ \sum_{j\in\cT_i}z_j\,a_j,\quad z_{\cT_i}\in\Delta,\quad |S|\ll m,
+\]
+\where{$\cX\subset\R^d$ is the set of activations of a layer, $x$ one of them, $z_{\cT_i}$ the codes of tile $i$, $\Delta=\{z\ge0,\ \1^\top z=1\}$ the simplex and $S$ the set of active tiles.}
+\begin{itemize}
+\item In words: few tiles are active; each contributes \textbf{one point of its polytope}, a convex mixture of its archetypes; the token is the sum.
+\item The paper's example: a rabbit token $=$ a mixture in an ``animal'' tile $+$ one in a ``position'' tile $+$ one in a ``depth'' tile.
+\item With a single tile ($|S|=1$) this is \textbf{archetypal analysis} (Cutler and Breiman, 1994).
+\item \careful{(i) sums all $m$ tiles, (ii) uses only a few. The text adds ``with a union over attention patterns''.} \ours{this is repaired into a union of sums.}
+\end{itemize}
+\src{\S7, p.~18.}
+\end{frame}
+
+\begin{frame}{Directions versus regions}
+\centering\small
+\begin{tabular}{@{}p{3.1cm}p{4.9cm}p{4.9cm}@{}}
+\toprule
+ & Linear (LRH) & Minkowski (MRH)\\
+\midrule
+A concept is & a direction $D_i$ & an archetype (a point), or a region\\
+Codes & sparse, $z\ge0$ & block-sparse, each active block in a simplex\\
+``More of a concept'' & a larger coefficient $z_i$ & being closer to the archetype\\
+Set of activations & a union of cones & a (union of) sums of polytopes\\
+Extraction method & sparse autoencoder & archetypal analysis\\
+Steering & add $t\,D_i$, unbounded in $t$ & move toward $a_j$, stops there\\
+\bottomrule
+\end{tabular}
+
+\vspace{4mm}
+\raggedright
+\begin{block}{Reading the table}
+The two pictures agree that a token is built from a few active pieces. They disagree on what a piece is, a direction or a polytope, and on what its code may do, grow without bound or stay inside a simplex.
+\end{block}
+\end{frame}
+
+\begin{frame}{One attention head outputs a point of a polytope}
+\begin{columns}[c]
+\begin{column}{0.64\textwidth}
+\textbf{Lemma 1.} For one head with values $V=\{v_1,\dots,v_m\}$,
+\[
+y=\sum_{j=1}^{m}\alpha_j\,v_j\in\conv(V),\qquad \alpha=\softmax(Kq)\in\Delta^m,
+\]
+\where{$K$ holds the keys, $q$ is the query and $\Delta^m$ the simplex of $\R^m$.} If, as the query varies, the logits $Kq$ reach every vector of $\R^m$ up to an added constant, every point of the hull is reached.
+
+\smallskip
+\textbf{Proof idea.} Softmax ignores constants: $\softmax(s+\lambda\1)=\softmax(s)$. Given weights $\alpha>0$, the logits $\log\alpha$ give exactly $\alpha$.
+
+\smallskip
+\textbf{In MRH terms}: one tile, archetypes $=$ values, codes $=$ attention weights.
+
+\smallskip
+\careful{softmax never outputs a zero: what is reached is the relative interior of the hull; its closure is the hull.}
+\end{column}
+\begin{column}{0.34\textwidth}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\fill[bleu!12] (0,0) -- (24,4) -- (18,20) -- (3,15) -- cycle;
+\draw[thick,bleu] (0,0) -- (24,4) -- (18,20) -- (3,15) -- cycle;
+\foreach \p/\n/\a/\w in {{(0,0)}/1/below left/0.1,{(24,4)}/2/below right/0.3,{(18,20)}/3/above right/0.4,{(3,15)}/4/above left/0.2}
+  {\fill[bleu] \p circle (0.8); \node[\a] at \p {$v_\n$\,{\color{black!60}(\w)}};}
+\fill[rouge] (15,12.2) circle (1);
+\node[rouge,below=0.5mm] at (15,12.2) {$y$};
+\node[align=center] at (12,-9) {values of one head;\\weights in brackets};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\src{\S7.1, p.~19; App.~J, Lemma~3, p.~47.}
+\end{frame}
+
+\begin{frame}{Affine maps and several heads: a Minkowski sum}
+\textbf{Lemma 2 (affine maps keep the codes).} If $x=\sum_jz_ja_j$ with $z\in\Delta$ and $\gamma(x)=Wx+b$, then
+\[
+\gamma(x)=\sum_j z_j\,(Wa_j+b):\quad\text{same codes, moved archetypes,}
+\]
+\where{the bias is absorbed into each archetype because $\sum_jz_j=1$.}
+\textbf{Proposition 1 (multi-head attention).} With $H$ heads,
+\[
+y=\sum_{h=1}^{H}W_O^{(h)}\sum_{j}\alpha_{h,j}\,v_h^{(j)}\ \in\ \bigoplus_{h=1}^{H}W_O^{(h)}\conv(V_h),
+\]
+\where{$V_h$ are the values of head $h$, $\alpha_h\in\Delta$ its weights and $W_O^{(h)}$ its block of the output projection: ``concatenate, then project'' equals ``project each head, then add''.}
+\begin{itemize}
+\item In MRH terms: tiles $=$ heads, archetypes $=$ projected values, codes $=(\alpha_1,\dots,\alpha_H)$.
+\item \careful{the statement covers one attention update. The residual stream, the MLPs and the LayerNorms are outside it; LayerNorm is not affine.} \ours{what this argument does and does not show.}
+\end{itemize}
+\src{\S7.1, p.~19; App.~J, p.~48.}
+\end{frame}
+
+\begin{frame}{Sharp attention picks vertices and faces}
+\textbf{Low temperature (App.~J, Lemma~5).} With $\alpha=\softmax(x/\tau)$,
+\[
+\Big\|\sum_{j}\alpha_j v_j-v_{j^\star}\Big\|\le\diam(V)\sum_{j\neq j^\star}e^{-\Delta_j/\tau},
+\]
+\where{$j^\star=\argmax_jx_j$ (assumed unique), $\Delta_j=x_{j^\star}-x_j>0$ the margins, $\tau>0$ the temperature and $\diam(V)$ the largest distance between two values.}
+
+\smallskip
+\textbf{Proof in one line.} $\sum_j\alpha_jv_j-v_{j^\star}=\sum_{j\neq j^\star}\alpha_j(v_j-v_{j^\star})$, each $\|v_j-v_{j^\star}\|\le\diam(V)$, and $\alpha_j\le e^{x_j/\tau}/e^{x_{j^\star}/\tau}=e^{-\Delta_j/\tau}$.
+\begin{itemize}
+\item As $\tau\to0$ the output reaches the vertex $v_{j^\star}$, exponentially fast in the margin.
+\item \textbf{Support restriction (Lemma~6)}: if attention vanishes outside a set $S$, outputs fill $\conv\{v_j:\ j\in S\}$, a smaller polytope (a face when $S$ maximises a linear function).
+\item Reading: block-sparse attention gives a \textbf{union of smaller polytopes}.
+\end{itemize}
+\src{App.~J, p.~49--50.}
+\end{frame}
+
+\begin{frame}{The evidence (Fig.~17 of the paper)}
+\centering
+\includegraphics[width=0.8\textwidth]{arh_empirical.jpg}
+\src{Fig.~17 of the paper (p.~21), CC BY 4.0. Last-layer tokens of ImageNet-1k validation images.}
+\raggedright\footnotesize
+\begin{columns}[T]
+\begin{column}{0.32\textwidth}
+\textbf{(E1) Chords.} On the straight line between two tokens, the distance to the nearest token peaks at $\approx$13; along a shortest path of the $k$-nearest-neighbour graph it stays $\approx$4--5. Read as: moves walk along faces of polytopes.
+\end{column}
+\begin{column}{0.32\textwidth}
+\textbf{(E2) Archetypal analysis} on the tokens of one image (one tile) has a lower error than the SAE (0.227) from 10 archetypes: 0.32, 0.26, 0.19, 0.14, 0.12 for 3, 5, 10, 20, 30.
+\end{column}
+\begin{column}{0.32\textwidth}
+\textbf{(E3) Co-activation} $Z^\top Z$ of an archetypal analysis with about 1,000 archetypes, reordered: \textbf{block-diagonal}, read as the tiles.
+\end{column}
+\end{columns}
+
+\vspace{1mm}
+\normalsize\textbf{The authors}: ``compatible evidence, not proof: multiple mechanisms can mimic the same surface phenomena''.
+\end{frame}
+
+\begin{frame}{Consequences 1 and 2: regions, and steering that stops}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{itemize}
+\item \textbf{(I1) Concepts are points and regions}: evidence for a concept is proximity to an archetype, not the size of an inner product.
+\item \textbf{(I2) Steering has a maximum.} Directional steering $x_t=x+t\,v$ passes near the archetype, then leaves the data. Archetypal steering $x_t=x+t(a-x)$, $t\in[0,1]$, reaches it and stops.
+\item This would explain why steering along SAE directions stops working, or backfires, at large strength.
+\end{itemize}
+\textbf{Example.} $x=0$, $a=(2,1)$, $v=(1,0)$: $\|x+tv-a\|=\sqrt{(t-2)^2+1}\ge1$, smallest at $t=2$; along $a-x$ the distance $(1-t)\sqrt5$ falls to $0$.
+\end{column}
+\begin{column}{0.42\textwidth}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\draw[-{Stealth[length=1.4mm]}] (0,0) -- (54,0) node[below left,align=right]{distance travelled};
+\draw[-{Stealth[length=1.4mm]}] (0,0) -- (0,30) node[above right]{proximity $e^{-\|x_t-a\|}$};
+\draw[very thick,rouge,domain=0:5,samples=60] plot (\x*10,{26*exp(-sqrt((\x-2)^2+1))});
+\draw[very thick,bleu,domain=0:2.236,samples=40] plot (\x*10,{26*exp(-(2.236-\x))});
+\fill[bleu] (22.36,26) circle (0.9);
+\node[bleu,right] at (22.36,26.5) {archetype reached};
+\node[rouge] at (38,7.5) {directional};
+\node[bleu,left] at (16,18) {archetypal};
+\foreach \y/\l in {0/0,26/1} \node[left] at (0,\y) {\l};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\src{\S7.3, p.~20; Fig.~16, right.}
+\end{frame}
+
+\begin{frame}{Consequence 3: the decomposition is not identifiable}
+\begin{columns}[c]
+\begin{column}{0.66\textwidth}
+\begin{itemize}
+\item \textbf{Support function} of a convex set: $h_\cC(u)=\sup_{x\in\cC}\langle u,x\rangle$. It is additive: $h_{\cP\msum\cQ}=h_\cP+h_\cQ$. So decomposing $\cX$ means splitting $h_\cX$ into support functions.
+\item \textbf{Proposition~2}: a Minkowski sum does not determine its summands. Example: for every $\lambda\in(0,1)$,
+\[
+[-a,a]\times[-b,b]=\lambda S_1\msum(1-\lambda)S_1\msum S_2,
+\]
+\where{$S_1=[-a,a]\times\{0\}$ and $S_2=\{0\}\times[-b,b]$.}
+\item The paper's conclusion: concepts cannot be recovered from one layer; one must ``explain a layer through the sequence of transformations that formed it''.
+\end{itemize}
+\careful{the proof assumes that $h_\cX-s$ is a support function for any sublinear $0\le s\le h_\cX$. That step fails.} \ours{a counter-example, and what remains true.}
+\end{column}
+\begin{column}{0.32\textwidth}
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,font=\scriptsize]
+\fill[bleu!12] (0,0) rectangle (30,12); \draw[thick,bleu] (0,0) rectangle (30,12);
+\node at (15,6) {rectangle};
+\node at (15,-4) {$=$};
+\draw[very thick,orange] (0,-10) -- (12,-10) node[midway,below]{$\lambda S_1$};
+\node at (15,-10) {$\msum$};
+\draw[very thick,orange] (18,-10) -- (30,-10) node[midway,below]{$(1-\lambda)S_1$};
+\node at (6,-21) {$\msum$};
+\draw[very thick,vert] (15,-16) -- (15,-28); \node[right] at (15,-22) {$S_2$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\src{\S7.3, p.~21; App.~J, Prop.~4, p.~50.}
+\end{frame}
+
+\begin{frame}{What the authors themselves say}
+\begin{block}{The status of the hypothesis (App.~J, p.~51)}
+``We treat the Minkowski Representation Hypothesis (MRH) as a working hypothesis of a refinement of LRH and not a proved theory of representation. We do not claim causal identification of concepts, head `tiles,' or their generative mechanisms; our evidence is observational and model-specific (DINOv2-B).''
+\end{block}
+\begin{block}{On the LRH}
+``We therefore refrain from stating that our results `contradict' LRH; instead, we document systematic finding of regularities that go beyond a purely sparse near-orthogonal picture.''
+\end{block}
+\begin{block}{Conclusion (\S8)}
+``If MRH holds, then this very non-identifiability becomes instructive: it tells us that concept extraction cannot stop at a layer's activations.''
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Conclusion}
+% ============================================================
+
+\begin{frame}{The claims, and how solid each one is}
+\centering\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Claim & Evidence & Status\\
+\midrule
+Tasks use distinct, low-dimensional families of concepts & Figs.~2, 3, 19 & \solid\\
+Elsewhere concepts: where it fires $\neq$ what causes it & Fig.~4, masking & \solid\\
+Three families of monocular depth cues & Fig.~6, perturbations & \sugg\ (many mixed)\\
+Register-only concepts carry global scene properties & Fig.~8 & \sugg\ (qualitative)\\
+The dictionary is not a quasi-orthogonal sparse code & Figs.~9--11 & \solid\\
+Position compresses to a two-dimensional sheet & Figs.~14, 15 & \solid\\
+Tokens interpolate between landmarks & Figs.~12, 13; prototype heads & \spec\\
+Attention outputs sums of convex combinations & Lemma~1, Prop.~1 & true, for any weights\\
+Activations are Minkowski sums of polytopes & Fig.~17 & \spec\ (``not proof'')\\
+Concepts are not identifiable from one layer & Prop.~2 & proof flawed\\
+\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\raggedright
+\ours{each of the last four rows is examined: what it asserts beyond the LRH, what supports it, what could contradict it.}
+\end{frame}
+
+\begin{frame}{What to remember}
+\begin{exampleblock}{Six points}
+\begin{enumerate}
+\item An archetypal SAE with 32,000 atoms gives a large and stable vocabulary of visual concepts for DINOv2.
+\item Tasks recruit specific families: Elsewhere (classification), borders (segmentation), monocular cues (depth), and global scene factors on the registers.
+\item \textbf{Where a concept fires is not what it is about.}
+\item The dictionary is not a quasi-orthogonal sparse code: dense positional features, antipodal pairs, clusters, anisotropy.
+\item The proposal: tokens are sums of convex mixtures of archetypes; concepts are regions; steering is bounded; the decomposition cannot be read off one layer.
+\item The authors call it a working hypothesis. Deck 2 asks what it asserts, what supports it, and what could contradict it.
+\end{enumerate}
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: notation and key numbers}
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+$a\in\R^d$, $A\in\R^{nt\times d}$ & one token, all tokens (rows)\\
+$D\in\R^{c\times d}$, $D_i$ & dictionary, atom $i$\\
+$Z\in\R^{nt\times c}$, $z$ & codes\\
+$W\in\R^{o\times d}$, $W'=DW^\top$ & probe, concept alignment\\
+$\cA$, $a_j$ & archetypes\\
+$\cT_i$, $\cP_i=\conv(\cA_{\cT_i})$ & tiles and their polytopes\\
+$\cX$, $\msum$ & activation set, Minkowski sum\\
+$\Delta$, $S$ & simplex, active tiles\\
+$q,k,v$, $\alpha$, $W_O^{(h)}$ & query, key, value, weights, projection\\
+$h_\cC$ & support function\\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+{\scriptsize\careful{the paper reuses letters: $A$ is the activations, the attention matrix and the codes of archetypal analysis; $Z$ is the codes and the archetypes; $\cX$ is the images and the activation set.}}
+\end{column}
+\begin{column}{0.42\textwidth}
+\scriptsize
+\begin{tabular}{@{}lr@{}}
+\toprule
+width $d$ & 768\\
+tokens per image $t$ & 261\\
+blocks, heads, head width & 12, 12, 64\\
+atoms $c$ & 32,000\\
+active atoms $k$ & 8\\
+centroids for the hull & 128,000\\
+training images & 1.4M\\
+reconstruction $R^2$ & $>88\%$\\
+Welch bound & 0.036\\
+Grassmannian coherence & 0.066\\
+tight-frame singular value & 6.46\\
+max entropy of a footprint & $\ln261=5.56$\\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Appendix: where things are in the paper (arXiv v3, 54 pages)}
+\centering\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Section & Pages & Figures\\
+\midrule
+1 Introduction & 2 & 1 (p.~1), 2 (p.~3)\\
+2 LRH and its operationalisation (Definition 1) & 4--5 & \\
+3 Task-specific concepts & 6--8 & 3, 4, 5, 6\\
+4 Token-type-specific concepts & 9--10 & 7, 8\\
+5 Statistics and geometry of concepts & 11--14 & 9, 10, 11\\
+6 The shape of an image & 15--16 & 12, 13, 14, 15\\
+7 Minkowski representation hypothesis (Def.~2, Lemmas 1--2, Props.~1--2) & 17--21 & 16, 17\\
+8 Conclusion & 21 & \\
+App.~B (dictionary learning), C (importance, Elsewhere, depth) & 33--36 & 18\\
+App.~D, E, F (task subspaces, baselines) & 37--38 & 19\\
+App.~G, H, I (footprints, local geometry, position) & 39--45 & 20--27\\
+App.~J (MRH: proofs, limitations), K (demo) & 46--52 & 28\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Appendix: reading list}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\fontsize{6.6}{7.8}\selectfont
+\rhead{The paper}
+\rf{$\bullet$}{Fel, Wang et al}{Into the Rabbit Hull: From Task-Relevant Concepts in DINO to Minkowski Geometry}{ICLR 2026, arXiv 2510.08638}
+\vspace{0.8mm}
+\rhead{Model}
+\rf{$\bullet$}{Dosovitskiy et al}{An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale}{ICLR 2021}
+\rf{$\bullet$}{Oquab et al}{DINOv2: Learning Robust Visual Features without Supervision}{TMLR 2024}
+\rf{$\bullet$}{Darcet, Oquab, Mairal, Bojanowski}{Vision Transformers Need Registers}{ICLR 2024}
+\vspace{0.8mm}
+\rhead{Linear representations and dictionaries}
+\rf{$\bullet$}{Elhage et al}{Toy Models of Superposition}{Transformer Circuits Thread 2022}
+\rf{$\bullet$}{Park, Choe, Veitch}{The Linear Representation Hypothesis and the Geometry of Large Language Models}{ICML 2024}
+\rf{$\bullet$}{Bricken et al}{Towards Monosemanticity: Decomposing Language Models with Dictionary Learning}{2023}
+\rf{$\bullet$}{Fel et al}{Archetypal SAE: Adaptive and Stable Dictionary Learning for Concept Extraction in Large Vision Models}{ICML 2025}
+\rf{$\bullet$}{Bussmann, Leask, Nanda}{BatchTopK Sparse Autoencoders}{arXiv 2412.06410}
+\end{column}
+\begin{column}{0.49\textwidth}
+\fontsize{6.6}{7.8}\selectfont
+\rhead{Convex and categorical concepts}
+\rf{$\bullet$}{G\"ardenfors}{Conceptual Spaces: The Geometry of Thought}{MIT Press 2000}
+\rf{$\bullet$}{Cutler, Breiman}{Archetypal Analysis}{Technometrics 1994}
+\rf{$\bullet$}{Park, Choe, Jiang, Veitch}{The Geometry of Categorical and Hierarchical Concepts in Large Language Models}{ICLR 2025}
+\rf{$\bullet$}{Engels et al}{Not All Language Model Features Are One-Dimensionally Linear}{ICLR 2025}
+\vspace{0.8mm}
+\rhead{Geometry}
+\rf{$\bullet$}{Strohmer, Heath}{Grassmannian Frames with Applications to Coding and Communication}{ACHA 2003}
+\rf{$\bullet$}{Schneider}{Convex Bodies: The Brunn--Minkowski Theory}{Cambridge 2014}
+\vspace{0.8mm}
+\rhead{Attribution}
+\rf{$\bullet$}{Fel et al}{A Holistic Approach to Unifying Automatic Concept Extraction and Concept Importance Estimation}{NeurIPS 2023}
+\rf{$\bullet$}{Petsiuk, Das, Saenko}{RISE: Randomized Input Sampling for Explanation of Black-box Models}{BMVC 2018}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}
