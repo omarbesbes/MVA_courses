@@ -1,0 +1,760 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 3 (14 October 2026, J. Delon): Kantorovich between general
+%  measures, the Wasserstein distance, geodesics and barycenters.
+%  Study deck built from the handwritten notes of the lecture
+%  and from the exercise sheet "Continuous Kantorovich formulation".
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+% Lecture 3 additions
+\newcommand{\Cpl}{\mathcal{U}}
+\newcommand{\Pp}{\mathcal{P}_p}
+\DeclareMathOperator{\diam}{diam}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title[Lecture 3: the Wasserstein distance]{Lecture 3: the Wasserstein distance}
+\subtitle{Kantorovich between general measures: a distance on distributions,\\its topology, its geodesics and its barycenters}
+\author[OT for ML, MVA]{Study deck for the lecture of Julie Delon (14 October 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built from the handwritten notes of the lecture and the exercise sheet ``Continuous Kantorovich formulation''}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Kantorovich}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+Kantorovich's problem works between any two distributions: instead of a map, choose the joint law (a \textbf{coupling}) of a random pair $(X,Y)$ with $X\sim\alpha$ and $Y\sim\beta$, and minimise the average cost. With the cost $d^p$, its $p$-th root $W_p$ is a true \textbf{distance} between distributions. It sees geometry (Diracs that get closer converge), it describes weak convergence, its shortest paths move mass along straight lines (McCann), and it gives a way to \textbf{average} distributions (barycenters).
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+\item \textbf{Kantorovich} between general measures (recap).
+\item \textbf{$W_p$ is a distance}: the gluing argument.
+\item \textbf{Topology}: what $W_p\to0$ means; total variation.
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\setcounter{enumi}{3}
+\item \textbf{Geodesics}: displacement interpolation.
+\item \textbf{Barycenters}: averaging distributions.
+\item \textbf{Wrap-up}: the exercise sheet in two tables.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{Couplings: joint laws with fixed marginals}
+\begin{block}{Definition}
+\[
+\Cpl(\alpha,\beta)=\big\{\pi\ \text{probability on } X\times Y:\ (P_1)\push\pi=\alpha,\ (P_2)\push\pi=\beta\big\}
+\]
+\where{$P_1(x,y)=x$ and $P_2(x,y)=y$ are the projections. In words: $\pi(A\times Y)=\alpha(A)$ and $\pi(X\times B)=\beta(B)$.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{itemize}
+\item \textbf{Probability}: $\pi$ is the law of a pair $(X,Y)$ with $X\sim\alpha$, $Y\sim\beta$. The two laws are fixed; how $X$ and $Y$ depend on each other is free.
+\item \textbf{Discrete} (Lecture 2): $\pi=\sum_{ij}P_{ij}\delta_{(x_i,y_j)}$ with $P\ge0$, $P\1=a$, $P^\top\1=b$.
+\item \textbf{Never empty}: the product $\alpha\otimes\beta$ ($X$, $Y$ independent) is a coupling.
+\end{itemize}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=15mm,y=15mm]
+\foreach \dx/\lab in {0/{product $\alpha\otimes\beta$},1.45/{map $x\mapsto x+2$}} {
+\begin{scope}[xshift=\dx*15mm]
+\fill[bleu!35] (0,-0.13) rectangle (1,-0.05);
+\fill[rouge!35] (-0.13,0) rectangle (-0.05,1);
+\draw[black!40] (0,0) rectangle (1,1);
+\node[below] at (0.5,-0.13) {$x\in[0,1]$};
+\node[above] at (0.5,1) {\lab};
+\end{scope}}
+\node[left,rouge] at (-0.13,0.5) {$y$};
+\fill[vert!30] (0,0) rectangle (1,1);
+\draw[black!40] (0,0) rectangle (1,1);
+\draw[vert,very thick] (1.45,0) -- (2.45,1);
+\node[left] at (-0.12,0) {2}; \node[left] at (-0.12,1) {3};
+\end{tikzpicture}
+
+{\footnotesize two couplings of $\alpha=\Unif[0,1]$ and $\beta=\Unif[2,3]$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The Kantorovich problem between general measures}
+\begin{block}{Kantorovich's problem}
+\[
+L_c(\alpha,\beta)=\inf_{\pi\in\Cpl(\alpha,\beta)}\int_{X\times Y}c(x,y)\,d\pi(x,y)=\inf_{X\sim\alpha,\ Y\sim\beta}\E\big[c(X,Y)\big]
+\]
+\where{$c(x,y)\ge0$ is the cost of moving a unit of mass from $x$ to $y$.}
+\end{block}
+\begin{itemize}
+\item \textbf{Linear} in $\pi$, with linear constraints. \textbf{Symmetric}: swap the coordinates of a coupling of $(\alpha,\beta)$ to get one of $(\beta,\alpha)$. Monge was not.
+\end{itemize}
+\begin{block}{Theorem (existence)}
+If $X$ and $Y$ are compact and $c$ is continuous, an optimal coupling $\pi^\star$ exists.
+\where{$\Cpl(\alpha,\beta)$ is compact for weak convergence. Also true on Polish spaces with $c$ lower semi-continuous, $\ge0$.}
+\end{block}
+\begin{exampleblock}{Running example: $\alpha=\Unif[0,1]$, $\beta=\Unif[2,3]$, $c=|x-y|^2$}
+Product: $\E(X-Y)^2=\mathrm{Var}X+\mathrm{Var}Y+(\E Y-\E X)^2=\frac16+4$. The increasing map $x\mapsto x+2$ (optimal, Lecture 1) costs $4$: $L_c(\alpha,\beta)=4$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Maps are couplings, and Brenier says Monge $=$ Kantorovich}
+\begin{itemize}
+\item A map $T$ with $T\push\alpha=\beta$ gives the coupling $\pi_T=(\mathrm{Id},T)\push\alpha$, the law of $(X,T(X))$, carried by the graph of $T$. Hence \textbf{Kantorovich $\le$ Monge}.
+\end{itemize}
+\begin{block}{Theorem (Brenier, coupling form)}
+$X=Y=\R^d$, $c=\|x-y\|^2$, $\alpha$ has a density (finite second moments). The optimal coupling is unique and equals $(\mathrm{Id},\nabla\varphi)\push\alpha$ with $\varphi$ convex. So the two problems have the same value and the same solution.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{itemize}
+\item Without a density, the optimum may split mass: a segment onto two parallel segments (Ex.~6) costs 1 by splitting each grain; no map reaches 1.
+\end{itemize}
+\begin{exampleblock}{Exercise 3: $\alpha=\Unif[0,1]$, $\beta=\frac12\delta_x+\frac12\delta_y$, $x<y$}
+$\alpha\to\beta$: the monotone map. $\beta\to\alpha$: no map, but the same coupling read the other way is optimal.
+\end{exampleblock}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=22mm,y=14mm]
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (1.15,0) node[right]{$u\sim\alpha$};
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,1.25);
+\draw[dashed,black!35] (0,0.4) node[left,black]{$x$} -- (1,0.4);
+\draw[dashed,black!35] (0,1) node[left,black]{$y$} -- (1,1);
+\draw[vert,very thick] (0,0.4) -- (0.5,0.4);
+\draw[vert,very thick] (0.5,1) -- (1,1);
+\node[below] at (0.5,0) {$\frac12$}; \node[below] at (1,0) {$1$};
+\node[vert,align=center] at (0.55,0.72) {support of $\pi$};
+\end{tikzpicture}
+
+{\footnotesize read across: a map $\alpha\to\beta$;\\read down: each atom spread on an interval\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Distance}
+% ============================================================
+
+\begin{frame}{The Wasserstein distance $W_p$}
+\begin{block}{Definition}
+For $p\ge1$, $(X,d)$ a metric space and $\alpha,\beta\in\Pp(X)$:
+\[
+W_p(\alpha,\beta)=L_{d^p}(\alpha,\beta)^{1/p}=\Big(\inf_{\pi\in\Cpl(\alpha,\beta)}\int d(x,y)^p\,d\pi(x,y)\Big)^{1/p}
+\]
+\where{$\Pp(X)$: probability measures with $\int d(x_0,x)^p\,d\alpha(x)<\infty$ for a point $x_0$ (finite $p$-th moment).}
+\par\vspace{0.5mm}
+\textbf{Theorem.} $W_p$ is a distance on $\Pp(X)$: finite, symmetric, zero only when $\alpha=\beta$, and it satisfies the triangle inequality.
+\end{block}
+\begin{itemize}
+\item \textbf{Diracs}: the only coupling of $\delta_x,\delta_y$ is $\delta_{(x,y)}$, so $W_p(\delta_x,\delta_y)=d(x,y)$: $x\mapsto\delta_x$ copies $(X,d)$ isometrically into $(\Pp(X),W_p)$.
+\end{itemize}
+\begin{exampleblock}{Running example}
+$W_p(\Unif[0,1],\Unif[2,3])=2$ for every $p$: $W_p\ge W_1\ge|\E Y-\E X|=2$, and the translation moves every grain by exactly 2.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Why $W_p$ is a distance (1): finite, symmetric, separating}
+\begin{itemize}
+\item \textbf{Finite}: use the product coupling and $d(x,y)^p\le2^{p-1}\big(d(x,x_0)^p+d(x_0,y)^p\big)$: both moments are finite.
+\item \textbf{Symmetric and $\ge0$}: $d$ is, and swapping coordinates maps $\Cpl(\alpha,\beta)$ onto $\Cpl(\beta,\alpha)$.
+\item \textbf{Separation}: suppose $W_p(\alpha,\beta)=0$. Take an \textbf{optimal} coupling $(X,Y)$. Then
+\[
+\E\big[d(X,Y)^p\big]=0\ \Rightarrow\ X=Y\text{ almost surely}\ \Rightarrow\ X\text{ and }Y\text{ have the same law}\ \Rightarrow\ \alpha=\beta .
+\]
+\end{itemize}
+\vspace{1mm}
+\begin{alertblock}{Trap: the separation step needs an optimal coupling}
+``$W_p=0$'' only says the infimum is 0. The argument uses a coupling that \emph{reaches} 0, which exists by the existence theorem. With only a minimising sequence, you would need one more limit argument.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Why $W_p$ is a distance (2): the triangle inequality by gluing}
+\begin{columns}[c]
+\begin{column}{0.62\textwidth}
+\textbf{Glue two optimal couplings along $\beta$.} Take $(X,Y)$ optimal for $(\alpha,\beta)$ and $(Y,Z)$ optimal for $(\beta,\gamma)$. Both contain a variable of law $\beta$: build one triple $(X,Y,Z)$ with these two pair laws ($X$ and $Z$ independent given $Y$).
+
+\vspace{1mm}
+\textbf{Discrete gluing}:
+\(
+S_{ijk}=\pi_{\alpha\beta}(i,j)\,\pi_{\beta\gamma}(j,k)/b_j
+\)
+(0 if $b_j=0$). Summing over $k$ gives $\pi_{\alpha\beta}$, over $i$ gives $\pi_{\beta\gamma}$.
+\end{column}
+\begin{column}{0.34\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=11mm,y=8mm,ar/.style={-{Stealth[length=1.4mm]},thick}]
+\foreach \c/\col/\n in {0/bleu/x,1.5/rouge/y,3/vert/z}
+  \foreach \yy in {0,1,2} \fill[\col] (\c,\yy) circle (1.2mm);
+\node[bleu,above] at (0,2.2) {$\alpha$}; \node[rouge,above] at (1.5,2.2) {$\beta$}; \node[vert,above] at (3,2.2) {$\gamma$};
+\draw[ar,black!55] (0.15,1) -- (1.35,1.9); \draw[ar,black!55] (0.15,0) -- (1.35,0.9);
+\draw[ar,black!55] (1.65,1.9) -- (2.85,1.1); \draw[ar,black!55] (1.65,0.9) -- (2.85,0.05);
+\node[below] at (0.75,-0.2) {$\pi_{\alpha\beta}$}; \node[below] at (2.25,-0.2) {$\pi_{\beta\gamma}$};
+\draw[ar,orange,dashed] (0,-0.9) -- node[below]{glued: $(X,Z)$} (3,-0.9);
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{The chain of inequalities}
+\vspace{-2mm}
+\begin{align*}
+W_p(\alpha,\gamma)&\le\big(\E\,d(X,Z)^p\big)^{1/p}\le\big(\E\,(d(X,Y)+d(Y,Z))^p\big)^{1/p}\\
+&\le\big(\E\,d(X,Y)^p\big)^{1/p}+\big(\E\,d(Y,Z)^p\big)^{1/p}=W_p(\alpha,\beta)+W_p(\beta,\gamma)
+\end{align*}
+\where{1st: $(X,Z)$ is a coupling of $\alpha$ and $\gamma$; 2nd: triangle inequality of $d$; 3rd: Minkowski's inequality (triangle inequality of the $L^p$ norm).}
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Topology}
+% ============================================================
+
+\begin{frame}{Comparing $W_p$ and $W_q$}
+\begin{block}{Proposition}
+If $X$ is compact and $1\le p\le q$:
+\[
+W_p(\alpha,\beta)\ \le\ W_q(\alpha,\beta)\ \le\ \diam(X)^{\frac{q-p}q}\,W_p(\alpha,\beta)^{\frac pq}
+\]
+\where{$\diam(X)=\sup_{x,y}d(x,y)$. The left inequality holds on any space.}
+\end{block}
+\begin{itemize}
+\item \textbf{Left}: take $\pi$ optimal for $W_q$; Jensen with the convex $s\mapsto s^{q/p}$ gives $\big(\int d^p\,d\pi\big)^{q/p}\le\int d^q\,d\pi=W_q^q$.
+\item \textbf{Right}: $d^q=d^p\,d^{q-p}\le\diam(X)^{q-p}\,d^p$; integrate against $\pi$ optimal for $W_p$.
+\item \textbf{Consequence}: on a compact space, all the $W_p$ have the same convergent sequences (same topology).
+\end{itemize}
+\begin{alertblock}{Trap: same topology, but not equivalent distances}
+$\alpha=\delta_0$, $\beta_\varepsilon=(1-\varepsilon)\delta_0+\varepsilon\delta_1$: the only move is mass $\varepsilon$ over distance 1, so $W_p=\varepsilon^{1/p}$. Then $W_1=\varepsilon$ but $W_2=\sqrt\varepsilon$: no constant $C$ gives $W_2\le C\,W_1$.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Convergence of measures: test functions}
+$\alpha_n\to\alpha$ means $\int\varphi\,d\alpha_n\to\int\varphi\,d\alpha$ for every $\varphi$ in a class of continuous functions:
+\vspace{1mm}
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Name & Test functions $\varphi$ & Meaning\\
+\midrule
+weak (narrow) & $C_b$: bounded & convergence in law (e.g.\ the central limit theorem)\\
+weak$^*$ & $C_0$: tend to 0 at infinity & e.g.\ $e^{-x^2}$, but not the constant 1\\
+vague & $C_c$: zero outside a bounded set & the weakest of the three\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{block}{Proposition}
+If the $\alpha_n$ \textbf{and the limit $\alpha$} are probability measures, the three notions coincide. On a compact $X$, $C_b=C_0=C_c=C(X)$.
+\end{block}
+\begin{itemize}
+\item \textbf{Why test functions, and not $\alpha_n(A)\to\alpha(A)$ for every set?} $\delta_{1/n}$ should tend to $\delta_0$, but $\delta_{1/n}(\{0\})=0$ for every $n$ while $\delta_0(\{0\})=1$.
+\item \textbf{Why ``the limit is a probability''}: $\delta_n\to0$ vaguely (the mass escapes to infinity), but not weakly.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{$W_p$ describes weak convergence}
+\begin{block}{Theorem}
+\begin{itemize}
+\item $X$ \textbf{compact}: $W_p(\alpha_n,\alpha)\to0\iff\alpha_n\rightharpoonup\alpha$ (weakly). One says $W_p$ \textbf{metrizes} weak convergence.
+\item $X$ \textbf{not compact} (e.g.\ $\R^d$): $W_p(\alpha_n,\alpha)\to0\iff\alpha_n\rightharpoonup\alpha$ \textbf{and} $\int d(x,x_0)^p\,d\alpha_n\to\int d(x,x_0)^p\,d\alpha$.
+\end{itemize}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\begin{alertblock}{Trap: on $\R$ the moments matter}
+$\alpha_n=(1-\frac1n)\delta_0+\frac1n\delta_n\rightharpoonup\delta_0$: for bounded $\varphi$, the small mass $\frac1n$ counts less and less. But moving it costs
+\[
+W_1(\alpha_n,\delta_0)=\tfrac1n\cdot n=1\quad\text{for every }n .
+\]
+\end{alertblock}
+{\footnotesize\color{black!65}In the handwritten notes, read ``$W_p(\alpha_n,\alpha)\to0$'' where ``$\to d$'' is written.\par}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=7mm,y=14mm]
+\draw[black!35] (-0.4,0) -- (6.6,0);
+\draw[very thick,bleu,-{Stealth[length=1.5mm]}] (0,0) -- (0,1) node[above]{$1-\frac1n$};
+\draw[very thick,rouge,-{Stealth[length=1.5mm]}] (6,0) -- (6,0.25) node[above]{$\frac1n$};
+\node[below] at (0,0) {$0$}; \node[below] at (6,0) {$n$};
+\draw[-{Stealth[length=1.3mm]},thick,black!50] (5.8,0.35) to[bend right=25] node[above]{distance $n$} (0.25,0.6);
+\end{tikzpicture}
+
+{\footnotesize a vanishing mass far away keeps $W_1$ at 1\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{The strong topology: total variation}
+\begin{block}{Definition}
+\[
+\|\alpha-\beta\|_{\TV}=\sup_{\|f\|_\infty\le1}\int f\,d(\alpha-\beta)
+\]
+\where{$\|f\|_\infty=\sup_x|f(x)|$ (TV is its dual norm). Densities: $\int|\rho_\alpha-\rho_\beta|$; common atoms: $\sum_i|a_i-b_i|$.}
+\end{block}
+\begin{block}{Proposition: TV is transport without geometry}
+With the 0/1 distance $d(x,y)=\1_{x\neq y}$, for every $p\ge1$:
+\[
+W_p(\alpha,\beta)^p=\tfrac12\|\alpha-\beta\|_{\TV}=\min_{X\sim\alpha,\ Y\sim\beta}\mathbb P(X\neq Y).
+\]
+\end{block}
+\textbf{In words}: TV counts \emph{how much} mass differs, not \emph{how far} it has to move.
+\begin{exampleblock}{Running example}
+$\|\Unif[0,1]-\Unif[2,3]\|_{\TV}=2$ (disjoint supports). Still 2 if $\beta$ sat 100 units away; $W_p$ would be 100.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Weak versus strong: two examples}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Diracs that get closer}
+$x_n\to x$, $x_n\ne x$:
+\vspace{-1mm}
+\begin{gather*}
+\|\delta_{x_n}-\delta_x\|_{\TV}=2,\\
+W_p(\delta_{x_n},\delta_x)=d(x_n,x)\to0 .
+\end{gather*}
+Diracs never converge in TV. $W_p$ sees the points approach.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Riemann sums}
+$\alpha_n=\frac1n\sum_{k=1}^n\delta_{k/n}$. For $f$ continuous, $\frac1n\sum_kf(\frac kn)\to\int_0^1f$: so $\alpha_n\rightharpoonup\Unif[0,1]$, and
+\[
+W_1=\tfrac1{2n},\qquad W_2=\tfrac1{\sqrt3\,n},\qquad \TV=2 .
+\]
+\end{block}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=40mm,y=10mm]
+\fill[bleu!20] (0,0) rectangle (1,1); \draw[bleu] (0,0) rectangle (1,1);
+\foreach \k in {1,...,8} \draw[very thick,rouge,-{Stealth[length=1.3mm]}] (\k/8,0) -- (\k/8,1.4);
+\draw[black!40] (-0.05,0) -- (1.08,0);
+\node[below] at (0,0) {0}; \node[below] at (1,0) {1};
+\node[bleu] at (0.06,0.5) {$\Unif$};
+\node[rouge,above] at (0.5,1.4) {$\alpha_8$: mass $\frac18$ at $\frac k8$};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{Why it matters in ML}: a data set is a sum of Diracs and a model often has a density. TV between them is always 2, whatever the model. $W_p$ can still go to 0.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Geodesics}
+% ============================================================
+
+\begin{frame}{Displacement interpolation (McCann)}
+\begin{block}{Definition}
+Take $\pi$ an optimal coupling of $\alpha$ and $\beta$ (quadratic cost on $\R^d$) and, for $t\in[0,1]$,
+\[
+\alpha_t=(P_t)\push\pi,\qquad P_t(x,y)=(1-t)x+ty
+\]
+\where{$\alpha_t$ is the law of $(1-t)X+tY$ with $(X,Y)\sim\pi$. Then $\alpha_0=\alpha$ and $\alpha_1=\beta$.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+\item Each grain moves on a straight line, at constant speed.
+\item Monge case, $\pi=(\mathrm{Id},T)\push\alpha$: $\alpha_t=\big((1-t)\mathrm{Id}+tT\big)\push\alpha$.
+\end{itemize}
+\begin{alertblock}{Trap: not the mixture}
+$(1-t)\alpha+t\beta$ makes $\alpha$ fade and $\beta$ appear in place. Nothing moves.
+\end{alertblock}
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=8mm,y=6mm]
+\node[anchor=west] at (-0.2,2.55) {displacement, $t=\frac12$};
+\draw[black!40] (-0.2,1.2) -- (3.4,1.2);
+\draw[bleu,dashed] (0,1.2) rectangle (1,2.2); \draw[rouge,dashed] (2,1.2) rectangle (3,2.2);
+\fill[vert!40] (1,1.2) rectangle (2,2.2); \draw[vert,thick] (1,1.2) rectangle (2,2.2);
+\draw[-{Stealth[length=1.2mm]},thick,black!60] (0.5,2.35) -- (1.4,2.35);
+\node[anchor=west] at (-0.2,0.85) {mixture, $t=\frac12$};
+\draw[black!40] (-0.2,-0.5) -- (3.4,-0.5);
+\fill[orange!40] (0,-0.5) rectangle (1,0); \draw[orange,thick] (0,-0.5) rectangle (1,0);
+\fill[orange!40] (2,-0.5) rectangle (3,0); \draw[orange,thick] (2,-0.5) rectangle (3,0);
+\foreach \x in {0,1,2,3} \node[below] at (\x,-0.5) {$\x$};
+\end{tikzpicture}
+
+{\footnotesize running example: $\alpha_t=\Unif[2t,1+2t]$ slides;\\the mixture is two half-height blocks\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{$(\mathcal P_2(\R^d),W_2)$ is a geodesic space}
+\begin{block}{Theorem (proof in the appendix)}
+The displacement interpolation has constant speed: for all $s,t\in[0,1]$,
+\[
+W_2(\alpha_s,\alpha_t)=|s-t|\,W_2(\alpha,\beta).
+\]
+Hence $(\mathcal P_2(\R^d),W_2)$ is a \textbf{geodesic space}, and $t\mapsto\alpha_t$ is a shortest path from $\alpha$ to $\beta$.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.56\textwidth}
+\textbf{Geodesic space}: for all $x,y$ there is a path $\gamma:[0,1]\to X$ with $\gamma(0)=x$, $\gamma(1)=y$ and
+\(
+d(\gamma(s),\gamma(t))=|s-t|\,d(x,y).
+\)
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\draw[bleu,thick] (0,0) -- (4,0);
+\foreach \x/\l in {0/{x=\gamma(0)},1.3/{\gamma(s)},3/{\gamma(t)},4/{y=\gamma(1)}} {\fill[rouge] (\x,0) circle (0.8mm); \node[above] at (\x,0.05) {$\l$};}
+\draw[{Stealth[length=1.2mm]}-{Stealth[length=1.2mm]},vert] (1.3,-0.25) -- node[below]{$|s-t|\,d(x,y)$} (3,-0.25);
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{block}{Variational form}
+\[
+\alpha_t\in\argmin_\rho\ (1-t)\,W_2^2(\alpha,\rho)+t\,W_2^2(\rho,\beta)
+\]
+\where{the minimum is over $\rho\in\mathcal P_2(\R^d)$. This is a barycenter of two measures, with weights $1-t$ and $t$: the next section generalises it.}
+\end{block}
+\end{frame}
+
+% ============================================================
+\section{Barycenters}
+% ============================================================
+
+\begin{frame}{From averages of points to averages of distributions}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Points} $x_1,\dots,x_K\in\R^d$, weights $\lambda_k\ge0$, $\sum_k\lambda_k=1$:
+\[
+\argmin_x\sum_k\lambda_k\|x-x_k\|^2=\sum_k\lambda_kx_k .
+\]
+\where{with $\|x-x_k\|$ (no square) one gets the weighted geometric median instead; on a curved space this minimisation defines the \textbf{Fr\'echet mean}.}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{block}{Wasserstein barycenter}
+\[
+\argmin_{\alpha}\ \sum_{k=1}^K\lambda_k\,L_c(\alpha,\beta_k)
+\]
+\where{$\beta_1,\dots,\beta_K$ are probability measures; typically $c=\|x-y\|^2$, i.e.\ $L_c=W_2^2$.}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{itemize}
+\item \textbf{Diracs}: $\beta_k=\delta_{x_k}$, quadratic cost. Then $W_2^2(\alpha,\delta_{x_k})=\int\|x-x_k\|^2d\alpha$, and the barycenter is $\delta_{\sum_k\lambda_kx_k}$: back to points.
+\item \textbf{Two measures}, weights $(1-t,t)$: the McCann interpolant $\alpha_t$.
+\end{itemize}
+\begin{exampleblock}{Running example}
+The barycenter of $\Unif[0,1]$ and $\Unif[2,3]$ with weights $\frac12,\frac12$ is $\Unif[1,2]$, the midpoint $\alpha_{1/2}$. Not the mixture $\frac12\Unif[0,1]+\frac12\Unif[2,3]$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Existence, uniqueness, and a linear program on a grid}
+\begin{block}{Theorem (Agueh--Carlier, 2011)}
+On $\R^d$ with $W_2$: a barycenter exists. It is unique if at least one $\beta_k$ has a density.
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.62\textwidth}
+\begin{alertblock}{Trap: without densities, several barycenters}
+$\beta_1=\frac12\delta_{(0,0)}+\frac12\delta_{(1,1)}$, $\beta_2=\frac12\delta_{(1,0)}+\frac12\delta_{(0,1)}$, weights $\frac12$. Every point of $\beta_1$ is at distance 1 from both points of $\beta_2$: all matchings cost the same. Both midpoint measures (green, orange) reach the minimal value $\frac14$.
+\end{alertblock}
+\end{column}
+\begin{column}{0.34\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=17mm,y=17mm]
+\draw[black!25] (0,0) rectangle (1,1);
+\fill[bleu] (0,0) circle (1.2mm); \fill[bleu] (1,1) circle (1.2mm);
+\fill[rouge] (1,0) circle (1.2mm); \fill[rouge] (0,1) circle (1.2mm);
+\foreach \p in {(0.5,0),(0.5,1)} \node[vert,font=\normalsize\bfseries] at \p {$\times$};
+\foreach \p in {(0,0.5),(1,0.5)} \node[orange,font=\normalsize\bfseries] at \p {$\times$};
+\node[bleu,left] at (-0.05,0) {$\beta_1$}; \node[rouge,left] at (-0.05,1) {$\beta_2$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\textbf{Histograms on one grid} (distance matrix $D$): with couplings $P_k$ between the unknown $\alpha$ and each $\beta_k$,
+\[
+\min_{\alpha,P_1,\dots,P_K}\ \sum_k\lambda_k\ip{P_k}{D^p}\quad\text{s.t.}\quad P_k\ge0,\ P_k\1=\alpha,\ P_k^\top\1=\beta_k ,
+\]
+\where{$D^p$ is the entrywise power and $\ip{P}{Q}=\sum_{ij}P_{ij}Q_{ij}$. The same $\alpha$ appears in every constraint: one linear program. In practice: its entropic version and Sinkhorn (Lecture 7).}
+\end{frame}
+
+\begin{frame}{Two closed forms: the line and the Gaussians}
+\begin{block}{On the line: average the quantile functions}
+$\sum_k\lambda_kW_2^2(\alpha,\beta_k)=\int_0^1\sum_k\lambda_k\big|C_\alpha^{-1}(r)-C_{\beta_k}^{-1}(r)\big|^2dr$ is minimised $r$ by $r$:
+\(
+C_\alpha^{-1}=\sum_k\lambda_k\,C_{\beta_k}^{-1}
+\)
+\where{$C^{-1}$ is the quantile function (Lecture 1). An average of nondecreasing functions is nondecreasing: a valid quantile function.}
+\par\vspace{0.5mm}
+\runex: quantiles $r$ and $2+r$ average to $1+r$, the quantile function of $\Unif[1,2]$.
+\end{block}
+\begin{block}{Gaussians $\beta_k=\Gauss(m_k,\Sigma_k)$}
+The barycenter is $\Gauss(m^\star,\Sigma^\star)$ with $m^\star=\sum_k\lambda_km_k$ and $\Sigma^\star$ the unique positive definite solution of
+\[
+\Sigma=\sum_k\lambda_k\big(\Sigma^{1/2}\Sigma_k\Sigma^{1/2}\big)^{1/2}.
+\]
+\where{$\Sigma^{1/2}$ is the symmetric square root. Checks: $d=1$ gives $\sigma^\star=\sum_k\lambda_k\sigma_k$; commuting $\Sigma_k$ give $(\Sigma^\star)^{1/2}=\sum_k\lambda_k\Sigma_k^{1/2}$.}
+\end{block}
+\end{frame}
+
+\begin{frame}{Computing barycenters: average the maps}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\textbf{Fixed-point algorithm.} Start from $\alpha^{(0)}$ with a density. Repeat:
+\begin{enumerate}
+\item compute the Brenier maps $T_k$ from $\alpha^{(\ell)}$ to each $\beta_k$;
+\item average them: $T=\sum_k\lambda_kT_k$;
+\item move: $\alpha^{(\ell+1)}=T\push\alpha^{(\ell)}$.
+\end{enumerate}
+\textbf{Why $T$ is a good move}: $T_k=\nabla\varphi_k$ with $\varphi_k$ convex, so $T=\nabla\big(\sum_k\lambda_k\varphi_k\big)$ is the gradient of a convex function: the optimal map from $\alpha^{(\ell)}$ to $T\push\alpha^{(\ell)}$.
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm,ar/.style={-{Stealth[length=1.5mm]},thick}]
+\fill[bleu] (0,0) circle (1.2mm) node[below=1mm]{$\alpha^{(\ell)}$};
+\fill[rouge] (-1.4,1.3) circle (1.2mm) node[above]{$\beta_1$};
+\fill[rouge] (1.2,1.8) circle (1.2mm) node[above]{$\beta_2$};
+\fill[rouge] (2.2,0.2) circle (1.2mm) node[right]{$\beta_3$};
+\draw[ar,black!50,shorten >=1.5mm] (0,0) -- node[left]{$T_1$} (-1.4,1.3);
+\draw[ar,black!50,shorten >=1.5mm] (0,0) -- node[right]{$T_2$} (1.2,1.8);
+\draw[ar,black!50,shorten >=1.5mm] (0,0) -- node[below]{$T_3$} (2.2,0.2);
+\draw[ar,vert,very thick] (0,0) -- node[left,pos=0.9]{$T$} (0.45,0.95);
+\end{tikzpicture}
+
+{\footnotesize the step $T$ is the weighted average of the arrows\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{itemize}
+\item \textbf{Points}: one step lands on $\sum_k\lambda_kx_k$.
+\item \textbf{Gaussians}: the maps are linear and the step reads
+\(
+\Sigma\leftarrow\Sigma^{-1/2}\Big(\sum_k\lambda_k(\Sigma^{1/2}\Sigma_k\Sigma^{1/2})^{1/2}\Big)^2\Sigma^{-1/2},
+\)
+the iteration proved to converge (\'Alvarez-Esteban et al., 2016). The naive $\Sigma\leftarrow\sum_k\lambda_k(\Sigma^{1/2}\Sigma_k\Sigma^{1/2})^{1/2}$ can misbehave.
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{Exercise sheet at a glance (1/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.9cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1a & couplings of measures with different masses & $\pi(X\times Y)$ equals both total masses & none: $\Cpl(\alpha,\beta)=\emptyset$\\
+1b & couplings of $\delta_x$ and of $\frac12(\delta_x+\delta_y)$ with $\Unif[0,1]$ & a Dirac marginal forces $X=x$ & (i) only $\delta_x\otimes\Unif[0,1]$; (ii) $\frac12\delta_x\otimes\mu_1+\frac12\delta_y\otimes\mu_2$ for any laws $\mu_1,\mu_2$ on $[0,1]$ with $\frac12\mu_1+\frac12\mu_2=\Unif[0,1]$\\
+2 & Gaussian couplings of $\Gauss(0,\sigma_\alpha^2)$, $\Gauss(0,\sigma_\beta^2)$, covariance $c$ & cost $=\sigma_\alpha^2+\sigma_\beta^2-2c$; $\Sigma\succeq0\iff|c|\le\sigma_\alpha\sigma_\beta$ & best $c=\sigma_\alpha\sigma_\beta$, cost $(\sigma_\alpha-\sigma_\beta)^2$. Rank 2 (density on $\R^2$) if $|c|<\sigma_\alpha\sigma_\beta$; at the optimum rank 1, carried by the line $y=\frac{\sigma_\beta}{\sigma_\alpha}x$: the Brenier map\\
+3 & $\Unif[0,1]\leftrightarrow\frac12\delta_x+\frac12\delta_y$ & 1D: the monotone map; a map cannot split an atom & $T=x$ on $[0,\frac12[$, $y$ on $[\frac12,1]$; no map back ($S\push\beta$ has 2 atoms at most); the coupling $(\mathrm{Id},T)\push\alpha$ is optimal both ways\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~2, the cost}: $\E(X-Y)^2=\E X^2+\E Y^2-2\E XY$, and $\E XY=c$. \textbf{Positivity}: $\det\Sigma=\sigma_\alpha^2\sigma_\beta^2-c^2\ge0$.
+\end{frame}
+
+\begin{frame}{Exercise sheet at a glance (2/2)}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.9cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+4 & bottleneck cost $c(x,y)=m(x)+m(y)$ if $x\ne y$, $0$ if $x=y$ ($m>0$) & $\int c\,d\pi=\int m\,d\alpha+\int m\,d\beta-2\int_{x=y}m\,d\pi$, and the diagonal part of $\pi$ is $\le\mu=\alpha\wedge\beta$ & a metric (if $y\notin\{x,z\}$: $m(x)+m(z)\le m(x)+2m(y)+m(z)$); value $\int m\,d|\alpha-\beta|$; plan $(\mathrm{Id},\mathrm{Id})\push\mu+\frac{(\alpha-\mu)\otimes(\beta-\mu)}{1-\mu(X)}$\\
+5 & Gaussian couplings in $\R^d$, cross-covariance $K$ (optional) & cost $\tr\Sigma_\alpha+\tr\Sigma_\beta-2\tr K$; $K=\Sigma_\alpha^{1/2}M\Sigma_\beta^{1/2}$, $\|M\|_{\mathrm{op}}\le1$ & $\max\tr K=$ sum of the singular values of $\Sigma_\alpha^{1/2}\Sigma_\beta^{1/2}$: the Bures formula; at the optimum rank $d$, carried by the graph of $x\mapsto Ax$ (Lecture 1)\\
+6 & segment $\to$ two parallel segments, $\|x-y\|^2$ (optional) & every grain moves 1 sideways: cost $\ge1$ & splitting each grain half-half costs exactly 1: value 1; a map would need no vertical move, then each side gets Lebesgue on a set of length $\frac12$, not $\frac12\Unif$: no map reaches 1. Brenier does not apply ($\alpha$ has no density on $\R^2$)\\
+\bottomrule
+\end{tabularx}
+\vspace{1.5mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~4 with $m\equiv\frac12$}: $c$ is the 0/1 distance and the value is $\frac12\|\alpha-\beta\|_{\TV}$, the proposition of the lecture. Here $\alpha-\mu=(\alpha-\beta)_+$ and $\beta-\mu=(\alpha-\beta)_-$.
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Computing a value}
+\begin{itemize}
+\item Write it as $\inf\E\,c(X,Y)$ over pairs with the given laws.
+\item \textbf{Upper bound}: any coupling (product, a map).
+\item \textbf{Lower bound}: a simple inequality, e.g.\ $W_1\ge|\E Y-\E X|$, or ``every grain moves at least 1''.
+\item Both meet: that is the value (Ex.~4, Ex.~6, running example).
+\item Facts: $W_p\le W_q$ for $p\le q$; $W_p(\delta_x,\delta_y)=d(x,y)$; 0/1 distance gives $\frac12\TV$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Proofs and pictures}
+\begin{itemize}
+\item Distance: separation uses an optimal coupling; triangle: glue, then $d$'s triangle inequality, then Minkowski.
+\item $W_p\to0$ $\iff$ weak convergence (+ $p$-th moments if not compact).
+\item Geodesic: law of $(1-t)X+tY$.
+\item 1D barycenter: average the quantiles.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Traps}
+Interpolation and barycenter are \textbf{not} mixtures. Uniqueness of the barycenter needs a density. TV is blind to distances.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item Kantorovich: $L_c(\alpha,\beta)=\inf_{X\sim\alpha,Y\sim\beta}\E\,c(X,Y)$; a minimiser exists; maps are special couplings; Brenier: equal for $\|x-y\|^2$ when $\alpha$ has a density.
+\item $W_p=L_{d^p}^{1/p}$ is a distance on $\Pp(X)$ (gluing); $W_p(\delta_x,\delta_y)=d(x,y)$.
+\item $W_p$ metrizes weak convergence (plus moments on non-compact spaces); TV does not see distances.
+\item McCann: $\alpha_t$ is the law of $(1-t)X+tY$, a constant-speed geodesic of $W_2$.
+\item Barycenters: $\argmin\sum_k\lambda_kW_2^2(\cdot,\beta_k)$; 1D: average quantiles; Gaussians: fixed point.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next lecture: duality}
+Kantorovich's problem has a dual: maximise $\int f\,d\alpha+\int g\,d\beta$ over potentials with $f(x)+g(y)\le c(x,y)$. It brings $c$-transforms, the proof of Brenier's theorem, $W_1$ as a maximum over 1-Lipschitz functions (Wasserstein GANs), and semi-discrete transport.
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: proofs for the geodesic slide}
+\textbf{Constant speed.} Let $(X,Y)\sim\pi$ optimal and $Z_t=(1-t)X+tY$, so $Z_t\sim\alpha_t$.
+\begin{enumerate}
+\item $(Z_s,Z_t)$ is a coupling of $\alpha_s$ and $\alpha_t$, and $Z_t-Z_s=(t-s)(Y-X)$. So
+\(
+W_2(\alpha_s,\alpha_t)\le|t-s|\,\big(\E\|Y-X\|^2\big)^{1/2}=|t-s|\,W_2(\alpha,\beta).
+\)
+\item For $s\le t$, the triangle inequality and step 1 give
+\(
+W_2(\alpha,\beta)\le W_2(\alpha,\alpha_s)+W_2(\alpha_s,\alpha_t)+W_2(\alpha_t,\beta)\le\big(s+(t-s)+(1-t)\big)W_2(\alpha,\beta).
+\)
+The two ends are equal, so every inequality is an equality.
+\end{enumerate}
+\vspace{1mm}
+\textbf{Variational form.} Write $W=W_2(\alpha,\beta)$, $a=W_2(\alpha,\rho)$, $b=W_2(\rho,\beta)$. By Cauchy--Schwarz, $(a+b)^2\le\big((1-t)a^2+tb^2\big)\big(\frac1{1-t}+\frac1t\big)$, so
+\[
+(1-t)a^2+tb^2\ \ge\ t(1-t)(a+b)^2\ \ge\ t(1-t)\,W^2 ,
+\]
+\where{the last step is the triangle inequality $a+b\ge W$.}
+For $\rho=\alpha_t$: $a=tW$, $b=(1-t)W$, and $(1-t)t^2W^2+t(1-t)^2W^2=t(1-t)W^2$. The lower bound is reached.
+\end{frame}
+
+\begin{frame}{Appendix: gluing in general, and the Gaussian iteration}
+\textbf{Gluing without atoms.} Write the optimal couplings with conditional laws:
+\(
+\pi_{\alpha\beta}=P_{X|Y}\,P_Y,\ \pi_{\beta\gamma}=P_{Z|Y}\,P_Y
+\)
+with $P_Y=\beta$. Define the triple by
+\[
+\pi_{\alpha\beta\gamma}=P_{X|Y}\,P_{Z|Y}\,P_Y
+\]
+\where{draw $Y\sim\beta$, then $X$ and $Z$ independently from their conditional laws given $Y$. The discrete $S_{ijk}$ is this formula with $P_{X|Y}(i|j)=\pi_{\alpha\beta}(i,j)/b_j$.}
+
+\vspace{2mm}
+\textbf{The Gaussian step is the map-averaging step.} With $\alpha^{(\ell)}=\Gauss(0,\Sigma)$, the Brenier maps are $T_k=\Sigma^{-1/2}(\Sigma^{1/2}\Sigma_k\Sigma^{1/2})^{1/2}\Sigma^{-1/2}$ (Lecture 1). Their average is $T=\Sigma^{-1/2}M\Sigma^{-1/2}$ with $M=\sum_k\lambda_k(\Sigma^{1/2}\Sigma_k\Sigma^{1/2})^{1/2}$, and the new covariance is
+\[
+T\Sigma T=\Sigma^{-1/2}M\,\Sigma^{-1/2}\Sigma\Sigma^{-1/2}M\,\Sigma^{-1/2}=\Sigma^{-1/2}M^2\Sigma^{-1/2}.
+\]
+A fixed point satisfies $\Sigma^{1/2}\Sigma\Sigma^{1/2}=M^2$, i.e.\ $\Sigma^2=M^2$, i.e.\ $\Sigma=M$: the equation of the barycenter.
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\small
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+$\Cpl(\alpha,\beta)$ & couplings of $\alpha$ and $\beta$ & $\rightharpoonup$ & weak convergence\\
+$P_1,P_2$ & projections $(x,y)\mapsto x$, $\mapsto y$ & $C_b,C_0,C_c$ & continuous: bounded, vanishing\\
+$\alpha\otimes\beta$ & product coupling & & at infinity, compact support\\
+$L_c(\alpha,\beta)$ & optimal cost for the cost $c$ & $\|\cdot\|_{\TV}$ & total variation norm\\
+$W_p$ & Wasserstein distance, $L_{d^p}^{1/p}$ & $\alpha_t$ & displacement interpolation\\
+$\Pp(X)$ & measures with finite $p$-th moment & $P_t$ & $(x,y)\mapsto(1-t)x+ty$\\
+$\diam(X)$ & $\sup_{x,y}d(x,y)$ & $\lambda_k$ & barycenter weights, $\sum_k\lambda_k=1$\\
+$\pi_{\alpha\beta}$ & optimal coupling of $\alpha$, $\beta$ & $\alpha\wedge\beta$ & largest measure $\le\alpha,\beta$\\
+$S_{ijk}$ & glued three-way coupling & $C_\alpha^{-1}$ & quantile function\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\end{document}
