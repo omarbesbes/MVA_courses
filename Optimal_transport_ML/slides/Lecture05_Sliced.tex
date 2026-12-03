@@ -1,0 +1,797 @@
+% ============================================================
+%  Optimal Transport for Machine Learning (MVA 2026-2027)
+%  Lecture 5 (28 October 2026, K. Nadjahi): sliced optimal transport.
+%  Study deck built from the lecturer's slides and notes
+%  and from the exercise sheet "Sliced Optimal Transport".
+%  Style: same Frankfurt setup as the other decks of this folder.
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% ---------- shared macros ----------
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\push}{_{\#}}
+\newcommand{\Unif}{\mathcal{U}}
+\newcommand{\Gauss}{\mathcal{N}}
+\newcommand{\Perm}{\mathrm{Perm}}
+\newcommand{\Sym}{S_d^{+}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\sign}{sign}
+% the running example of the deck (in text; block titles just say "Running example")
+\newcommand{\runex}{{\color{vert!70!black}\textbf{Running example}}}
+% ---------- macros of this lecture ----------
+\newcommand{\SW}{\mathrm{SW}}
+\newcommand{\Sph}{\mathbb{S}^{d-1}}
+\newcommand{\USph}{\Unif(\Sph)}
+\DeclareMathOperator{\Var}{Var}
+
+\title[Lecture 5: sliced optimal transport]{Lecture 5: sliced optimal transport}
+\subtitle{Compare distributions in $\R^d$ through their 1D projections:\\definition, distance, statistics and Monte Carlo}
+\author[OT for ML, MVA]{Study deck for the lecture of Kimia Nadjahi (28 October 2026)}
+\institute{MVA, Optimal Transport for Machine Learning (J.~Delon, G.~Peyr\'e)\\Built from the lecturer's slides and notes and the exercise sheet on sliced OT}
+\date{2026--2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Motivation}
+% ============================================================
+
+\begin{frame}{Main idea and outline}
+\begin{block}{Main idea}
+Optimal transport in $\R^d$ is slow ($O(n^3)$) and needs many samples in high dimension. On the line it is easy: sort and match. Sliced OT projects both distributions on a direction $\theta$, solves the 1D problem by sorting, and averages over all directions. The result $\SW_p$ is a true distance, it is cheap to compute, and its statistical error does not grow with the dimension.
+\end{block}
+\vspace{1mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{enumerate}
+\item \textbf{Why}: exact OT is too costly, and cursed by $d$.
+\item \textbf{Slicing}: project a measure on a direction.
+\item \textbf{Definition} of $\SW_p$, and why the sphere.
+\item \textbf{A distance}, smaller than $W_p$.
+\end{enumerate}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{enumerate}\setcounter{enumi}{4}
+\item \textbf{Statistics}: a rate free of $d$.
+\item \textbf{Practice}: Monte Carlo over directions.
+\item \textbf{Uses}: colour transfer, generative models.
+\item \textbf{Wrap-up}: the exercise sheet in one table.
+\end{enumerate}
+\end{column}
+\end{columns}
+\vspace{2mm}
+{\footnotesize\color{black!65}Colour code. Blue boxes: definitions and theorems. Red boxes: traps. Green boxes: worked examples.\par}
+\end{frame}
+
+\begin{frame}{Exact transport in $\R^d$ is too slow for machine learning}
+\begin{block}{Recall (Lectures 2 and 3): discrete OT is a linear program}
+\[
+W_2^2(\mu_n,\nu_n)=\min_{\pi\in\Pi(a,b)}\ \sum_{i,j}C_{ij}\pi_{ij},\qquad
+\Pi(a,b)=\{\pi\in\R_+^{n\times n}:\ \pi\1=a,\ \pi^\top\1=b\},
+\]
+\where{$\mu_n=\sum_ia_i\delta_{x_i}$ and $\nu_n=\sum_jb_j\delta_{y_j}$ are discrete measures on $\R^d$, $C_{ij}=\|x_i-y_j\|^2$, and $\pi_{ij}$ is the mass sent from $x_i$ to $y_j$.}
+\end{block}
+\begin{itemize}
+\item $n^2$ unknowns, $2n$ constraints. Hungarian algorithm or interior points: about $O(n^3)$ operations.
+\item \textbf{Training a network with an OT loss}: a mini-batch of $n=256$ points gives $256^3\approx2\times10^7$ operations, at every step, over thousands of steps.
+\end{itemize}
+\vspace{1mm}
+\begin{alertblock}{Two ways out}
+\textbf{Entropic regularisation} (Sinkhorn's algorithm, Cuturi 2013): Lecture 7.\quad
+\textbf{Slicing} (Rabin, Peyr\'e, Delon, Bernot 2011): this lecture.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{The curse of dimensionality}
+In practice we only see samples: $x_1,\dots,x_n$ i.i.d.\ from $\mu$ and $y_1,\dots,y_n$ i.i.d.\ from $\nu$.
+\[
+\mu_n=\frac1n\sum_{i=1}^n\delta_{x_i},\qquad\nu_n=\frac1n\sum_{i=1}^n\delta_{y_i}
+\]
+\where{$\mu_n,\nu_n$ are the empirical measures. Question: how fast does $W_p(\mu_n,\nu_n)$ approach $W_p(\mu,\nu)$?}
+\begin{block}{Sample complexity of $W_p$ (Dudley, 1969)}
+If $\mu,\nu$ live on a bounded domain of $\R^d$ with $d>2$:
+\(
+\E\big|W_p(\mu_n,\nu_n)-W_p(\mu,\nu)\big|=O\big(n^{-1/d}\big),
+\)
+\where{the expectation is over the samples.}
+\end{block}
+\begin{itemize}
+\item To divide the error by 2, multiply $n$ by $2^d$. For $d=10$: about 1000 times more samples.
+\item An error $\varepsilon$ needs $n\approx\varepsilon^{-d}$ samples: prohibitive when $d$ is large.
+\end{itemize}
+\vspace{1mm}
+\begin{exampleblock}{The escape route}
+On the line ($d=1$), transport is a sort, and samples are accurate. Can we reduce $\R^d$ to many lines?
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{On the line, transport is a sort (Lecture 1)}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+Let $\mu=\frac1n\sum_i\delta_{x_i}$ and $\nu=\frac1n\sum_i\delta_{y_i}$ with $x_i,y_i\in\R$.
+\begin{block}{Sort and match}
+\[
+W_p^p(\mu,\nu)=\frac1n\sum_{i=1}^n\big|x_{(i)}-y_{(i)}\big|^p
+\]
+\where{$x_{(1)}\le\dots\le x_{(n)}$ and $y_{(1)}\le\dots\le y_{(n)}$ are the sorted points: the $k$-th smallest $x$ goes to the $k$-th smallest $y$.}
+\end{block}
+\begin{itemize}
+\item Cost: one sort, $O(n\log n)$.
+\item General measures: $W_p^p=\int_0^1|C_\mu^{-1}(r)-C_\nu^{-1}(r)|^p\,dr$ (quantile functions).
+\end{itemize}
+\end{column}
+\begin{column}{0.41\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=6.5mm,y=6.5mm]
+\draw[black!35,-{Stealth[length=1.3mm]}] (-0.3,0) -- (8.3,0);
+\foreach \x/\l in {0.5/x_1,2.6/x_2,4.9/x_3,6.0/x_4} \fill[bleu] (\x,0) circle (1.2mm) node[below=1.2mm]{$\l$};
+\foreach \x/\l in {1.5/y_1,1.0/y_2,4.2/y_3,7.7/y_4} \fill[rouge] (\x,0) circle (1.2mm) node[below=1.2mm]{$\l$};
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (0.5,0.2) to[bend left=50] (1.0,0.2);
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (2.6,0.2) to[bend right=45] (1.5,0.2);
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (4.9,0.2) to[bend right=50] (4.2,0.2);
+\draw[-{Stealth[length=1.3mm]},thick,black!60] (6.0,0.2) to[bend left=40] (7.7,0.2);
+\end{tikzpicture}
+
+\vspace{1mm}
+{\footnotesize $k$-th smallest to $k$-th smallest\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Slicing}
+% ============================================================
+
+\begin{frame}{Slicing a measure: project it on a direction}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+\begin{block}{Slicing operator and slices}
+For $\theta\in\R^d$: \quad
+\(
+p_\theta(x)=\ip\theta x=\sum_{j=1}^d\theta^{(j)}x^{(j)},\qquad \mu^\theta=(p_\theta)\push\mu
+\)
+\where{$x^{(j)}$ is the $j$-th coordinate of $x$, and $\mu^\theta$, the \textbf{slice} of $\mu$, is a measure on $\R$.}
+\end{block}
+\begin{itemize}
+\item \textbf{Point cloud}: $\mu=\frac1n\sum_i\delta_{x_i}$ gives $\mu^\theta=\frac1n\sum_i\delta_{\ip\theta{x_i}}$.
+\item \textbf{Probability}: $X\sim\mu\Rightarrow\ip\theta X\sim\mu^\theta$.
+\item \textbf{To compute}: $\int g\,d\mu^\theta=\int g(\ip\theta x)\,d\mu(x)$ (push-forward, Lecture 1).
+\end{itemize}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=7mm,y=7mm]
+\coordinate (O) at (0,0); \coordinate (D) at (2.6,1.3);
+\draw[black!40] ($(O)!-1.25!(D)$) -- ($(O)!1.25!(D)$);
+\draw[-{Stealth[length=1.6mm]},very thick,vert] (O) -- ($(O)!0.55!(D)$) node[above left]{$\theta$};
+\foreach \a/\b in {-1.2/1.4,-0.4/2.0,0.3/1.1,1.2/1.9,-1.5/0.3,0.8/-0.6} {
+  \coordinate (P) at (\a,\b);
+  \draw[densely dotted,black!50] (P) -- ($(O)!(P)!(D)$);
+  \fill[bleu] (P) circle (1.1mm);
+  \fill[orange] ($(O)!(P)!(D)$) circle (0.8mm);
+}
+\node[bleu] at (-0.9,2.4) {$\mu$};
+\node[orange,anchor=west] at (2.1,0.55) {$\mu^\theta$};
+\end{tikzpicture}
+
+{\footnotesize each point lands on the line at $\ip\theta{x_i}$\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+\begin{exampleblock}{Running example: a horizontal pair and a vertical pair in $\R^2$}
+$\mu=\frac12(\delta_{(-1,0)}+\delta_{(1,0)})$, $\nu=\frac12(\delta_{(0,-1)}+\delta_{(0,1)})$ and $\theta=(\cos t,\sin t)$ give\\
+$\mu^\theta=\frac12(\delta_{-\cos t}+\delta_{\cos t})$ and $\nu^\theta=\frac12(\delta_{-\sin t}+\delta_{\sin t})$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Slices of Gaussians, slices of densities: the Radon transform}
+\begin{block}{Gaussian slices}
+If $\mu=\Gauss(m,\Sigma)$ and $\|\theta\|=1$, then
+\(
+\mu^\theta=\Gauss\big(\ip\theta m,\ \theta^\top\Sigma\,\theta\big).
+\)
+\where{$m\in\R^d$ is the mean and $\Sigma$ the covariance. Reason: $\ip\theta X$ is Gaussian, with mean $\ip\theta m$ and variance $\theta^\top\Sigma\theta$.}
+\end{block}
+\begin{block}{Slices of a density}
+If $\mu$ has density $\rho$, the slice $\mu^\theta$ has density
+\[
+t\ \longmapsto\ \mathcal R\rho(t,\theta)=\int_{\{x:\,\ip\theta x=t\}}\rho(x)\,dx,
+\]
+\where{the integral is over the hyperplane orthogonal to $\theta$ at level $t$. $\mathcal R\rho$ is the \textbf{Radon transform} of $\rho$.}
+\end{block}
+\begin{itemize}
+\item \textbf{Tomography}: a CT scanner measures these slices of the body from many angles, and rebuilds $\rho$ from them.
+\item So $\SW_p$ compares two distributions through their Radon transforms.
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{Definition}
+% ============================================================
+
+\begin{frame}{The sliced Wasserstein distance}
+\begin{block}{Definition (Rabin et al., 2011--2012)}
+\[
+\SW_p(\mu,\nu)=\Big(\E_{\theta\sim\USph}\big[W_p^p(\mu^\theta,\nu^\theta)\big]\Big)^{1/p}
+=\Big(\int_{\Sph}W_p^p(\mu^\theta,\nu^\theta)\,d\USph(\theta)\Big)^{1/p}
+\]
+\where{$p\ge1$, $\Sph=\{\theta\in\R^d:\|\theta\|=1\}$ is the unit sphere, $\USph$ the uniform law on it, and $\mu^\theta=(p_\theta)\push\mu$, $\nu^\theta=(p_\theta)\push\nu$ the slices.}
+\end{block}
+\begin{itemize}
+\item \textbf{In words}: for each direction, solve a 1D transport problem by sorting. Then average the costs over all directions.
+\item Each term is a 1D problem: $W_p^p(\mu^\theta,\nu^\theta)=\int_0^1|C_{\mu^\theta}^{-1}(r)-C_{\nu^\theta}^{-1}(r)|^p\,dr$.
+\item The notes define $\SW_c$ for any 1D cost $c$; we use $c(s,t)=|s-t|^p$ throughout.
+\end{itemize}
+\vspace{1mm}
+\begin{exampleblock}{Two Diracs}
+$\SW_2^2(\delta_x,\delta_y)=\E_\theta\big[\ip\theta{x-y}^2\big]=\frac{\|x-y\|^2}{d}$, so $\SW_2(\delta_x,\delta_y)=\frac{\|x-y\|}{\sqrt d}$ \ (uses $\E[\theta\theta^\top]=\frac1dI$).
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{The uniform law on the sphere, and why not all of $\R^d$}
+\begin{block}{Uniform law on $\Sph$}
+\(
+\USph(B)=\dfrac{\sigma(B)}{\mathcal A(\Sph)},\qquad \mathcal A(\Sph)=\dfrac{2\pi^{d/2}}{\Gamma(d/2)}
+\)
+\where{$\sigma$ is the surface measure on the sphere, $\mathcal A$ its total area ($2\pi$ for the circle, $4\pi$ for the sphere of $\R^3$) and $\Gamma$ Euler's Gamma function.}
+\end{block}
+\textbf{Polar coordinates}: every $x\in\R^d$ is $x=r\theta$ with $r\ge0$ and $\theta\in\Sph$, and
+\(
+\int_{\R^d}f(x)\,dx=\int_0^{+\infty}\!\!\int_{\Sph}f(r\theta)\,r^{d-1}\,d\sigma(\theta)\,dr .
+\)
+
+\vspace{1mm}
+\textbf{Why average over directions only?} Lengthening $\theta$ only rescales the slice: $p_{r\theta}=r\,p_\theta$, so
+\[
+W_p\big(\mu^{r\theta},\nu^{r\theta}\big)=r\,W_p\big(\mu^\theta,\nu^\theta\big)\quad(r>0).
+\]
+Integrating over all $\theta\in\R^d$ would repeat each direction with a weight $r^p\,r^{d-1}$ that diverges. Only the direction carries information.
+\vspace{1mm}
+\begin{exampleblock}{In $\R^2$}
+$\theta=(\cos t,\sin t)$ with $t$ uniform on $[0,2\pi]$: \ $\SW_p^p=\frac1{2\pi}\int_0^{2\pi}W_p^p(\mu^\theta,\nu^\theta)\,dt$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Running example: computed by hand}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+$\mu$: points $(\pm1,0)$. \ $\nu$: points $(0,\pm1)$. \ $\theta=(\cos t,\sin t)$.
+\begin{itemize}
+\item \textbf{In $\R^2$}: every point of $\mu$ is at distance $\sqrt2$ from every point of $\nu$, so $W_2^2(\mu,\nu)=2$.
+\item \textbf{Slice $t$}: two points $\pm|\cos t|$ against $\pm|\sin t|$. Sort and match:
+\[
+W_2^2(\mu^\theta,\nu^\theta)=(|\cos t|-|\sin t|)^2=1-|\sin2t| .
+\]
+\item \textbf{At $t=45^\circ$} the two slices coincide: cost $0$.
+\item \textbf{Average}:
+\(
+\SW_2^2=\frac1{2\pi}\int_0^{2\pi}(1-|\sin2t|)\,dt=1-\frac2\pi\approx0.36 .
+\)
+\end{itemize}
+So $\SW_2\approx0.60$ while $W_2=\sqrt2\approx1.41$.
+\end{column}
+\begin{column}{0.38\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=9mm,y=9mm]
+\draw[black!25] (-1.4,0) -- (1.4,0); \draw[black!25] (0,-1.4) -- (0,1.4);
+\draw[black!45] (-1.35,-0.81) -- (1.35,0.81);
+\draw[-{Stealth[length=1.5mm]},very thick,vert] (0,0) -- (0.86,0.51) node[above]{$\theta$};
+\foreach \a/\b/\c in {1/0/bleu,-1/0/bleu,0/1/rouge,0/-1/rouge} {
+  \coordinate (Q) at (\a,\b);
+  \draw[densely dotted,\c] (Q) -- ($(0,0)!(Q)!(1.35,0.81)$); \fill[\c] (Q) circle (1.2mm);}
+\end{tikzpicture}
+
+\vspace{1mm}
+\begin{tikzpicture}[font=\scriptsize,x=11mm,y=12mm]
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (3.4,0) node[right]{$t$};
+\draw[-{Stealth[length=1.3mm]}] (0,0) -- (0,1.2);
+\draw[thick,orange,domain=0:3.1416,samples=120] plot (\x,{1-abs(sin(2*\x r))});
+\draw[dashed,vert] (0,0.3634) -- (3.1416,0.3634) node[right]{$1-\frac2\pi$};
+\node[left] at (0,1) {1};
+\node[below] at (0.785,0) {$\frac\pi4$}; \node[below] at (2.356,0) {$\frac{3\pi}4$}; \node[below] at (3.1416,0) {$\pi$};
+\end{tikzpicture}
+
+{\footnotesize slice cost $1-|\sin2t|$ and its mean\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Distance}
+% ============================================================
+
+\begin{frame}{$\SW_p$ is a distance}
+\begin{block}{Theorem (Bonnotte, 2013)}
+$\SW_p$ is a distance on the probability measures of $\R^d$ with a finite moment of order $p$.
+\end{block}
+\textbf{Proof}, with three measures $\mu,\nu,\xi$:
+\begin{enumerate}
+\item \textbf{Symmetry}: $W_p(\mu^\theta,\nu^\theta)=W_p(\nu^\theta,\mu^\theta)$ for each $\theta$; average.
+\item \textbf{Triangle inequality}: for each $\theta$, $W_p(\mu^\theta,\nu^\theta)\le W_p(\mu^\theta,\xi^\theta)+W_p(\xi^\theta,\nu^\theta)$. Then Minkowski's inequality
+\[
+\E\big[|X+Y|^p\big]^{1/p}\le\E\big[|X|^p\big]^{1/p}+\E\big[|Y|^p\big]^{1/p}
+\]
+\where{$X=W_p(\mu^\theta,\xi^\theta)$ and $Y=W_p(\xi^\theta,\nu^\theta)$ are seen as random variables of $\theta\sim\USph$.}
+\item \textbf{Separation}: $\SW_p(\mu,\mu)=0$ is clear. The converse, $\SW_p(\mu,\nu)=0\Rightarrow\mu=\nu$, is the real point: next slide.
+\end{enumerate}
+\vspace{1mm}
+{\footnotesize\color{black!65}Finiteness: $\SW_p\le W_p<\infty$ when the $p$-th moments are finite (two slides ahead).\par}
+\end{frame}
+
+\begin{frame}{Separation: all the slices together determine the measure}
+\textbf{Claim.} If $\SW_p(\mu,\nu)=0$, then $\mu=\nu$.
+\begin{enumerate}
+\item The average of the nonnegative numbers $W_p^p(\mu^\theta,\nu^\theta)$ is $0$, so $\mu^\theta=\nu^\theta$ for almost every $\theta$.
+\item \textbf{Fourier slice identity}: the Fourier transform of $\mu$ along the line $\R\theta$ is the Fourier transform of the slice,
+\[
+\hat\mu(s\theta)=\int_{\R^d}e^{-2i\pi s\ip\theta x}\,d\mu(x)=\int_\R e^{-2i\pi st}\,d\mu^\theta(t)=\widehat{\mu^\theta}(s)
+\]
+\where{$\hat\mu(\omega)=\int e^{-2i\pi\ip\omega x}d\mu(x)$ and $s\in\R$; the middle equality is the push-forward formula with $g(t)=e^{-2i\pi st}$.}
+\item So $\hat\mu=\hat\nu$ on almost every line, hence everywhere (Fourier transforms are continuous), and $\mu=\nu$ (the Fourier transform is injective).
+\end{enumerate}
+\begin{alertblock}{Trap: one direction, or a few, is not enough}
+In the \runex, the slices on $\theta=(1,1)/\sqrt2$ coincide although $\mu\neq\nu$. Only \textbf{all} directions together identify a measure (Cram\'er--Wold).
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Slicing never increases the cost: $\SW_p\le W_p$}
+\begin{block}{Proposition}
+For $\mu,\nu$ with finite moments of order $p$:
+\[
+\SW_p^p(\mu,\nu)\le c_{d,p}\,W_p^p(\mu,\nu),\qquad c_{d,p}=\E_{\theta}\big[|\theta^{(1)}|^p\big]=\frac1d\,\E_\theta\big[\|\theta\|_p^p\big]\le1,
+\]
+\where{$\theta\sim\USph$ and $\|\theta\|_p^p=\sum_j|\theta^{(j)}|^p$. For $p=2$: $c_{d,2}=\frac1d$, so $\SW_2\le W_2/\sqrt d$.}
+\end{block}
+\textbf{Proof in two lines.}
+\begin{enumerate}
+\item Take an optimal plan $\gamma$ between $\mu$ and $\nu$. Its projection $(p_\theta\otimes p_\theta)\push\gamma$ is a plan between the slices (Exercise 2), so
+\(
+W_p^p(\mu^\theta,\nu^\theta)\le\int|\ip\theta{x-y}|^p\,d\gamma(x,y).
+\)
+\item Average over $\theta$. By rotation invariance, $\E_\theta|\ip\theta z|^p=c_{d,p}\|z\|^p$ for every $z$. This gives $c_{d,p}\int\|x-y\|^pd\gamma=c_{d,p}W_p^p$.
+\end{enumerate}
+\begin{exampleblock}{Check on the running example}
+$\SW_2^2=1-\frac2\pi\approx0.36\ \le\ \frac12W_2^2=1$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Same convergent sequences, but not the same values}
+\begin{block}{Equivalence on a ball (Bonnotte, 2013)}
+For $\mu,\nu$ supported in the ball $B(0,R)$ of $\R^d$, there is a constant $C_{d,p}$ with
+\[
+\SW_p^p(\mu,\nu)\ \le\ c_{d,p}W_p^p(\mu,\nu)\ \le\ C_{d,p}\,R^{\,p-\frac1{d+1}}\,\SW_p(\mu,\nu)^{\frac1{d+1}} .
+\]
+\end{block}
+\begin{itemize}
+\item \textbf{Consequence}: on a bounded set, $\SW_p(\mu_k,\mu)\to0\iff W_p(\mu_k,\mu)\to0$. Both distances see the same convergent sequences.
+\item So $\SW_p$ can replace $W_p$ as a loss: driving it to $0$ drives $W_p$ to $0$.
+\end{itemize}
+\begin{alertblock}{Traps}
+\begin{itemize}
+\item Equivalent does not mean proportional: the exponent $\frac1{d+1}$ makes the upper bound weak in high dimension.
+\item $\SW_p$ is \textbf{smaller} than $W_p$, typically by a factor about $\sqrt d$ for $p=2$ (Diracs: exactly $\sqrt d$). Do not compare an $\SW$ value with a $W$ value.
+\end{itemize}
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Gaussians: sliced distance in closed form}
+$\mu=\Gauss(m_\mu,\Sigma_\mu)$, $\nu=\Gauss(m_\nu,\Sigma_\nu)$. Each slice is a 1D Gaussian, and Lecture 1 gives $W_2^2$ between 1D Gaussians:
+\begin{block}{Formula}
+\[
+\SW_2^2(\mu,\nu)=\frac{\|m_\mu-m_\nu\|^2}{d}+\E_\theta\Big[\big(\sigma_\mu(\theta)-\sigma_\nu(\theta)\big)^2\Big],
+\qquad\sigma_\mu(\theta)=\sqrt{\theta^\top\Sigma_\mu\theta},
+\]
+\where{$\theta\sim\USph$ and $\sigma_\mu(\theta)$ is the standard deviation of the slice $\mu^\theta$; the first term uses $\E_\theta\ip\theta{m}^2=\|m\|^2/d$.}
+\end{block}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Isotropic case (Exercise 1)}
+$\Sigma_\mu=\sigma^2I$, $\Sigma_\nu=\tau^2I$, same mean: every slice is $\Gauss(0,\sigma^2)$ against $\Gauss(0,\tau^2)$, so
+\(
+\SW_2=|\sigma-\tau| ,\quad W_2=\sqrt d\,|\sigma-\tau| .
+\)
+\end{exampleblock}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{exampleblock}{Same covariance}
+Only the means differ:
+\(
+\SW_2=\frac{\|m_\mu-m_\nu\|}{\sqrt d},\quad W_2=\|m_\mu-m_\nu\| .
+\)
+\end{exampleblock}
+\end{column}
+\end{columns}
+\vspace{1mm}
+{\footnotesize\color{black!65}In both cases the bound $\SW_2\le W_2/\sqrt d$ is an equality.\par}
+\end{frame}
+
+% ============================================================
+\section{Statistics}
+% ============================================================
+
+\begin{frame}{Statistics: slicing beats the curse of dimensionality}
+\sofar{$\SW_p$ is a distance, smaller than $W_p$, with the same convergent sequences on bounded sets.}
+\begin{block}{Sample complexity of $\SW_p$}
+If $\mu,\nu$ live on a bounded domain of $\R^d$:
+\[
+\E\big|\SW_p(\mu_n,\nu_n)-\SW_p(\mu,\nu)\big|=O\big(n^{-\frac1{2p}}\big)
+\]
+\where{$\mu_n,\nu_n$ are empirical measures of $n$ samples. The exponent does not depend on $d$.}
+\end{block}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+\item \textbf{Why}: each slice is a 1D problem, and in 1D empirical measures converge at a rate that does not depend on $d$. Averaging over $\theta$ keeps that rate.
+\item Lecturer's experiment: $\SW_2$ between two samples of $\Gauss(0,I_d)$ decays at the same speed for $d=2$ and $d=100$; $W_2$ does not.
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+& error rate & $n$ for error $\varepsilon$\\
+\midrule
+$W_p$ ($d>2$) & $n^{-1/d}$ & $\varepsilon^{-d}$\\
+$\SW_p$ & $n^{-1/(2p)}$ & $\varepsilon^{-2p}$\\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+{\footnotesize $\varepsilon=0.1$, $d=10$, $p=2$: $10^{10}$ against $10^4$ samples (orders of magnitude, constants ignored).\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Practice}
+% ============================================================
+
+\begin{frame}[fragile]{Computing $\SW_p$: Monte Carlo over directions}
+The expectation over $\Sph$ cannot be computed exactly. Replace it by an average over $K$ random directions:
+\[
+\widehat{\SW}_p^p(\mu,\nu)=\frac1K\sum_{k=1}^KW_p^p\big(\mu^{\theta_k},\nu^{\theta_k}\big)
+\]
+\where{$\theta_1,\dots,\theta_K$ are i.i.d.\ uniform on $\Sph$.}
+\begin{columns}[T]
+\begin{column}{0.4\textwidth}
+\textbf{Three steps}
+\begin{enumerate}
+\item \textbf{Sample} $K$ directions.
+\item \textbf{Project} both clouds on each direction.
+\item \textbf{Sort} each projection, match in order, \textbf{average}.
+\end{enumerate}
+\end{column}
+\begin{column}{0.56\textwidth}
+\begin{block}{In NumPy ($X$, $Y$: $n\times d$ arrays)}
+\footnotesize
+\begin{semiverbatim}
+G = rng.standard_normal((K, d))
+Th = G / norm(G, axis=1, keepdims=True)
+Xp = np.sort(X @ Th.T, axis=0)  # n x K
+Yp = np.sort(Y @ Th.T, axis=0)
+SWp = np.mean(np.abs(Xp - Yp)**p)
+\end{semiverbatim}
+\end{block}
+\end{column}
+\end{columns}
+\vspace{1mm}
+{\footnotesize\color{black!65}The last line averages over the $n$ matched pairs and the $K$ directions: it is $\widehat{\SW}_p^p$ for two clouds of $n$ points with equal weights.\par}
+\end{frame}
+
+\begin{frame}{Drawing uniform directions: normalise a Gaussian vector}
+\begin{block}{Proposition}
+Let $X_1,\dots,X_d$ be independent $\Gauss(0,1)$, and $X=(X_1,\dots,X_d)$. Then
+\(
+\theta=X/\|X\|
+\)
+is uniform on $\Sph$.
+\end{block}
+\textbf{Why}: the density of $X$, $(2\pi)^{-d/2}e^{-\|x\|^2/2}$, depends only on $\|x\|$. It is the same in every direction, so the direction $X/\|X\|$ has no preferred direction. (Full proof with polar coordinates: appendix.)
+\vspace{1mm}
+\begin{alertblock}{Trap: do not normalise a uniform vector of the cube}
+Drawing each coordinate uniformly in $[-1,1]$ and normalising does \textbf{not} give the uniform law on the sphere: the corners of the cube make the diagonal directions too likely.
+\end{alertblock}
+\begin{exampleblock}{In $\R^2$}
+Simply draw an angle $t\sim\Unif[0,2\pi]$ and set $\theta=(\cos t,\sin t)$.
+\end{exampleblock}
+\end{frame}
+
+\begin{frame}{Cost and accuracy of the estimator}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{block}{Cost}
+\begin{itemize}
+\item Projections $O(Kdn)$, sorting $O(Kn\log n)$.
+\item Total $O(Kdn+Kn\log n)$, against $O(n^3)$ for exact $W_p$.
+\item $n=10^4$, $d=100$, $K=100$: about $10^8$ operations, against $10^{12}$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Accuracy}
+$\widehat{\SW}_p^p$ is unbiased, and
+\[
+\E\Big[\big(\widehat{\SW}_p^p-\SW_p^p\big)^2\Big]=\frac1K\Var_\theta\big[W_p^p(\mu^\theta,\nu^\theta)\big].
+\]
+\where{$\Var_\theta$ is the variance over $\theta\sim\USph$.}
+\end{block}
+\end{column}
+\end{columns}
+\begin{alertblock}{Trap: the error decreases like $1/\sqrt K$, not $1/K$}
+This is the \textbf{squared} error (the lecture slide writes $\frac1K\Var$ with an absolute value). Typical error $\sqrt{\Var/K}$: 10 times more accurate costs 100 times more directions.
+\end{alertblock}
+\begin{exampleblock}{Running example}
+$\Var_t(1-|\sin2t|)=\frac12-\frac4{\pi^2}\approx0.095$. With $K=100$: error about $0.03$, for a value $0.36$.
+\end{exampleblock}
+\end{frame}
+
+% ============================================================
+\section{Uses}
+% ============================================================
+
+\begin{frame}{From colour transfer to generative models}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Image processing first}
+\begin{itemize}
+\item \textbf{2006--2007}: colour transfer by \emph{Iterative Distribution Transfer} (Piti\'e et al.): match 1D projections of the colours, repeatedly.
+\item \textbf{2011--2012}: $\SW$ distance and barycentres for texture mixing (Rabin, Peyr\'e, Delon, Bernot).
+\item \textbf{2013}: theory and gradient flows (Bonnotte's thesis).
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{Then machine learning}
+\begin{itemize}
+\item \textbf{2017}: Wasserstein GANs and auto-encoders.
+\item \textbf{2018--2019}: sliced-Wasserstein GANs and auto-encoders (Deshpande et al., Kolouri et al., Wu et al.).
+\item Since then: many variants (appendix).
+\end{itemize}
+\end{column}
+\end{columns}
+\begin{block}{Generative model with a sliced loss}
+\[
+\min_w\ \SW_p\big(\mu(w),\hat\mu_n\big),\qquad \mu(w)=T(w)\push\Gauss(0,I)
+\]
+\where{$T(w)$ is a network with weights $w$ turning Gaussian noise into samples, $\hat\mu_n$ the empirical measure of the data. Each step: draw a batch, compute $\widehat{\SW}_p$ by sorting, back-propagate.}
+\end{block}
+\end{frame}
+
+\begin{frame}{Moving a point cloud with slices}
+\textbf{Goal}: move points $x_1,\dots,x_n$ until their distribution matches $y_1,\dots,y_n$.
+\begin{block}{One step along a direction $\theta$}
+Sort the projections $\ip\theta{x_i}$ and $\ip\theta{y_j}$, and let $\sigma_\theta(i)$ be the partner of $x_i$ in the sorted matching. Then
+\[
+x_i\ \leftarrow\ x_i+\big(\ip\theta{y_{\sigma_\theta(i)}}-\ip\theta{x_i}\big)\,\theta
+\]
+\where{only the coordinate along $\theta$ changes: after the step, the slice of the cloud on $\theta$ equals the slice of the target.}
+\end{block}
+\begin{itemize}
+\item \textbf{Repeat} with new random directions. Colour transfer (IDT) does this on $d$ orthogonal directions at once, with a new random rotation each time.
+\item \textbf{Same thing as a gradient step}: the gradient of $\widehat{\SW}_2^2$ in $x_i$ is $\frac2{nK}\sum_k\big(\ip{\theta_k}{x_i}-\ip{\theta_k}{y_{\sigma_k(i)}}\big)\theta_k$, where $\sigma_k$ is the sorted matching on $\theta_k$.
+\item Sorting makes $\widehat{\SW}_p$ differentiable almost everywhere in the points: this is what generative models use.
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{Wrap-up}
+% ============================================================
+
+\begin{frame}{The exercise sheet at a glance}
+\centering\scriptsize
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.7cm}@{}}
+\toprule
+Ex. & Question & Key idea & Answer\\
+\midrule
+1 & $\SW_2$ and $W_2$ between $\Gauss(0,\sigma^2I_d)$ and $\Gauss(0,\tau^2I_d)$ & every slice is $\Gauss(0,\sigma^2)$ against $\Gauss(0,\tau^2)$, since $\theta^\top\theta=1$ & $\SW_2=|\sigma-\tau|$; $W_2=\sqrt d\,|\sigma-\tau|$ (Bures, Lecture 1): $\SW_2=W_2/\sqrt d$\\
+2a & is $\gamma_\theta=(p_\theta\otimes p_\theta)\push\gamma$ a plan between the slices? & first marginal of $\gamma_\theta$ $=(p_\theta)\push$(first marginal of $\gamma$) & yes: its marginals are $\mu^\theta$ and $\nu^\theta$\\
+2b & is $\gamma_\theta$ optimal? & a projected plan can cross in 1D & \textbf{not in general}: see the next slide\\
+3 & $\SW_2$ of measures that are not centred & slice means are $\ip\theta{m}$; centre in 1D (Lecture 1, Ex.~8); $\E[\theta\theta^\top]=\frac1dI$ & $u=m_\mu$, $v=m_\nu$; \ $\SW_2^2(\mu,\nu)=\frac1d\|u-v\|^2+\SW_2^2(\mu_0,\nu_0)$\\
+\bottomrule
+\end{tabularx}
+\vspace{2mm}
+
+\raggedright\footnotesize
+\textbf{Ex.~3 in one line}: $W_2^2(\mu^\theta,\nu^\theta)=\ip\theta{u-v}^2+W_2^2(\mu_0^\theta,\nu_0^\theta)$ for each $\theta$, and $\E_\theta\ip\theta{u-v}^2=(u-v)^\top\E[\theta\theta^\top](u-v)=\frac1d\|u-v\|^2$.\\
+\textbf{Why $\E[\theta\theta^\top]=\frac1dI$}: flipping the sign of one coordinate keeps $\USph$, so the off-diagonal terms are $0$; permuting coordinates keeps it too, so the diagonal terms are equal; their sum is $\E\|\theta\|^2=1$.
+\end{frame}
+
+\begin{frame}{Exercise 2b: a projected optimal plan need not be optimal}
+\begin{columns}[c]
+\begin{column}{0.6\textwidth}
+Take the \runex. In $\R^2$ all matchings cost the same ($W_2^2=2$), so
+\(
+\gamma:\ (1,0)\mapsto(0,1),\ (-1,0)\mapsto(0,-1)
+\)
+is optimal. Project on $\theta=(1,-1)/\sqrt2$:
+\begin{itemize}
+\item $\mu$ lands on $\pm\frac1{\sqrt2}$, and so does $\nu$: the slices are \textbf{equal}, the optimal 1D cost is $0$.
+\item But $\gamma_\theta$ sends $\frac1{\sqrt2}\mapsto-\frac1{\sqrt2}$ and $-\frac1{\sqrt2}\mapsto\frac1{\sqrt2}$: its arrows cross, and its cost is $2$.
+\end{itemize}
+\begin{alertblock}{Lesson}
+The projection of an optimal plan is a plan (that is all the proof of $\SW_p\le W_p$ needs), not an optimal one.
+\end{alertblock}
+\end{column}
+\begin{column}{0.36\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=10mm,y=10mm]
+\draw[black!40] (-1.5,1.5) -- (1.5,-1.5);
+\draw[-{Stealth[length=1.5mm]},very thick,vert] (0,0) -- (0.6,-0.6) node[below left]{$\theta$};
+\draw[-{Stealth[length=1.5mm]},thick,black!55,shorten >=1.5mm,shorten <=1.5mm] (1,0) -- (0,1);
+\draw[-{Stealth[length=1.5mm]},thick,black!55,shorten >=1.5mm,shorten <=1.5mm] (-1,0) -- (0,-1);
+\fill[bleu] (1,0) circle (1.2mm); \fill[bleu] (-1,0) circle (1.2mm);
+\fill[rouge] (0,1) circle (1.2mm); \fill[rouge] (0,-1) circle (1.2mm);
+\fill[orange] (0.5,-0.5) circle (0.8mm); \fill[orange] (-0.5,0.5) circle (0.8mm);
+\node[orange,anchor=west] at (0.55,-0.35) {$+\frac1{\sqrt2}$};
+\node[orange,anchor=east] at (-0.55,0.35) {$-\frac1{\sqrt2}$};
+\end{tikzpicture}
+
+{\footnotesize $(1,0)$ and $(0,-1)$ both land on $+\frac1{\sqrt2}$\par}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Reflexes for the exam}
+\begin{columns}[T]
+\begin{column}{0.49\textwidth}
+\begin{block}{Computing}
+\begin{itemize}
+\item \textbf{Slice first}: Diracs go to $\ip\theta{x_i}$; $\Gauss(m,\Sigma)$ goes to $\Gauss(\ip\theta m,\theta^\top\Sigma\theta)$.
+\item \textbf{Each slice is 1D}: sort and match, or quantiles (Lecture 1).
+\item \textbf{Average over $\theta$}: $\E[\theta\theta^\top]=\frac1dI$, so $\E\ip\theta z^2=\frac{\|z\|^2}d$. In $\R^2$, $\theta=(\cos t,\sin t)$.
+\item \textbf{Centre first}: $\SW_2^2=\frac1d\|m_\mu-m_\nu\|^2+\SW_2^2(\text{centred})$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Proving}
+\begin{itemize}
+\item Triangle inequality: per slice, then Minkowski.
+\item Separation: Fourier slice identity, then injectivity of $\hat\mu$.
+\item $\SW_p\le W_p$: project an optimal plan; it stays a plan.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Sanity checks}
+$\SW_2(\delta_x,\delta_y)=\frac{\|x-y\|}{\sqrt d}$; $\SW_2\le\frac{W_2}{\sqrt d}$; one direction never proves $\mu=\nu$; Monte Carlo error $\propto1/\sqrt K$.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Summary}
+\begin{exampleblock}{What to remember}
+\begin{itemize}
+\item Slice: $\mu^\theta=(p_\theta)\push\mu$ with $p_\theta(x)=\ip\theta x$. Each slice is a 1D measure: transport by sorting.
+\item $\SW_p^p(\mu,\nu)=\E_{\theta\sim\USph}\big[W_p^p(\mu^\theta,\nu^\theta)\big]$: average 1D costs over directions.
+\item A distance (separation by the Fourier slice identity), with $\SW_p^p\le c_{d,p}W_p^p$, and the same convergent sequences on bounded sets.
+\item Statistical error $O(n^{-1/(2p)})$, free of $d$; cost $O(Kdn+Kn\log n)$ with $K$ random directions, error $\propto1/\sqrt K$.
+\end{itemize}
+\end{exampleblock}
+\vspace{1mm}
+\begin{block}{Next lecture: dynamic OT and flow matching}
+Transport as a motion in time: mass moves along a velocity field (Benamou--Brenier). Generative models learn such a velocity field to turn noise into data (flow matching).
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: why the normalised Gaussian is uniform on the sphere}
+\textbf{Claim.} With $X\sim\Gauss(0,I_d)$, $\E[f(X/\|X\|)]=\frac1{\mathcal A(\Sph)}\int_{\Sph}f\,d\sigma$ for every bounded continuous $f$ on $\Sph$.
+
+\vspace{1mm}
+\textbf{Proof.} Write the expectation with the density, then use polar coordinates $x=r\theta$, $dx=r^{d-1}\,dr\,d\sigma(\theta)$:
+\[
+\E\Big[f\Big(\frac X{\|X\|}\Big)\Big]=\int_{\R^d}f\Big(\frac x{\|x\|}\Big)\frac{e^{-\|x\|^2/2}}{(2\pi)^{d/2}}\,dx
+=\underbrace{\frac1{(2\pi)^{d/2}}\int_0^{+\infty}e^{-r^2/2}r^{d-1}\,dr}_{=:c_d}\ \int_{\Sph}f(\theta)\,d\sigma(\theta).
+\]
+\where{the radius and the direction separate because $f(x/\|x\|)=f(\theta)$ and the density depends on $r$ only.}
+
+\vspace{1mm}
+Taking $f=1$ gives $1=c_d\,\mathcal A(\Sph)$, so $c_d=1/\mathcal A(\Sph)$: the law of $X/\|X\|$ is $\sigma/\mathcal A(\Sph)=\USph$.
+
+\vspace{2mm}
+{\footnotesize\color{black!65}One can also compute $c_d$ directly: $\int_0^\infty e^{-r^2/2}r^{d-1}dr=2^{d/2-1}\Gamma(d/2)$, which gives back $\mathcal A(\Sph)=2\pi^{d/2}/\Gamma(d/2)$.\par}
+\end{frame}
+
+\begin{frame}{Appendix: the constant $c_{d,p}$}
+\textbf{Rotation invariance.} For $z\neq0$, pick a rotation $Q$ with $Qz=\|z\|e_1$. Since $Q\theta$ is again uniform on $\Sph$:
+\[
+\E_\theta|\ip\theta z|^p=\E_\theta|\ip{Q\theta}{Qz}|^p=\|z\|^p\,\E_\theta|\theta^{(1)}|^p=c_{d,p}\|z\|^p .
+\]
+\textbf{Two expressions.} All coordinates have the same law, so $\E|\theta^{(1)}|^p=\frac1d\sum_j\E|\theta^{(j)}|^p=\frac1d\E\|\theta\|_p^p$.
+
+\vspace{1mm}
+\textbf{Bounds.}
+\begin{itemize}
+\item $|\theta^{(1)}|\le1$, so $c_{d,p}\le1$: hence $\SW_p\le W_p$ for every $p$.
+\item $p=2$: $c_{d,2}=\frac1d\E\|\theta\|^2=\frac1d$.
+\item $p\ge2$: $|\theta^{(1)}|^p\le|\theta^{(1)}|^2$, so $c_{d,p}\le\frac1d$.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Appendix: variants you may meet (from the lecture's references)}
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+Variant & What changes\\
+\midrule
+Max-sliced (Deshpande et al., 2019) & the \textbf{worst} direction instead of the average: $\max_{\theta\in\Sph}W_p(\mu^\theta,\nu^\theta)$\\
+Subspace / projection robust (Paty, Cuturi 2019; Lin et al.\ 2020) & project on $k$-dimensional subspaces instead of lines, and take the worst one\\
+Generalized sliced (Kolouri et al., 2019) & nonlinear projections instead of $x\mapsto\ip\theta x$\\
+Sliced transport plans (Liu et al.\ 2024; Tanguy, Chapel, Delon 2025) & build a transport plan between $\mu$ and $\nu$ from the 1D matchings, not only a number\\
+Spherical sliced (Bonnet et al., 2023) & data that live on a sphere\\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Appendix: notation}
+\centering\small
+\begin{tabular}{@{}ll@{\hspace{8mm}}ll@{}}
+\toprule
+$\theta$ & a direction, $\|\theta\|=1$ & $\Sph$ & unit sphere of $\R^d$\\
+$p_\theta(x)$ & $\ip\theta x$, projection on $\theta$ & $\USph$ & uniform law on $\Sph$\\
+$\mu^\theta$ & slice $(p_\theta)\push\mu$, a measure on $\R$ & $\sigma$, $\mathcal A(\Sph)$ & surface measure, total area\\
+$\SW_p$ & sliced Wasserstein distance & $c_{d,p}$ & $\E|\theta^{(1)}|^p$ ($=\frac1d$ for $p=2$)\\
+$\widehat{\SW}_p$ & Monte Carlo estimate with $K$ directions & $\mathcal R\rho$ & Radon transform of a density\\
+$\mu_n$, $\hat\mu_n$ & empirical measure of $n$ samples & $\hat\mu$ & Fourier transform of $\mu$\\
+$x_{(i)}$ & $i$-th smallest point & $\Pi(a,b)$ & couplings with marginals $a,b$\\
+$\gamma_\theta$ & projected plan $(p_\theta\otimes p_\theta)\push\gamma$ & $\Var_\theta$ & variance over $\theta\sim\USph$\\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\end{document}
