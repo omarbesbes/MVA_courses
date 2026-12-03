@@ -71,7 +71,7 @@
 \newcommand{\dH}{d_{\mathcal H}}
 \DeclareMathOperator{\diag}{diag}
 \DeclareMathOperator{\LSE}{LSE}
-\DeclareMathOperator*{\softmin}{min_\varepsilon}
+\newcommand{\softmin}{\min\nolimits_{\varepsilon}}
 
 \title[Lecture 7: entropic OT and Sinkhorn]{Lecture 7: entropic regularisation and Sinkhorn's algorithm}
 \subtitle{Blur the transport plan a little, and optimal transport becomes\\a matrix scaling problem, solved by alternate normalisations}
@@ -179,7 +179,7 @@ If $a_i>0$ and $b_j>0$ for all $i,j$, then for every $\varepsilon>0$ the entropi
 \end{columns}
 \vspace{1mm}
 \begin{block}{Where it comes from: Schr\"odinger's question (1931)}
-Particles move by Brownian motion. We observe their cloud at $t=0$ and at $t=1$. What is the most likely way they moved in between? The answer solves this problem with $c=\|x-y\|^2$, and $\varepsilon$ plays the role of the temperature (the noise).
+Particles move by Brownian motion. We observe their cloud at $t=0$ and at $t=1$. What is the most likely way they moved in between? The answer solves this problem with $c(x,y)=\frac12\|x-y\|^2$, and $\varepsilon$ is the noise level of the Brownian motion.
 \end{block}
 \end{frame}
 
@@ -253,9 +253,9 @@ $\ell$ & $u^{(\ell)}$ & $v^{(\ell)}$ & $P^{(\ell)}_{11}$ & row error\\
 1 & $(0.264,\,0.617)$ & $(1.438,\,0.766)$ & 0.380 & 0.107\\
 2 & $(0.195,\,0.728)$ & $(1.706,\,0.663)$ & 0.332 & 0.049\\
 3 & $(0.167,\,0.784)$ & $(1.831,\,0.620)$ & 0.306 & 0.020\\
-4 & $(0.157,\,0.807)$ & $(1.881,\,0.604)$ & 0.295 & 0.0075\\
+4 & $(0.157,\,0.806)$ & $(1.881,\,0.604)$ & 0.295 & 0.0075\\
 5 & $(0.153,\,0.815)$ & $(1.900,\,0.598)$ & 0.290 & 0.0028\\
-6 & $(0.152,\,0.819)$ & $(1.907,\,0.596)$ & 0.289 & 0.0010\\
+6 & $(0.151,\,0.818)$ & $(1.907,\,0.596)$ & 0.289 & 0.0010\\
 \bottomrule
 \end{tabular}
 \end{column}
@@ -323,7 +323,6 @@ For $u,u'\in\R^n$ with positive entries,
 \draw[rouge,thick] (0,0) -- (0.7,2.8) node[above]{$u$};
 \draw[bleu,thick] (0,0) -- (2.35,1.35) node[right]{$Ku'$};
 \draw[bleu,thick] (0,0) -- (1.35,2.35) node[above right=-1pt]{$Ku$};
-\node[vert!60!black,align=center] at (1.5,1.15) {};
 \node[vert!60!black] at (2.35,2.45) {$K\R^2_+$};
 \end{tikzpicture}
 
@@ -367,16 +366,18 @@ $R=1$, $\varepsilon=\frac12$: $\lambda=\tanh1=0.76$, so each step multiplies the
 \begin{block}{Definition}
 For nonnegative matrices (or vectors) $P,Q$:
 \[
-\KL(P|Q)=\sum_{i,j}P_{ij}\log\frac{P_{ij}}{Q_{ij}}\ \Big(-\sum P_{ij}+\sum Q_{ij}\ \text{ if the masses differ}\Big),
+\KL(P|Q)=\sum_{i,j}\Big(P_{ij}\log\frac{P_{ij}}{Q_{ij}}-P_{ij}+Q_{ij}\Big),
 \]
-with $\KL(P|Q)=+\infty$ if some $Q_{ij}=0$ while $P_{ij}>0$.
+\where{the last two terms cancel when $P$ and $Q$ have the same total mass, and $\KL(P|Q)=+\infty$ if some $Q_{ij}=0$ while $P_{ij}>0$.}
+
+\vspace{1mm}
 
 For measures $\pi,\xi$: $\KL(\pi|\xi)=\int\log\frac{d\pi}{d\xi}\,d\pi$ if $\pi$ has a density $\frac{d\pi}{d\xi}$ with respect to $\xi$, and $+\infty$ otherwise.
 \end{block}
 \begin{itemize}
 \item $\KL(\pi|\xi)\ge0$, with equality iff $\pi=\xi$. It is \textbf{not symmetric}.
 \item $+\infty$ as soon as $\pi$ puts mass where $\xi$ has none: e.g.\ $\KL(\delta_x|\delta_y)=+\infty$ for $x\ne y$ (Lecture 1).
-\item The entropy is a KL: $H(P)=\sum P_{ij}\log P_{ij}=\KL(P|\1\1^\top)$ for a probability matrix $P$ (all-ones reference).
+\item The entropy is a KL to the all-ones matrix: $H(P)=\KL(P|\1\1^\top)+\text{constant}$ for a probability matrix $P$.
 \end{itemize}
 \end{frame}
 
@@ -541,7 +542,7 @@ f^{c,\varepsilon}(y)=-\varepsilon\log\int e^{\frac{f(x)-c(x,y)}{\varepsilon}}\,d
 \[
 \softmin(z)=-\varepsilon\log\sum_ia_ie^{-z_i/\varepsilon}\ \xrightarrow[\varepsilon\to0]{}\ \min_iz_i .
 \]
-So $f^{c,\varepsilon}(y)=\softmin_x\big(c(x,y)-f(x)\big)\to f^c(y)=\min_x\big(c(x,y)-f(x)\big)$: the $c$-transform of Lecture 4.
+So $f^{c,\varepsilon}(y)=\min\nolimits_{\varepsilon,x}\big(c(x,y)-f(x)\big)\to f^c(y)=\min_x\big(c(x,y)-f(x)\big)$: the $c$-transform of Lecture 4.
 \begin{exampleblock}{Example: $z=(0,1)$, $a=(\frac12,\frac12)$}
 $\softmin(z)=0.283$ at $\varepsilon=\frac12$, $0.069$ at $\varepsilon=0.1$, $0.0069$ at $\varepsilon=0.01$: it tends to $\min z=0$.
 \end{exampleblock}
@@ -555,7 +556,7 @@ f^{(0)}=0,\qquad g^{(\ell+1)}=\big(f^{(\ell)}\big)^{c,\varepsilon},\qquad f^{(\e
 \]
 \end{block}
 \begin{itemize}
-\item \textbf{Same iterates as before}, with $u_i=a_ie^{f_i/\varepsilon}$ and $v_j=b_je^{g_j/\varepsilon}$: the update $g\leftarrow f^{c,\varepsilon}$ is exactly $v\leftarrow b\oslash K^\top u$.
+\item \textbf{Same updates as before}, with $u_i=a_ie^{f_i/\varepsilon}$ and $v_j=b_je^{g_j/\varepsilon}$: the update $g\leftarrow f^{c,\varepsilon}$ is exactly $v\leftarrow b\oslash K^\top u$.
 \item Do not forget $a_ib_j$ in $P$ (it comes from $\KL(\cdot|a\otimes b)$).
 \end{itemize}
 \begin{alertblock}{Trap: underflow when $\varepsilon$ is small}
@@ -597,13 +598,13 @@ To fit a model (a point cloud, a generator) to data, run Sinkhorn, then move eac
 \textbf{Why.} Balanced OT must move all the mass: bad when total masses differ, or with outliers. Replace the hard constraints by penalties:
 \begin{block}{Unbalanced (entropic) transport}
 \[
-\min_{P\ge0}\ \ip CP+\varepsilon H(P)+\tau\,\KL(P\1|a)+\tau\,\KL(P^\top\1|b),
+\min_{P\ge0}\ \ip CP+\varepsilon\sum_{i,j}P_{ij}(\log P_{ij}-1)+\tau\,\KL(P\1|a)+\tau\,\KL(P^\top\1|b),
 \]
-\where{$\KL(r|a)=\sum_i\big(r_i\log\frac{r_i}{a_i}-r_i+a_i\big)$ (with the mass terms), and $\tau>0$ is the price of creating or destroying mass.}
+\where{$\KL(r|a)=\sum_i\big(r_i\log\frac{r_i}{a_i}-r_i+a_i\big)$, $\tau>0$ is the price of creating or destroying mass, and the entropy term is the sheet's (Exercise 9): with it, the update below is exact.}
 \end{block}
 \begin{itemize}
 \item $\tau\to\infty$: the penalties become the constraints $P\1=a$, $P^\top\1=b$ (balanced transport).
-\item $\varepsilon=0$: for fixed marginals $r=P\1$, $s=P^\top\1$, the plan is a balanced OT plan from $r$ to $s$ (Exercise 8).
+\item $\varepsilon=0$: a linear program again; its dual is computed in Exercise 8.
 \end{itemize}
 \begin{block}{Sinkhorn survives, with a damping exponent (Exercise 9)}
 \[
@@ -758,7 +759,7 @@ is $\ge0$ and vanishes at $\beta=\alpha$ (for the usual costs). It goes from OT 
 \begin{block}{Sample complexity: why entropy helps statistically}
 From $n$ samples in $\R^d$, $W_p$ is estimated at the rate $n^{-1/d}$ (for $d>2p$): the curse of dimension. MMD, and Sinkhorn divergences at fixed $\varepsilon$, are estimated at the rate $n^{-1/2}$, with a constant that blows up as $\varepsilon\to0$.
 \end{block}
-{\footnotesize\color{black!65}Source: OT4ML, \S8.9 and \S10.2. These points appear in the syllabus but not in the handwritten notes or the exercise sheet.\par}
+{\footnotesize\color{black!65}References: Feydy et al.\ (2019) for Sinkhorn divergences, Genevay et al.\ (2019) for sample complexity. These points appear in the syllabus but not in the handwritten notes or the exercise sheet.\par}
 \end{frame}
 
 \begin{frame}{Appendix: notation}
