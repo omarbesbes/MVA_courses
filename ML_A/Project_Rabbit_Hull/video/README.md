@@ -5,10 +5,37 @@ idea (vectors, the vision model, dictionaries, weighted averages, polytopes, Min
 analysis) is introduced with a picture before it is used, and then the paper and the five contributions
 are explained one step at a time. Written with [Manim Community](https://www.manim.community/).
 
-Video: [`box_or_simplex.mp4`](box_or_simplex.mp4) (1080p30, __DURATION__, __SIZE__, narrated, English
+Video: [`box_or_simplex.mp4`](box_or_simplex.mp4) (1080p30, 45 min 12 s, 82 MB, narrated, English
 subtitles as a soft track; the same subtitles in [`box_or_simplex.srt`](box_or_simplex.srt)).
 
-__TABLE__
+Chapters:
+
+| Starts at | Part | Scene |
+|---|---|---|
+| 0:00 |  | Introduction: the paper, the question, the plan |
+| 1:01 | Background | Vectors: lists of numbers as points |
+| 2:13 | Background | Where the vectors come from: DINOv2 and its tokens |
+| 3:50 | Background | The linear representation hypothesis |
+| 5:03 | Background | Finding the directions: dictionary learning |
+| 7:11 | Geometry | Weighted averages, simplices, convex hulls |
+| 8:29 | Geometry | Adding shapes: the Minkowski sum |
+| 9:18 | Geometry | Archetypal analysis |
+| 10:06 | The paper | The Minkowski representation hypothesis |
+| 11:39 | The paper | The attention argument and the three signatures |
+| 14:25 | The paper | The project: questions and method (null models) |
+| 16:01 | Contribution 1 | Reading the definition carefully |
+| 17:37 | Contribution 1 | A bounded linear feature is a tile |
+| 19:16 | Contribution 1 | Three archetypes: a box or a simplex |
+| 20:53 | Contribution 1 | One set, two hypotheses: the hexagon |
+| 22:15 | Contribution 2 | The attention argument: rebuilt polytopes, rank, spread attention |
+| 24:19 | Contribution 2 | A token is not an attention output; are heads the tiles? |
+| 25:57 | Contribution 2 | The last step: layer normalisation |
+| 29:17 | Contribution 3 | Chords, against null models |
+| 31:33 | Contribution 3 | Archetypal analysis in its sandwich |
+| 34:20 | Contribution 3 | Blocks in the co-activation matrix |
+| 36:34 | Contribution 4 | Identifiability: the gap in the proof, a counterexample |
+| 40:21 | Contribution 5 | Position: an additive structure we can observe |
+| 43:25 |  | Putting it together |
 
 All numbers on screen come from the project's result files in `../code/results` (read when the scenes
 render) or from the report; the paper's own numbers are said to be the paper's. The two paper figures
