@@ -152,7 +152,7 @@ class S08_MRH(RScene):
 
         # the paper's figure
         self.play(FadeOut(VGroup(d0, defs, bc, name)), run_time=0.6)
-        fig = paper_figure("minko_hyp.png", 8.0).move_to(0.1 * DOWN)
+        fig = paper_figure("minko_hyp_left.png", 5.2).move_to(0.1 * DOWN)
         cr = T(CREDIT, size=16, color=DIM).next_to(fig, DOWN, buff=0.15)
         self.say("mrh_figure")
         self.play(FadeIn(fig), FadeIn(cr), run_time=1.0)
@@ -287,9 +287,15 @@ class S09_PaperArgs(RScene):
         thm = M(r"\text{layer output} \;\in\; \bigoplus_{h=1}^{12} W_O^{(h)}\, \mathrm{conv}\{v_{h,j}\}", size=36)
         thm.to_edge(DOWN, buff=0.9)
         ok = tag("a theorem: correct", color=GOOD).next_to(thm, DOWN, buff=0.2)
+        lin = M(r"W\,(\textstyle\sum_j \alpha_j v_j) = \sum_j \alpha_j\, (W v_j)", size=34, color=MUTED)
+        lin.to_edge(UP, buff=1.3).shift(1.5 * RIGHT)
+        lin_t = T("a linear map sends a hull to a hull", size=24, color=MUTED).next_to(lin, DOWN, buff=0.2)
         self.say("pa_heads")
         self.play(FadeIn(hl1), FadeIn(h2), FadeIn(hl2), FadeIn(dots), run_time=0.9)
-        self.hold(2.0)
+        self.hold(2.5)
+        self.play(Write(lin), run_time=1.2)
+        self.play(FadeIn(lin_t), run_time=0.5)
+        self.say("pa_heads2")
         self.play(TransformFromCopy(VGroup(hull, h2), ssum), FadeIn(sl_), run_time=1.4)
         self.play(Write(thm), run_time=1.2)
         self.hold(1.0)
@@ -297,7 +303,7 @@ class S09_PaperArgs(RScene):
         self.sync()
 
         # the evidence figure
-        self.play(FadeOut(VGroup(hull, h2, hl1, hl2, dots, ssum, sl_, thm, ok)), run_time=0.6)
+        self.play(FadeOut(VGroup(hull, h2, hl1, hl2, dots, ssum, sl_, thm, ok, lin, lin_t)), run_time=0.6)
         fig = paper_figure("arh_empirical.jpg", 13.0).move_to(0.6 * UP)
         cr = T(CREDIT, size=16, color=DIM).next_to(fig, DOWN, buff=0.12)
         self.say("pa_evidence")
@@ -412,9 +418,9 @@ class S10_Method(RScene):
         # setup
         self.play(FadeOut(VGroup(panels, *sub, pr, box, pt)), run_time=0.6)
         facts = bullets(["DINOv2 ViT-B/14 with 4 registers  ·  and its random-weights twin",
-                         "Imagenette: 10 classes, 1,000 images (100 per class)",
-                         "+ 200 held-out images, kept aside to check results",
-                         "every number on screen comes from the project's scripts"], size=28)
+                         "Imagenette: 10 classes of objects (dogs, churches, parachutes, …)",
+                         "1,000 images, 100 per class",
+                         "our measurements: the project's scripts  ·  the paper's numbers: marked"], size=28)
         facts.move_to(0.3 * UP)
         self.reveal("me_setup", list(facts), tail=1.0)
         self.sync()

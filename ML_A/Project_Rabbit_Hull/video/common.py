@@ -304,6 +304,8 @@ class RScene(Scene):
             s = T(sub, size=28, color=MUTED)
             g.add(s)
             g.arrange(DOWN, buff=0.35)
+        if g.width > 12.6:
+            g.scale_to_fit_width(12.6)
         if key:
             self.say(key)
         self.play(FadeIn(g, shift=0.2 * UP), run_time=0.9)
@@ -316,3 +318,29 @@ def load_json(name):
 
 def load_npz(name):
     return np.load(RESULTS / name, allow_pickle=True)
+
+
+def scatter_image(points, center, scale, color=MINK, px_per_unit=110, half_extent=None, dot=2, alpha=0.55):
+    """Draw many 2-D points as one raster image (fast for thousands of points).
+
+    points: data coordinates; a data point p is shown at scene position center + scale * p."""
+    pts = np.asarray(points, float)
+    if half_extent is None:
+        half_extent = np.abs(pts).max() * 1.05
+    n = int(2 * half_extent * scale * px_per_unit)
+    img = np.zeros((n, n, 4), dtype=float)
+    col = np.array([int(ManimColor(color).to_hex()[i:i + 2], 16) for i in (1, 3, 5)], dtype=float)
+    ij = ((pts + half_extent) / (2 * half_extent) * (n - 1)).round().astype(int)
+    acc = np.zeros((n, n))
+    for di in range(dot):
+        for dj in range(dot):
+            ii = np.clip(n - 1 - ij[:, 1] - di, 0, n - 1)
+            jj = np.clip(ij[:, 0] + dj, 0, n - 1)
+            np.add.at(acc, (ii, jj), 1.0)
+    a = 1 - (1 - alpha) ** acc
+    img[..., :3] = col
+    img[..., 3] = 255 * a
+    mob = ImageMobject(img.astype(np.uint8))
+    mob.width = 2 * half_extent * scale
+    mob.move_to(p3(center))
+    return mob

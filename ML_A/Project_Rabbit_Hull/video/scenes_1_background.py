@@ -620,11 +620,15 @@ class S04_Dictionary(RScene):
         self.play(FadeIn(at), run_time=0.5)
         self.play(FadeIn(maps), run_time=1.0)
         self.play(FadeIn(mt), run_time=0.5)
+        sheet = T("and position, in the last layers:\na two-dimensional sheet", size=22, color=MUTED)
+        sheet.next_to(mt, DOWN, buff=0.35)
+        self.hold(2.0)
+        self.play(FadeIn(sheet), run_time=0.5)
         self.sync()
         c2 = np.array([0.9, -0.2, 0])
         a1 = arrow_vec(c2, c2 + np.array([1.2, 0.7, 0]), color=LIN)
         a2 = arrow_vec(c2, c2 - np.array([1.2, 0.7, 0]), color=MINK)
-        anti = T("opposite pairs", size=22).next_to(VGroup(a1, a2), DOWN, buff=0.35).align_to(mt, DOWN)
+        anti = T("opposite pairs:\none signed axis would do", size=22).next_to(VGroup(a1, a2), DOWN, buff=0.35).align_to(mt, DOWN)
         self.say("dic_odd2")
         self.play(GrowArrow(a1), GrowArrow(a2), run_time=0.9)
         self.play(FadeIn(anti), run_time=0.5)
@@ -732,9 +736,27 @@ class S05_Convex(RScene):
         self.play(wt.animate.set_value(2.0), run_time=1.6)
         self.sync()
 
-        # convex hull
+        # convex vs not convex
         self.remove(pdot, bg)
         self.play(FadeOut(VGroup(tri, vd, vl, btitle, simplex_f, sname, budget)), run_time=0.6)
+        good = poly(np.array([[-5.5, -1.5], [-2.5, -2.0], [-1.6, 0.4], [-3.4, 2.0], [-5.6, 0.8]]), color=GOOD, fill=0.2)
+        gseg = Line(p3([-5.0, 0.6]), p3([-2.3, -1.2]), color=INK, stroke_width=4)
+        bad_pts = np.array([[1.0, -2.0], [5.0, -2.0], [5.0, 2.0], [3.6, 2.0], [3.6, -0.6], [2.4, -0.6], [2.4, 2.0],
+                            [1.0, 2.0]])
+        bad = poly(bad_pts, color=BAD, fill=0.2)
+        bseg = Line(p3([1.7, 1.5]), p3([4.3, 1.5]), color=INK, stroke_width=4)
+        out_part = Line(p3([2.4, 1.5]), p3([3.6, 1.5]), color=BAD, stroke_width=7)
+        tg = T("convex", size=28, color=GOOD).next_to(good, DOWN, buff=0.3)
+        tb = T("not convex", size=28, color=BAD).next_to(bad, DOWN, buff=0.3)
+        self.say("cvx_convex")
+        self.play(FadeIn(good), FadeIn(bad), run_time=0.8)
+        self.play(Create(gseg), FadeIn(tg), run_time=0.9)
+        self.hold(1.0)
+        self.play(Create(bseg), run_time=0.9)
+        self.play(Create(out_part), FadeIn(tb), run_time=0.7)
+        # convex hull
+        self.sync()
+        self.play(FadeOut(VGroup(good, bad, gseg, bseg, out_part, tg, tb)), run_time=0.6)
         rng = np.random.default_rng(21)
         P = rng.uniform([-2.6, -2.0], [2.6, 2.0], size=(14, 2))
         P = P[np.linalg.norm(P / [2.6, 2.0], axis=1) < 1.05]
@@ -763,23 +785,6 @@ class S05_Convex(RScene):
         self.play(FadeIn(vt[2]), Indicate(verts, color=ACC), run_time=0.9)
         self.sync()
 
-        # convex vs not convex
-        self.play(FadeOut(VGroup(dots, band, verts, vt, ht)), run_time=0.6)
-        good = poly(np.array([[-5.5, -1.5], [-2.5, -2.0], [-1.6, 0.4], [-3.4, 2.0], [-5.6, 0.8]]), color=GOOD, fill=0.2)
-        gseg = Line(p3([-5.0, 0.6]), p3([-2.3, -1.2]), color=INK, stroke_width=4)
-        bad_pts = np.array([[1.0, -2.0], [5.0, -2.0], [5.0, 2.0], [3.6, 2.0], [3.6, -0.6], [2.4, -0.6], [2.4, 2.0],
-                            [1.0, 2.0]])
-        bad = poly(bad_pts, color=BAD, fill=0.2)
-        bseg = Line(p3([1.7, 1.5]), p3([4.3, 1.5]), color=INK, stroke_width=4)
-        out_part = Line(p3([2.4, 1.5]), p3([3.6, 1.5]), color=BAD, stroke_width=7)
-        tg = T("convex", size=28, color=GOOD).next_to(good, DOWN, buff=0.3)
-        tb = T("not convex", size=28, color=BAD).next_to(bad, DOWN, buff=0.3)
-        self.say("cvx_convex")
-        self.play(FadeIn(good), FadeIn(bad), run_time=0.8)
-        self.play(Create(gseg), FadeIn(tg), run_time=0.9)
-        self.hold(1.0)
-        self.play(Create(bseg), run_time=0.9)
-        self.play(Create(out_part), FadeIn(tb), run_time=0.7)
         self.end()
 
 
@@ -879,7 +884,7 @@ class S06_Minkowski(RScene):
                 q = p + e
                 if any(np.allclose(q, c) for c in corners):
                     edges.add(Line(p, q, color=ACC, stroke_width=2.5))
-        zt = T("three segments  →  a box\na sum of segments is a zonotope", size=28).next_to(edges, RIGHT, buff=1.0)
+        zt = T("three segments  →  a box\n(slanted if they are)\na sum of segments: a zonotope", size=28).next_to(edges, RIGHT, buff=1.0)
         self.say("mk_zono")
         self.play(Create(segs), run_time=1.0)
         self.play(Create(edges), run_time=1.6)
