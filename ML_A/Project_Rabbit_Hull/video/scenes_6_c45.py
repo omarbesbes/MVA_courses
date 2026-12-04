@@ -183,17 +183,17 @@ class S21_Identifiability(RScene):
         self.hold(2.5)
         self.play(FadeIn(fail[1]), Indicate(seg, color=BAD), run_time=0.8)
         # a triangle = sum of smaller triangles of the same shape
-        cs = np.array([3.4, -0.4])
-        small = VGroup(poly(cs + 0.5 * sc * TRI + np.array([-1.9, 0]), color=MINK, fill=0.3),
-                       M(r"\oplus", size=40).move_to(p3(cs + np.array([-0.9, 0]))),
-                       poly(cs + 0.5 * sc * TRI + np.array([0.1, 0]), color=MINK, fill=0.3),
-                       M("=", size=40).move_to(p3(cs + np.array([1.1, 0]))),
-                       poly(cs + 0.5 * sc * TRI * 1.0 + np.array([2.5, 0]), color=MINK, fill=0.15))
-        small[4].scale(2.0, about_point=small[4].get_center())
-        small[4].move_to(p3(cs + np.array([2.6, 0])))
+        cs = np.array([3.0, -0.6])
+        small = VGroup(poly(cs + 0.3 * sc * TRI + np.array([-2.5, 0]), color=MINK, fill=0.3),
+                       M(r"\oplus", size=40).move_to(p3(cs + np.array([-1.75, 0]))),
+                       poly(cs + 0.4 * sc * TRI + np.array([-0.8, 0]), color=MINK, fill=0.3),
+                       M("=", size=40).move_to(p3(cs + np.array([0.4, 0]))),
+                       poly(cs + 0.7 * sc * TRI + np.array([2.0, 0]), color=MINK, fill=0.15))
         self.hold(3.0)
         st_ = T("a triangle is a sum only of smaller triangles of its shape", size=22, color=MINK)
         st_.next_to(small, DOWN, buff=0.5)
+        if st_.get_right()[0] > 6.9:
+            st_.shift((st_.get_right()[0] - 6.9) * LEFT)
         self.play(FadeOut(VGroup(tab, sm, fail)), run_time=0.5)
         self.play(FadeIn(small), FadeIn(st_), run_time=0.8)
         self.sync()

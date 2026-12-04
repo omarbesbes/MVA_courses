@@ -609,12 +609,12 @@ class S04_Dictionary(RScene):
             else:
                 m[12:, :] = 1
             m = m * (0.75 + 0.25 * np.random.default_rng(len(kind)).random((16, 16)))
-            img = heat_image(m, height=1.8, cmap="fire")
+            img = heat_image(m, height=1.5, cmap="fire")
             return Group(img, SurroundingRectangle(img, buff=0, color=DIM, stroke_width=1.5))
 
         maps = Group(*[Group(atom_map(k), T(k, size=22, color=MUTED)).arrange(DOWN, buff=0.15)
-                       for k in ("left", "right", "bottom")]).arrange(RIGHT, buff=0.4)
-        maps.move_to(4.0 * LEFT + 0.2 * DOWN)
+                       for k in ("left", "right", "bottom")]).arrange(RIGHT, buff=0.3)
+        maps.move_to(4.0 * LEFT + 0.1 * UP)
         mt = T("dense atoms: fire on about\na quarter of all tokens", size=22, color=INK).next_to(maps, DOWN, buff=0.35)
         self.say("dic_odd")
         self.play(FadeIn(at), run_time=0.5)
@@ -645,7 +645,7 @@ class S04_Dictionary(RScene):
         self.play(FadeIn(bc), run_time=1.0)
         self.play(FadeIn(ps), FadeIn(bt), run_time=0.7)
         self.sync()
-        geo = T("→ we need a little geometry", size=32, color=ACC, weight=BOLD).to_edge(DOWN, buff=0.6)
+        geo = T("→ we need a little geometry", size=32, color=ACC, weight=BOLD).to_edge(DOWN, buff=0.25)
         self.say("dic_bridge")
         self.play(FadeIn(geo), Indicate(ps, color=ACC), run_time=1.0)
         self.end()
