@@ -77,6 +77,7 @@ class S00_Intro(RScene):
             T("T. Fel, B. Wang et al.  ·  ICLR 2026", size=24, color=MUTED),
         ).arrange(DOWN, buff=0.22)
         box = card(paper, color=MINK, buff=0.4)
+        VGroup(paper, box).move_to(0.55 * UP)   # room below for the pipeline and the MRH line
         self.say("intro_paper")
         self.play(FadeIn(paper, shift=0.15 * UP), Create(box), run_time=1.0)
         self.sync()
@@ -312,9 +313,10 @@ class S02_Model(RScene):
         row = boxes
         stack = VGroup()
         for i in range(12):
-            r = RoundedRectangle(width=1.0, height=0.34, corner_radius=0.06, color=MUTED, fill_opacity=0.1)
+            r = RoundedRectangle(width=1.0, height=0.24, corner_radius=0.05, color=MUTED, fill_opacity=0.1)
             stack.add(r)
-        stack.arrange(UP, buff=0.07).next_to(row, DOWN, buff=0.4).shift(3.2 * LEFT)
+        # whole stack, zoom and the two update rules must fit under the token row
+        stack.arrange(UP, buff=0.05).next_to(row, DOWN, buff=0.4).set_x(-3.4)
         blab = T("12 blocks", size=24, color=MUTED).next_to(stack, LEFT, buff=0.3)
         # zoom of one block: attention + MLP
         att = RoundedRectangle(width=3.0, height=1.0, corner_radius=0.12, color=MINK, fill_opacity=0.12)
@@ -322,7 +324,7 @@ class S02_Model(RScene):
         mlp = RoundedRectangle(width=3.0, height=1.0, corner_radius=0.12, color=TILE_B, fill_opacity=0.12)
         mlp_t = T("MLP", size=26, color=TILE_B, weight=BOLD).move_to(mlp)
         inside = VGroup(VGroup(att, att_t), VGroup(mlp, mlp_t)).arrange(DOWN, buff=0.5)
-        inside.next_to(stack, RIGHT, buff=1.6)
+        inside.next_to(stack, RIGHT, buff=1.0)
         zoom = DashedLine(stack[0].get_right(), inside.get_left(), color=DIM)
         att_note = T("tokens exchange information", size=20, color=MUTED).next_to(att, DOWN, buff=0.08)
         mlp_note = T("each token on its own", size=20, color=MUTED).next_to(mlp, DOWN, buff=0.08)
@@ -340,9 +342,8 @@ class S02_Model(RScene):
 
         res = M(r"x \;\leftarrow\; x + \mathrm{attention}(x)", size=36)
         res2 = M(r"x \;\leftarrow\; x + \mathrm{MLP}(x)", size=36)
-        rr = VGroup(res, res2).arrange(DOWN, buff=0.3, aligned_edge=LEFT).next_to(inside, DOWN, buff=0.5)
-        rr.align_to(inside, LEFT)
-        rlab = T("residual stream: a running sum", size=26, color=ACC).next_to(rr, DOWN, buff=0.3).align_to(rr, LEFT)
+        rr = VGroup(res, res2).arrange(DOWN, buff=0.3, aligned_edge=LEFT).next_to(inside, RIGHT, buff=0.7)
+        rlab = T("residual stream:\na running sum", size=26, color=ACC).next_to(rr, DOWN, buff=0.4).align_to(rr, LEFT)
         self.say("mod_residual")
         self.play(Write(res), run_time=1.0)
         self.play(Write(res2), run_time=1.0)
@@ -394,9 +395,15 @@ class S02_Model(RScene):
 class S03_Linear(RScene):
     def construct(self):
         head = self.section("1", "The linear representation hypothesis")
+        lq = VGroup(T("how is a concept written in 768 numbers?", size=34),
+                    T("the most popular answer: the linear representation hypothesis", size=28, color=ACC))
+        lq.arrange(DOWN, buff=0.45)
         self.say("lin_question")
-        self.play(FadeIn(head), run_time=0.8)
+        self.play(FadeIn(head), FadeIn(lq[0]), run_time=0.8)
+        self.hold(2.2)
+        self.play(FadeIn(lq[1]), run_time=0.6)
         self.sync()
+        self.play(FadeOut(lq), run_time=0.4)
 
         o = np.array([-3.5, -1.8, 0])
         dirs = {"fur": (np.array([0.94, 0.34]), LIN), "ear": (np.array([0.17, 0.98]), TILE_B),
@@ -440,14 +447,14 @@ class S03_Linear(RScene):
         self.sync()
 
         self.play(FadeOut(VGroup(arrows, labels, s1, s2, tokd, tokl, bars, btitle)), VGroup(f, notes).animate
-                  .move_to(2.0 * UP), run_time=0.8)
+                  .move_to(1.5 * UP), run_time=0.8)
         n = 40
         rng = np.random.default_rng(4)
         active = {5: 0.9, 17: 0.5, 31: 0.75}
         cells = VGroup(*[Square(0.27, stroke_color=DIM, stroke_width=1,
                                 fill_color=ACC if i in active else BG,
                                 fill_opacity=active.get(i, 0.0)) for i in range(n)]).arrange(RIGHT, buff=0.03)
-        cells.move_to(0.3 * DOWN)
+        cells.move_to(0.9 * DOWN)
         clab = T("the code of one token: most entries are zero", size=24, color=MUTED).next_to(cells, DOWN, buff=0.3)
         sp = T("sparsity", size=32, color=ACC, weight=BOLD).next_to(clab, DOWN, buff=0.35)
         self.say("lin_sparse")
@@ -769,7 +776,7 @@ class S05_Convex(RScene):
         self.play(FadeIn(dots), run_time=0.7)
         self.play(Create(band), run_time=0.8)
         self.play(Transform(band, hull), run_time=1.8)
-        ht = T("convex hull", size=30, color=ACC, weight=BOLD).to_edge(RIGHT, buff=1.2).shift(1.2 * UP)
+        ht = T("convex hull", size=30, color=ACC, weight=BOLD).move_to(np.array([2.4, 1.2, 0]), aligned_edge=LEFT)
         self.play(FadeIn(ht), run_time=0.5)
         self.sync()
 
@@ -884,7 +891,9 @@ class S06_Minkowski(RScene):
                 q = p + e
                 if any(np.allclose(q, c) for c in corners):
                     edges.add(Line(p, q, color=ACC, stroke_width=2.5))
-        zt = T("three segments  →  a box\n(slanted if they are)\na sum of segments: a zonotope", size=28).next_to(edges, RIGHT, buff=1.0)
+        zt = para(["three segments  →  a box", "(slanted if they are)", "a sum of segments: a zonotope"], size=28)
+        zt[1].set_color(MUTED)
+        zt.next_to(edges, RIGHT, buff=1.0)
         self.say("mk_zono")
         self.play(Create(segs), run_time=1.0)
         self.play(Create(edges), run_time=1.6)

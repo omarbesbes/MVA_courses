@@ -84,8 +84,8 @@ class S08_MRH(RScene):
         x_pt = O + 0.42 * p1 + 0.42 * p2
         a2 = arrow_vec(p3(O + 0.42 * p1), p3(x_pt), color=TILE_B, sw=4)
         xd = Dot(p3(x_pt), color=WHITE, radius=0.11)
-        xl = M(r"x = p_1 + p_2", size=34).next_to(xd, DOWN, buff=0.25)
-        note = T("(arrows drawn at reduced scale)", size=18, color=DIM).next_to(xl, DOWN, buff=0.1)
+        xl = M(r"x = p_1 + p_2", size=34).next_to(xd, RIGHT, buff=0.25)   # right: the arrows arrive from below
+        note = T("(arrows drawn at reduced scale)", size=18, color=DIM).next_to(xl, DOWN, buff=0.1, aligned_edge=LEFT)
         self.play(GrowArrow(a1), run_time=0.8)
         self.play(GrowArrow(a2), run_time=0.8)
         self.play(FadeIn(xd, scale=1.5), FadeIn(xl), FadeIn(note), run_time=0.6)
@@ -191,9 +191,15 @@ class S08_MRH(RScene):
 class S09_PaperArgs(RScene):
     def construct(self):
         head = self.section("3", "The paper's argument: attention")
+        wq = VGroup(T("why would a network compute such a thing?", size=34),
+                    T("the paper's answer: attention", size=28, color=ACC)).arrange(DOWN, buff=0.45)
         self.say("pa_why")
         self.play(FadeIn(head), run_time=0.7)
+        self.play(FadeIn(wq[0]), run_time=0.6)
+        self.hold(1.6)
+        self.play(FadeIn(wq[1]), run_time=0.6)
         self.sync()
+        self.play(FadeOut(wq), run_time=0.4)
 
         n = 5
         toks = VGroup(*[RoundedRectangle(width=1.0, height=0.6, corner_radius=0.08, color=MINK, fill_opacity=0.15)
@@ -261,7 +267,8 @@ class S09_PaperArgs(RScene):
 
         out = always_redraw(lambda: Dot(p3(cur_alpha() @ V), color=ACC, radius=0.12))
         f = M(r"\text{output} = \sum_j \alpha_j\, v_j", size=40).to_edge(RIGHT, buff=1.0).shift(1.2 * UP)
-        f2 = T("always inside the convex hull of the values", size=26, color=ACC).next_to(f, DOWN, buff=0.35)
+        f2 = T("always inside the convex hull\nof the values", size=26, color=ACC).next_to(f, DOWN, buff=0.35)
+        f2.to_edge(RIGHT, buff=0.5)
         self.say("pa_avg")
         self.play(FadeIn(vd), FadeIn(vl), run_time=0.7)
         self.play(Write(f), run_time=1.0)

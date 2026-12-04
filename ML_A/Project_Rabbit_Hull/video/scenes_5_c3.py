@@ -108,11 +108,11 @@ class S18_Chords(RScene):
         # rho vs dimension
         self.play(FadeOut(Group(img, ch2, mid2, low, rho)), run_time=0.6)
         dims = T1["config"]["dims"]
-        ax = Axes(x_range=[np.log10(2), 2.0, 1], y_range=[0, 0.55, 0.1], x_length=7.4, y_length=4.4, tips=False,
+        ax = Axes(x_range=[np.log10(2), 2.0, 1], y_range=[0, 0.55, 0.1], x_length=6.8, y_length=4.4, tips=False,
                   axis_config={"color": MUTED, "include_ticks": False},
                   y_axis_config={"include_numbers": True, "font_size": 22, "include_ticks": True,
                                  "numbers_to_include": [0, 0.1, 0.2, 0.3, 0.4, 0.5]})
-        ax.move_to(np.array([-1.7, -0.5, 0]))
+        ax.move_to(np.array([-2.1, -0.5, 0]))
         xt = VGroup(*[T(str(d), size=20, color=MUTED).next_to(ax.c2p(np.log10(d), 0), DOWN, buff=0.15) for d in dims])
         xl = T("dimension", size=22, color=MUTED).next_to(ax.x_axis, DOWN, buff=0.55)
         yl = M(r"\rho", size=36, color=ACC).next_to(ax.y_axis, UP, buff=0.15)
@@ -253,7 +253,7 @@ class S19_Sandwich(RScene):
         yl = T("error per coordinate", size=22, color=MUTED).next_to(ax.y_axis, UP, buff=0.2).shift(0.8 * RIGHT)
         aac = curve(ax, xs, aa, MINK, sw=5)
         sae = DashedLine(ax.c2p(np.log10(2), 0.227), ax.c2p(np.log10(50), 0.227), color=LIN, stroke_width=3)
-        sael = T("autoencoder: 0.227", size=22, color=LIN).next_to(ax.c2p(np.log10(2.1), 0.227), UR, buff=0.08)
+        sael = T("autoencoder: 0.227", size=22, color=LIN).next_to(ax.c2p(np.log10(50), 0.227), UL, buff=0.08)
         aal = T("archetypal analysis", size=22, color=MINK).next_to(ax.c2p(np.log10(3), aa[1]), UR, buff=0.1)
         self.say("sw_intro")
         self.play(FadeIn(head), Create(ax), FadeIn(xt), FadeIn(xl), FadeIn(yl), run_time=1.0)
@@ -342,7 +342,7 @@ class S19_Sandwich(RScene):
         pcc = curve(ax, xs, pca, C_GAUSS, sw=4)
         kmc = curve(ax, xs, km, TILE_C, sw=4)
         sae = DashedLine(ax.c2p(np.log10(2), 0.227), ax.c2p(np.log10(50), 0.227), color=LIN, stroke_width=3)
-        sael = T("autoencoder: 0.227", size=22, color=LIN).next_to(ax.c2p(np.log10(2.1), 0.227), UR, buff=0.08)
+        sael = T("autoencoder: 0.227", size=22, color=LIN).next_to(ax.c2p(np.log10(50), 0.227), UL, buff=0.08)
         k10 = np.log10(10)
         marks = VGroup(Dot(ax.c2p(k10, km[3]), color=TILE_C, radius=0.08), Dot(ax.c2p(k10, aa[3]), color=MINK, radius=0.08),
                        Dot(ax.c2p(k10, pca[3]), color=C_GAUSS, radius=0.08))
@@ -394,7 +394,8 @@ class S19_Sandwich(RScene):
         g10 = T2["g"][:, 3].mean(axis=1)  # sets: polytope, gauss, sum ; K=10
         cal = VGroup(marker(g10[0], C_PLANT, f"polytope, 10 vertices: {g10[0]:.2f}"),
                      marker(g10[1], C_GAUSS, f"Gaussian, same moments: {g10[1]:.2f}"))
-        cal[1][1].shift(0.6 * RIGHT)
+        cal[0][1].align_to(cal[0][0], RIGHT).shift(0.25 * RIGHT)   # labels apart: 0.19 and 0.49 are close
+        cal[1][1].align_to(cal[1][0], LEFT).shift(0.25 * LEFT)
         ct = T("calibration: 256 points in 50 dimensions", size=22, color=MUTED).next_to(nl, UP, buff=1.0)
         self.say("sw_calib")
         self.play(FadeOut(Group(rt_, gf)), run_time=0.5)

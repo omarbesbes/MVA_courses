@@ -125,7 +125,7 @@ class S15_Attention(RScene):
         q = Rectangle(width=0.3, height=1.0, color=LIN, fill_opacity=0.3)
         sc = Rectangle(width=0.3, height=3.4, color=ACC, fill_opacity=0.25)
         eq_ = M("=", size=48)
-        prod = VGroup(sc, eq_, K, q).arrange(RIGHT, buff=0.6).move_to(np.array([-3.4, -1.0, 0]))
+        prod = VGroup(sc, eq_, K, q).arrange(RIGHT, buff=0.6).move_to(np.array([-3.4, -0.7, 0]))
         kl = M(r"K:\ 261 \times 64", size=30, color=MINK).next_to(K, DOWN, buff=0.2)
         ql = M(r"q:\ 64", size=30, color=LIN).next_to(q, DOWN, buff=0.2)
         sl = T("261 scores", size=24, color=ACC).next_to(sc, DOWN, buff=0.2)
@@ -155,7 +155,7 @@ class S15_Attention(RScene):
         self.sync()
 
         one = T("one query per token  →  only 261 points of each polytope per image", size=26, color=ACC)
-        one.to_edge(DOWN, buff=0.4)
+        one.to_edge(DOWN, buff=0.3)
         self.say("at_one")
         self.play(FadeIn(one), run_time=0.7)
         self.sync()
@@ -323,7 +323,7 @@ class S16_Residual(RScene):
         self.play(FadeIn(big), run_time=0.6)
         self.sync()
 
-        cav = tag("an accounting, not a causal claim", color=MUTED).to_edge(RIGHT, buff=0.4).shift(2.1 * UP)
+        cav = tag("an accounting, not a causal claim", color=MUTED).to_edge(RIGHT, buff=0.4).set_y(0.15)
         self.say("rs_caveat")
         self.play(FadeIn(cav), run_time=0.6)
         self.sync()

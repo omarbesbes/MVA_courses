@@ -370,7 +370,7 @@ class S22_Position(RScene):
         mean = F.mean((0, 1))
         rows = F.mean(1) - mean
         cols = F.mean(0) - mean
-        cr, cc = np.array([-5.0, 0.2]), np.array([-1.6, 0.2])
+        cr, cc = np.array([-5.0, 0.2]), np.array([-1.9, 0.2])
         rdots = VGroup(*[Dot(p3(cr + scl * r), radius=0.06, color=LIN) for r in rows])
         cdots = VGroup(*[Dot(p3(cc + scl * c), radius=0.06, color=TILE_B) for c in cols])
         rline = VMobject(color=LIN, stroke_width=3).set_points_smoothly([p3(cr + scl * r) for r in rows])
@@ -382,7 +382,7 @@ class S22_Position(RScene):
                       size=22, color=LIN),
                     T(f"columns: {cols_s['var_share_pc1']:.0%} and {cols_s['var_share_pc1_2']:.0%}", size=22,
                       color=TILE_B),
-                    T("each summand: an arc, ordered by the index", size=24, color=ACC))
+                    T("each summand: an arc,\nordered by the index", size=24, color=ACC))
         at.arrange(DOWN, buff=0.25, aligned_edge=LEFT).to_edge(RIGHT, buff=0.4).shift(0.6 * UP)
         self.say("po_arcs")
         self.play(LaggedStart(*[FadeIn(d, scale=1.5) for d in rdots], lag_ratio=0.05), FadeIn(rl), run_time=1.0)
