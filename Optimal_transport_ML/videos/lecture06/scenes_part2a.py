@@ -121,7 +121,7 @@ class S15_Intro2(P2):
         arrows = VGroup(*[Arrow(p, p + 0.45 * field(p), buff=0, color=FLOW, stroke_width=3,
                                 max_tip_length_to_length_ratio=0.3).set_opacity(0.55) for p in grid])
 
-        def path_of(p0, n=240):
+        def path_of(p0, n=330):
             pts, p = [p0], np.array(p0, float)
             while len(pts) < n and p[0] < R - 0.25:
                 p = p + 0.025 * field(p)
@@ -129,7 +129,7 @@ class S15_Intro2(P2):
             while len(pts) < n:
                 pts.append(pts[-1].copy())
             return np.array(pts)
-        paths = [path_of(np.array([L + 0.25, y, 0.0])) for y in np.linspace(B + 0.75, Tp - 0.75, 5)]
+        paths = [path_of(np.array([L + 0.25, y, 0.0])) for y in np.linspace(B + 1.3, Tp - 0.45, 5)]
         assert all(B + 0.1 < P[:, 1].min() and P[:, 1].max() < Tp - 0.1 for P in paths)
         tt = ValueTracker(0)
         dots = VGroup(*[always_redraw(lambda P=P: Dot(P[int(tt.get_value())], radius=0.08, color=INK)) for P in paths])
