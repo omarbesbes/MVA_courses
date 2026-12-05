@@ -610,7 +610,7 @@ class S04_Velocity(RScene):
         trails = VGroup(*[always_redraw(lambda P=P: VMobject(stroke_color=INK, stroke_width=2.5)
                                         .set_points_as_corners(P[:max(int(tt.get_value()), 1) + 1]))
                           for P in paths])
-        eq = boxed(M(r"\frac{d}{dt}\,x(t) = v_t\big(x(t)\big)", size=40), color=DIM, buff=0.2)
+        eq = boxed(M(r"\dot x(t) = \frac{d}{dt}\,x(t) = v_t\big(x(t)\big)", size=40), color=DIM, buff=0.2)
         eq[0].set_fill(BG, opacity=0.9)
         eq.to_corner(UR, buff=0.4)
         self.say("vel_follow")
@@ -815,8 +815,8 @@ class S05_Continuity(RScene):
                        fill_color=FLOW, fill_opacity=0.45)
         ain = Arrow(B.p(0.0, 0.06), B.p(1.0, 0.06), buff=0, color=INK, stroke_width=5)
         aout = Arrow(B.p(3.0, 0.06), B.p(4.0, 0.06), buff=0, color=INK, stroke_width=5)
-        lin = T("flux in at a", size=24).next_to(ain, UP, buff=0.1)
-        lout = T("flux out at b", size=24).next_to(aout, UP, buff=0.1)
+        lin = T("in", size=26).next_to(ain, UP, buff=0.1)
+        lout = T("out", size=26).next_to(aout, UP, buff=0.1).align_to(aout, LEFT).shift(0.1 * RIGHT)
         la, lb = M("a", size=32).next_to(B.p(1, 0), DOWN, buff=0.45), M("b", size=32).next_to(B.p(3, 0), DOWN, buff=0.45)
         RX = 5.0
         bal = M(r"\frac{d}{dt}\,\text{mass} = \text{in}(a) - \text{out}(b)", size=34).move_to([RX, 1.6, 0])
@@ -830,9 +830,9 @@ class S05_Continuity(RScene):
         self.play(FadeIn(bal), run_time=0.6)
         self.sync()
 
-        n_in = VGroup(T(f"{D['mb_rho_a']:.2f} × {D['mb_v_a']:.2f} = {D['mb_flux_in']:.2f}", size=26)
+        n_in = VGroup(T(f"{D['mb_rho_a']:.3f} × {D['mb_v_a']:.2f} = {D['mb_flux_in']:.2f}", size=26)
                       ).move_to([RX, 0.5, 0])
-        n_out = T(f"{D['mb_rho_b']:.2f} × {D['mb_v_b']:.2f} = {D['mb_flux_out']:.2f}", size=26).move_to([RX, -0.1, 0])
+        n_out = T(f"{D['mb_rho_b']:.3f} × {D['mb_v_b']:.2f} = {D['mb_flux_out']:.2f}", size=26).move_to([RX, -0.1, 0])
         n_rate = T(f"rate {D['mb_flux_in']:.2f} − {D['mb_flux_out']:.2f} = {D['mb_dmass']:.2f}", size=26,
                    color=ACC).move_to([RX, -0.9, 0])
         fit(n_rate, 3.6)
@@ -1590,20 +1590,26 @@ class S10_Paths(RScene):
 
         box = boxed(VGroup(M(r"W_2^2 = \text{least action}", size=40, color=ACC),
                            T("reached by straight lines at constant speed", size=28, color=OPT),
-                           T("constant speed: action = length²; otherwise more", size=28),
+                           M(r"\text{length} = \int_0^1 \sqrt{\text{energy}}\;dt", size=36),
+                           T("replayed at a constant pace:  action = length² ≥ W₂²", size=28),
                            T("so McCann's interpolation is the shortest path", size=28, color=OPT))
                     .arrange(DOWN, buff=0.28), color=ACC, buff=0.35)
         fit(box, 12.5)
         self.say("gp_recap")
+        t0, dd = self.renderer.time, self.dur("gp_recap")
+        def until(frac):  # hold until this fraction of the clip
+            self.hold(max(t0 + frac * dd - self.renderer.time, 0.0))
         bell.clear_updaters()
         self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
         self.play(FadeIn(box[0]), FadeIn(box[1][0]), run_time=0.7)
-        self.hold(2.5)
+        until(0.12)
         self.play(FadeIn(box[1][1]), run_time=0.5)
-        self.hold(max(self.remaining() - 4.5, 0.3))
-        self.play(FadeIn(box[1][2]), run_time=0.5)
-        self.hold(2.5)
-        self.play(FadeIn(box[1][3]), run_time=0.5)
+        until(0.30)
+        self.play(FadeIn(box[1][2]), run_time=0.6)
+        until(0.52)
+        self.play(FadeIn(box[1][3]), run_time=0.6)
+        until(0.80)
+        self.play(FadeIn(box[1][4]), run_time=0.5)
         self.end()
 
 
@@ -1777,11 +1783,11 @@ class S12_Solver(RScene):
         self.play(FadeIn(xl), FadeIn(tl), run_time=0.5)
         self.sync()
 
-        rho_d = VGroup(*[Dot(G.p(i + 0.5, j + 0.5), color=SRC, radius=0.07) for i in range(nx) for j in range(nt)])
+        rho_d = VGroup(*[Dot(G.p(i + 0.5, j + 0.5), color=INK, radius=0.07) for i in range(nx) for j in range(nt)])
         m_t = VGroup(*[Line(G.p(i, j + 0.5) + 0.12 * UP, G.p(i, j + 0.5) + 0.12 * DOWN, color=FLOW, stroke_width=5)
                        for i in range(nx + 1) for j in range(nt)])
         RX = 3.6
-        leg = VGroup(VGroup(Dot(color=SRC, radius=0.08), T("density ρ: cell centres", size=26)).arrange(RIGHT, buff=0.2),
+        leg = VGroup(VGroup(Dot(color=INK, radius=0.08), T("density ρ: cell centres", size=26)).arrange(RIGHT, buff=0.2),
                      VGroup(Line(0.15 * UP, 0.15 * DOWN, color=FLOW, stroke_width=5),
                             T("momentum m: walls", size=26)).arrange(RIGHT, buff=0.2)).arrange(DOWN, buff=0.3, aligned_edge=LEFT)
         leg.move_to([RX, 1.8, 0])

@@ -98,9 +98,9 @@ SCENES = [
     }),
     ("S03_McCann", {
         "mc_question": "So far, we know where each particle ends up. What happens in between?",
-        "mc_def": "Lecture 3 gave one answer. Let each particle travel in a straight line from x to T of x, at "
-                  "constant velocity, during the time from 0 to 1. At time t, it has covered the fraction t of "
-                  "the way.",
+        "mc_def": "Lecture 3 gave one answer. Let each particle travel in a straight line from x to its optimal "
+                  "target, T of x, at constant velocity, during the time from 0 to 1. At time t, it has covered "
+                  "the fraction t of the way.",
         "mc_time": "At time 0 the particle is at x. At time 1, at T of x. At time one half, exactly halfway.",
         "mc_gauss": "In the running example, the particle that starts at x has, at time t, done the fraction t of"
                     " its trip, 4 plus x. So it is at 4 t, plus x times the quantity 1 plus t. The bell keeps its"
@@ -111,8 +111,8 @@ SCENES = [
                       "another. We will see what it costs to produce this with moving particles.",
         "mc_geodesic": "Lecture 3 showed that McCann's interpolation is the shortest path between the two "
                        "distributions, when distances between distributions are measured by W two: its length is "
-                       "W two itself. The mixture is longer. This lecture finds a deeper reason, through motion "
-                       "and energy.",
+                       "W two itself. Chapter 3 will say exactly what length means here. The mixture is longer. "
+                       "This lecture finds a deeper reason, through motion and energy.",
         "mc_recap": "Chapter 1 in short: a distribution is mass of total 1; a map moves it; W two squared is the "
                     "least average squared distance; and McCann's interpolation moves every particle straight "
                     "to its optimal target.",
@@ -123,8 +123,9 @@ SCENES = [
         "vel_field": "A velocity field gives an arrow at every place and every time. The arrow at place x and "
                      "time t, written v t of x, says how fast, and in which direction, the mass there moves at "
                      "that moment.",
-        "vel_follow": "A particle simply follows the arrows. At every instant, the rate of change of its "
-                      "position equals the arrow at its current place and time.",
+        "vel_follow": "A particle simply follows the arrows. At every instant, the rate of change of its position"
+                      " equals the arrow at its current place and time. On screen, a dot over a letter marks its "
+                      "rate of change in time.",
         "vel_ode": "This is a differential equation. Once the starting point is chosen, it fixes the whole "
                    "trajectory, like a leaf carried by a river. Following the field from every starting point "
                    "is called the flow of the field.",
@@ -235,8 +236,8 @@ SCENES = [
                       "2. The difference is the average squared distance to the average, which is never "
                       "negative. So equality holds only when all the values are equal.",
         "one_apply": "Apply it to the velocity over time. Over one unit of time, the integral is the time "
-                     "average. The average velocity is y minus x, the distance covered. So the action is at "
-                     "least the squared distance from x to y.",
+                     "average. The average velocity is y minus x, the displacement from x to y. So the action is "
+                     "at least the squared distance from x to y.",
         "one_equal": "Equality holds only for a constant velocity: a straight line, at constant speed. That is "
                      "the cheapest trip, and it costs exactly the squared distance.",
     }),
@@ -278,7 +279,7 @@ SCENES = [
         "gp_particle": "On a line, particles keep their order, so each one keeps its place in the bell: the "
                        "particle that starts z widths from the centre stays z widths from the centre, at mu plus "
                        "sigma times z. Its velocity is the rate of change of mu, plus the rate of change of "
-                       "sigma, times z. On screen, a dot over a letter marks its rate of change in time.",
+                       "sigma, times z.",
         "gp_energy": "Average the squared velocity over the particles. Since z is drawn from the standard "
                      "Gaussian, its average is 0, and the average of its square is 1. So the energy is the square"
                      " of the rate of change of mu, plus the square of the rate of change of sigma.",
@@ -304,9 +305,10 @@ SCENES = [
                       "zero has almost nothing. Bringing it there in time needs huge velocities.",
         "gp_recap": "Chapter 3 in short: W two squared is the least action, reached by straight lines at constant"
                     " speed, along the optimal map. Now define the length of a motion by adding up, over time, "
-                    "the square root of its energy. By the square-of-average rule, the action is at least the "
-                    "length squared, with equality at constant speed. So no motion is shorter than W two, and "
-                    "McCann's interpolation reaches it: that is why it is the shortest path.",
+                    "the square root of its energy. Replay any motion through the same densities, at a constant "
+                    "pace: its length does not change, and its action becomes exactly its length squared. That "
+                    "action is at least W two squared, so no motion is shorter than W two, and McCann's "
+                    "interpolation reaches it: that is why it is the shortest path.",
     }),
     # ------------------------------------------------------------------ chapter 4: computing it
     ("S11_Convex", {
@@ -315,9 +317,10 @@ SCENES = [
         "cvx_bowl": "Optimisation is easiest when the problem is convex: a bowl-shaped function, without false "
                     "minima. Precisely: the segment between two points of the graph never goes below the graph.",
         "cvx_fail": "In the unknowns density and velocity, the problem is not convex. The energy averages v "
-                    "squared over the distribution: it adds up, over all places, the density times v squared. At "
-                    "one place and time, that is rho times v squared. At density 2 and velocity 0, it is 0. At "
-                    "density 0 and velocity 2, it is 0. But halfway, at 1 and 1, it is 1: above the segment.",
+                    "squared over the distribution: it adds up, over all places, the density times the square of "
+                    "v. At one place and time, that is rho times the square of v. At density 2 and velocity 0, it"
+                    " is 0. At density 0 and velocity 2, it is 0. But halfway, at 1 and 1, it is 1: above the "
+                    "segment.",
         "cvx_fail2": "The constraint is a problem too: the continuity equation multiplies the unknown rho by the "
                      "unknown v, and that is not linear.",
         "cvx_momentum": "The fix, due to Benamou and Brenier: use as unknown the momentum, m equals rho times v. "
@@ -325,10 +328,10 @@ SCENES = [
                         "velocity.",
         "cvx_linear": "The continuity equation becomes: partial t of rho, plus the divergence of m, equals 0. "
                       "This constraint is linear, and linear constraints keep a problem convex.",
-        "cvx_energy": "And the energy, rho times v squared, becomes m squared over rho. This is convex. Why? For "
-                      "each number k, the expression 2 k m, minus k squared times rho, is a flat plane over the "
-                      "unknowns. At each point, m squared over rho is the largest of these planes. And the upper "
-                      "edge of a family of planes is always a bowl.",
+        "cvx_energy": "And the energy, rho times the square of v, becomes m squared over rho. This is convex. "
+                      "Why? For each number k, the expression 2 k m, minus k squared times rho, is a flat plane "
+                      "over the unknowns. At each point, m squared over rho is the largest of these planes. And "
+                      "the upper edge of a family of planes is always a bowl.",
         "cvx_check": "A check with numbers. At density 1 and momentum 2, m squared over rho is 4. At density 3 "
                      "and momentum 0, it is 0. Halfway, at 2 and 1, it is one half: below the average of 4 and "
                      "0, which is 2.",
@@ -379,16 +382,17 @@ SCENES = [
         "dual_thm": "The course book proves that the best prices close the gap: the largest gain is exactly "
                     "W two squared. And the optimal velocity is half the gradient of the price. Once more, a "
                     "gradient.",
-        "dual_example": "On the running example, an optimal price can be written down exactly: x plus 4, squared,"
-                        " divided by 1 plus t, minus 16. Half its gradient is x plus 4, over 1 plus t: exactly "
-                        "McCann's velocity. The average final price is 18, the average starting price is 1, so "
-                        "the gain is 17: W two squared again.",
-        "dual_kanto": "In Lecture 4, W two squared was the largest total of two prices, f at the start plus g at "
-                      "the end, under the rule: f of x, plus g of y, is at most the squared distance from x to y."
-                      " The best such prices are the Kantorovich potentials. Take for g the price at time 1, and "
-                      "for f minus the price at time 0, since the gain subtracts the starting price. A straight "
-                      "trip from x to y shows that they obey the rule; and for the best prices, they are exactly "
-                      "Kantorovich potentials. Static and dynamic transport meet once more.",
+        "dual_example": "On the running example, an optimal price can be written down exactly: the square of the "
+                        "quantity x plus 4, divided by the quantity 1 plus t, then minus 16. Half its gradient is"
+                        " x plus 4, divided by 1 plus t: exactly McCann's velocity. The average final price is "
+                        "18, the average starting price is 1, so the gain is 17: W two squared again.",
+        "dual_kanto": "In Lecture 4, W two squared was the largest total of two averages: the average of a price "
+                      "f under alpha zero, plus the average of a price g under alpha one, under the rule: f of x,"
+                      " plus g of y, is at most the squared distance from x to y. The best such prices are the "
+                      "Kantorovich potentials. Take for g the price at time 1, and for f minus the price at time "
+                      "0, since the gain subtracts the starting price. A straight trip from x to y shows that "
+                      "they obey the rule; and for the best prices, they are exactly Kantorovich potentials. "
+                      "Static and dynamic transport meet once more.",
     }),
     ("S14_Recap1", {
         "rec1_a": "Let's recap part 1. A distribution in motion has two descriptions: particles following a "
@@ -510,15 +514,15 @@ SCENES = [
     ("S20_TwoAtoms", {
         "ta_setup": "A worked example on a line. The noise is the standard Gaussian. The data are two points, "
                     "minus 1 and plus 1, each with probability one half.",
-        "ta_given": "If X one is plus 1, then X t is t, plus the noise times 1 minus t: a bell centred at t, "
-                    "with width 1 minus t. If X one is minus 1, the bell is centred at minus t.",
+        "ta_given": "If X one is plus 1, then X t is t, plus the noise times the quantity 1 minus t: a bell "
+                    "centred at t, with width 1 minus t. If X one is minus 1, the bell is centred at minus t.",
         "ta_bayes": "Seeing the point at x, how likely is plus 1? The two points are equally likely, so Bayes' "
                     "rule says: compare the heights of the two bells at x. The chance of plus 1 is the height of "
                     "its bell, divided by the sum of the two heights.",
         "ta_tanh": "The expected destination is then: plus 1 times that chance, plus minus 1 times the other "
-                   "chance. It is a smooth step from minus 1 to plus 1, a function called the hyperbolic "
-                   "tangent. The field follows from the second form: the expected destination, minus x, "
-                   "divided by 1 minus t.",
+                   "chance. It is a smooth step from minus 1 to plus 1, a function called the hyperbolic tangent,"
+                   " taken here at x times t, divided by the square of the quantity 1 minus t. The field follows "
+                   "from the second form: the expected destination, minus x, divided by 1 minus t.",
         "ta_early": "At time one half and place 0.2, the field is 0.36: a gentle drift. At time 0.9 and place "
                     "0.5, it is 5: the particle has decided, and rushes to plus 1.",
         "ta_t0": "At time 0, the position is pure noise and says nothing about the destination. The expected "
@@ -542,8 +546,8 @@ SCENES = [
                    "called C, the error of the best guess, which does not depend on the network.",
         "tr_floor": "That constant measures how much the segment velocities through each place disagree. It is "
                     "above 0 as soon as segments cross, so that the position at time t does not tell the "
-                    "segment's velocity. So a training loss that stops above 0 is normal: it cannot go lower. We "
-                    "will compute C for our examples in a moment.",
+                    "segment's velocity. So a training loss that stops above 0 is normal: it cannot go lower. "
+                    "Call C the loss floor. We will compute it for our examples in a moment.",
         "tr_sample": "To sample: draw noise, then follow the field in small steps. Each Euler step moves the "
                      "point by the step size, times the velocity.",
         "tr_onestep": "A trap: one single step. At time 0, the field is the data mean, minus x. So one full step "
@@ -590,9 +594,9 @@ SCENES = [
     ("S23_Score", {
         "sc_title": "Chapter 7: diffusion models. They were developed separately, in another language: add noise "
                     "to the data little by little, then learn to remove it.",
-        "sc_noising": "In our convention, X t is t times the data, plus the noise times 1 minus t. Read backwards "
-                      "from time 1, it is the data, shrunk and blurred more and more, until only noise remains "
-                      "at time 0.",
+        "sc_noising": "In our convention, X t is t times the data, plus the noise times the quantity 1 minus t. "
+                      "Read backwards from time 1, it is the data, shrunk and blurred more and more, until only "
+                      "noise remains at time 0.",
         "sc_def": "The key object of diffusion models is the score: the gradient of the logarithm of the density. "
                   "It equals the gradient of the density, divided by the density: an arrow pointing towards "
                   "higher density.",
@@ -612,8 +616,8 @@ SCENES = [
         "tw_example": "An example: clean values minus 1 and plus 1, equally likely, and noise of width one half, "
                       "so sigma squared is one quarter. At y equal to 0.3, the score of the noisy density is "
                       "2.13. So the best guess is 0.3, plus one quarter of 2.13: 0.83.",
-        "tw_check": "And a direct computation with Bayes' rule gives the hyperbolic tangent of 1.2, that is, of "
-                    "0.3 over one quarter: 0.83 as well.",
+        "tw_check": "And a direct computation with Bayes' rule gives the hyperbolic tangent of y over sigma "
+                    "squared: here 0.3 over one quarter, that is, 1.2. Its hyperbolic tangent is 0.83 as well.",
         "tw_why": "Why does it hold? The noisy density is a weighted sum of bells: one bell centred at each "
                   "possible clean value s, weighted by its probability. The slope of the bell centred at s is "
                   "s minus y, over sigma squared, times the bell.",
@@ -674,15 +678,16 @@ SCENES = [
                     "a density, a map that pushes alpha zero onto alpha one is optimal exactly when it is the "
                     "gradient of a convex function, a bowl.",
         "opt_matrix": "The simplest maps of the plane are linear. A linear map is given by four numbers, arranged"
-                      " in a two by two matrix A. It sends a point x to the point A times x: its first coordinate"
-                      " is the first row of A, dot x, and its second coordinate is the second row, dot x. It "
-                      "turns a square grid into a grid of parallelograms.",
+                      " in a two by two matrix, called the matrix A. It sends a point x to the point: the matrix "
+                      "A times x. Its first coordinate is the first row of the matrix, dot x, and its second "
+                      "coordinate is the second row, dot x. It turns a square grid into a grid of parallelograms.",
         "opt_sym": "The matrix is symmetric when its two off-diagonal numbers are equal. A symmetric matrix "
                    "stretches the plane along two perpendicular axes, by two stretch factors, without any twist. "
                    "A matrix that is not symmetric contains a twist: a hidden rotation.",
         "opt_linear": "Brenier's test for a linear map: it is optimal exactly when its matrix is symmetric, with "
-                      "stretch factors that are not negative. Then the map is the gradient of a bowl: half of x "
-                      "dot A x, whose gradient is A x only when A is symmetric.",
+                      "stretch factors that are not negative. Then the map is the gradient of a bowl: half of x, "
+                      "dot the matrix A times x, whose gradient is the matrix A times x only when the matrix is "
+                      "symmetric.",
         "opt_warn": "Careful: we saw that the velocity of a diffusion model is a gradient at every time. That "
                     "does not make the final map a gradient: following gradients one after another need not give "
                     "a gradient. The test must be done on the final map itself.",
@@ -706,8 +711,8 @@ SCENES = [
         "ga_round": "If the start is the standard Gaussian, its ellipse is a circle. Then, the course book "
                     "shows, the flow map is optimal for any Gaussian target. So let us start from a cloud that "
                     "is not round.",
-        "ga_ex": "Our start is twice as wide as it is tall. Our target is an ellipse tilted by 45 degrees, with "
-                 "variances 3 and 1 along its axes.",
+        "ga_ex": "Our start is twice as wide as it is tall: variances 4 across and 1 up. Our target, centred at "
+                 "the same point, is an ellipse tilted by 45 degrees, with variances 3 and 1 along its axes.",
         "ga_field": "With independent pairs, the flow-matching field is linear, and the course book computes its "
                     "flow map exactly.",
         "ga_test": "The verdict: the flow map is optimal exactly when the two ellipses share their axes. "
@@ -800,7 +805,7 @@ SCENES = [
                     "ends, with probabilities. This is entropic optimal transport, solved by Sinkhorn's "
                     "algorithm: the topic of the next lecture.",
         "sb_bridge": "And each pair is joined by a Brownian bridge: a wiggle pinned at both ends. Its variance is"
-                     " largest halfway: epsilon, times t, times 1 minus t.",
+                     " largest halfway: epsilon, times t, times the quantity 1 minus t.",
         "sb_limit": "As epsilon goes to 0, the pairing becomes optimal, and the bridges become straight segments:"
                     " back to McCann's interpolation.",
         "sb_ml": "In machine learning, Schrödinger bridges can connect two data sets directly, for example two "
@@ -815,10 +820,10 @@ SCENES = [
         "mm_bar": "For the barycenter, the cost of a team is its weighted spread around its weighted mean. Take "
                   "the cheapest way to draw teams, and record the weighted mean of each team: the course book "
                   "shows that these means are distributed as the barycenter.",
-        "mm_two": "With two distributions and weights 1 minus t and t, the team cost is t times 1 minus t, times "
-                  "the squared distance between the two points. So the best teams are the optimal pairs, and "
-                  "their weighted means are McCann's points at time t. For the running example at time one "
-                  "half: a Gaussian with mean 2 and width 1.5.",
+        "mm_two": "With two distributions and weights 1 minus t and t, the team cost is t times the quantity 1 "
+                  "minus t, times the squared distance between the two points. So the best teams are the optimal "
+                  "pairs, and their weighted means are McCann's points at time t. For the running example at time"
+                  " one half: a Gaussian with mean 2 and width 1.5.",
         "mm_link": "So the motion of part 1 is also an average: at time t, a weighted barycenter of the start "
                    "and the end.",
     }),

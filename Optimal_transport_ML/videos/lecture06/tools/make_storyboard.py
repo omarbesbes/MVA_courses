@@ -121,7 +121,7 @@ PICTURES = {
     # S04
     "vel_title": "Section header '2 Moving mass'.",
     "vel_field": "A 2-D field of green arrows (smooth, slowly turning).",
-    "vel_follow": "Dots follow the arrows, leaving trails; formula 'x'(t) = v_t(x(t))'.",
+    "vel_follow": "Dots follow the arrows, leaving trails; formula 'x-dot(t) = d/dt x(t) = v_t(x(t))' (the dot notation appears here).",
     "vel_ode": "One leaf-shaped dot from a chosen start; its whole trail drawn.",
     "vel_example": "Space-time diagram of the running example; one purple line from x_0; '4t + (1 + t) x_0'; "
                    "speed '4 + x_0'.",
@@ -138,7 +138,7 @@ PICTURES = {
     "cont_partial": "'partial_t rho' with the curly d highlighted; 'x fixed'.",
     "cont_flux": "A slab of height 0.2 and length 3 sliding across a point in one unit of time: area 0.6.",
     "cont_balance": "Density curve; interval [a, b] shaded; arrows 'flux in' at a and 'flux out' at b.",
-    "cont_numbers": "McCann at t = 1/2, a = 1, b = 3: 'in 0.21 x 3.33 = 0.71' [mb_flux_in], 'out 0.21 x 4.67 = 0.99' [mb_flux_out], 'rate -0.28'; then the direct check 'd/dt mass in [1, 3] = -0.28' [mb_dmass].",
+    "cont_numbers": "McCann at t = 1/2, a = 1, b = 3: 'in 0.213 x 3.33 = 0.71' [mb_flux_in], 'out 0.213 x 4.67 = 0.99' [mb_flux_out], 'rate -0.28'; then the direct check 'd/dt mass in [1, 3] = -0.28' [mb_dmass].",
     "cont_equation": "'partial_t rho + partial_x (rho v) = 0' in a yellow box.",
     "cont_read": "Tag 'density goes up = more in than out'.",
     "cont_2d": "A small square with four flux arrows; 'div(rho v)'; 'partial_t rho + div(rho v) = 0'.",
@@ -168,7 +168,7 @@ PICTURES = {
     "one_action": "Graph speed^2 against t; the area under it shaded: 'action'.",
     "one_trips": "Two graphs: constant 1 (area 1) [trip_const]; 4 then 0 (area 2) [trip_halfstop].",
     "one_jensen": "'(average)^2 <= average of squares'; values 2 and 0: 1 <= 2.",
-    "one_apply": "'action = ∫|x'|^2 >= |∫x'|^2 = |y - x|^2'.",
+    "one_apply": "'∫ velocity^2 dt >= (∫ velocity dt)^2 = |y - x|^2'.",
     "one_equal": "The straight constant-speed trip highlighted in purple; '= |y - x|^2'.",
     # S08
     "bb_action": "Space-time diagram, many particles with green trips; 'action = average over particles'.",
@@ -198,7 +198,7 @@ PICTURES = {
     "gp_clock_why": "Tag 'uneven speed costs more'.",
     "gp_mixture": "Row 'mixture: 46.07' [path_mixture_action] in red; bar chart of the five actions.",
     "gp_mix_why": "Energy of the mixture against time, huge near t = 0 [mix_energy_0.05].",
-    "gp_recap": "Line 'W_2^2 = least action, along straight lines'.",
+    "gp_recap": "Box, line by line with the voice: 'W_2^2 = least action'; 'reached by straight lines at constant speed'; 'length = ∫ sqrt(energy) dt'; 'replayed at a constant pace: action = length^2 >= W_2^2'; 'so McCann's interpolation is the shortest path'.",
     # S11
     "cvx_title": "Section header '4 Making it computable'.",
     "cvx_bowl": "A convex curve with a chord above it.",
@@ -214,7 +214,7 @@ PICTURES = {
     "cvx_problem": "Box 'minimise ∫∫ m^2/rho subject to partial_t rho + div m = 0'.",
     # S12
     "sol_grid": "A grid: x across (cells), t up (steps).",
-    "sol_staggered": "Orange dots at cell centres (rho), green ticks on the walls (m); one cell: 'in - out'.",
+    "sol_staggered": "White dots at cell centres (rho), green ticks on the walls (m); one cell: 'in - out'.",
     "sol_split": "Card 1 'at each grid point: lower m^2/rho (a cubic equation)'; the points light up one by one.",
     "sol_proj": "Card 2 'global: nearest grid that conserves mass (one linear system in t and x)'; the whole grid lights up at once.",
     "sol_demo": "Two orange bumps at the bottom, one blue bump at the top (bb.npz); '64 cells, 32 steps' "
@@ -229,7 +229,7 @@ PICTURES = {
     "dual_price": "Price curves p_t(x) at t = 0, 1/2, 1; 'gain = E_alpha1[p_1] - E_alpha0[p_0]'.",
     "dual_rule": "A particle carrying its price tag along a trajectory; 'price rises at most as fast as the energy'.",
     "dual_thm": "'max gain = W_2^2 (course book)'; 'optimal v = 1/2 grad p'.",
-    "dual_why1": "'d/dt p(t, x(t)) = partial_t p + grad p · v'.",
+    "dual_why1": "'d/dt p_t(x_t) = partial_t p + grad p · v'.",
     "dual_why2": "'grad p · v <= 1/4|grad p|^2 + |v|^2' since '|v - 1/2 grad p|^2 >= 0'.",
     "dual_hj": "Box 'partial_t p + 1/4 |grad p|^2 <= 0' (Hamilton-Jacobi); 'equality: v = 1/2 grad p'.",
     "dual_example": "'p_t(x) = (x + 4)^2/(1 + t) - 16'; '(1/2) partial_x p = (x + 4)/(1 + t) = McCann velocity'; '18 - 1 = 17' [dual_E1, dual_E0, dual_value].",
