@@ -380,7 +380,7 @@ class S16_Brenier(P2):
         self.sync()
 
         # the gradient: one slope per coordinate
-        Q = Plane(-1.7, 1.7, -1.7, 1.7, 0.9, 5.5, -2.65, 1.95)
+        Q = Plane(-1.7, 1.7, -1.7, 1.7, 1.4, 5.9, -2.85, 1.35)
         levels = (0.3, 0.8, 1.5, 2.4)
         tt = np.linspace(0, TAU, 121)
         conts = VGroup(*[VMobject(stroke_color=PHI, stroke_width=2.5, stroke_opacity=0.35 + 0.15 * k)
@@ -394,7 +394,7 @@ class S16_Brenier(P2):
         px = np.array([-0.8, np.sqrt((1.5 - 0.64) / 2)])     # a point on the contour line phi = 1.5
         gvec = np.array([2 * px[0], 4 * px[1]]) * 0.42
         pdot = Dot(Q.p(*px), radius=0.08, color=INK)
-        pl = M(r"x", size=30).next_to(pdot, DR, buff=0.06)
+        pl = M(r"x", size=30).next_to(pdot, UR, buff=0.06)
         a1 = arrow_vec(Q.p(*px), Q.p(px[0] + gvec[0], px[1]), color=INK, sw=4, tip=0.16)
         a2 = arrow_vec(Q.p(*px), Q.p(px[0], px[1] + gvec[1]), color=INK, sw=4, tip=0.16)
         a1l = T("slope along x1", size=22).next_to(a1, DOWN, buff=0.14).align_to(a1, RIGHT).shift(0.1 * LEFT)
@@ -403,7 +403,7 @@ class S16_Brenier(P2):
             l.set_stroke(BG, width=6, background=True)
         ga = arrow_vec(Q.p(*px), Q.p(*(px + gvec)), color=ACC, sw=6, tip=0.22)
         gl = M(r"\nabla\varphi(x)", size=34, color=ACC).next_to(ga.get_end(), LEFT, buff=0.12).shift(0.1 * UP)
-        gl2 = T("steepest climb", size=22, color=ACC).next_to(gl, DOWN, buff=0.1).align_to(gl, RIGHT)
+        gl2 = T("steepest climb", size=22, color=ACC).next_to(gl, DOWN, buff=0.1).align_to(gl, RIGHT).shift(0.35 * LEFT)
         for l in (gl, gl2):
             l.set_stroke(BG, width=6, background=True)
         tk = ValueTracker(x0)
@@ -885,9 +885,10 @@ class S18_Legendre(P2):
         ys_ = 0.6
         fy_dot = Dot(B.p(THIRD, 0), radius=0.09, color=ACC)
         fy_line = clipped_line(B, THIRD, 0, ys_, -0.3, 1.4)
-        fy_lab = M(r"\text{slope } y", size=30, color=ACC).next_to(B.p(1.25, ys_ * (1.25 - THIRD)), DOWN, buff=0.15)
+        fy_lab = M(r"\text{slope } y", size=30, color=ACC).next_to(B.p(1.25, ys_ * (1.25 - THIRD)), DOWN, buff=0.15) \
+            .shift(0.15 * RIGHT)
         fy_lab.set_stroke(BG, width=6, background=True)
-        fy_xt = T("the point of the graph above x", size=22, color=ACC).move_to(B.p(0.32, 0.62))
+        fy_xt = T("the point above x", size=22, color=ACC).move_to(B.p(0.08, 0.62))
         fy_x = VGroup(fy_xt, Arrow(fy_xt.get_bottom() + 0.05 * DOWN, fy_dot.get_center() + 0.12 * UP,
                                    buff=0, color=ACC, stroke_width=3, tip_length=0.15))
         below = VGroup(*[Line(B.p(x, ys_ * (x - THIRD)), B.p(x, phi_run(x)), color=PLAN, stroke_width=3)
@@ -1050,7 +1051,7 @@ class S19_BrenierProof(P2):
         S = Plane(0, 1, 0, 1, -1.6, 6.2, -1.45, 1.75)
         sax = VGroup(Line(S.p(0, 0), S.p(1, 0), color=DIM, stroke_width=2),
                      Line(S.p(0, 0), S.p(0, 1), color=DIM, stroke_width=2),
-                     T("slope", size=22, color=MUTED).next_to(S.p(0, 1), RIGHT, buff=0.15))
+                     T("slope", size=22, color=MUTED).next_to(S.p(0, 1), RIGHT, buff=0.15).shift(0.12 * UP))
         # illustrative kinks of a convex function on a segment: position, jump of the slope (listed by size)
         kinks = [(0.45, 0.24), (0.2, 0.14), (0.72, 0.10), (0.9, 0.06), (0.08, 0.04), (0.6, 0.03)]
 
@@ -1068,11 +1069,12 @@ class S19_BrenierProof(P2):
                          for k, _ in kinks])
         kdots = VGroup(*[Dot(S.p(k, 0), radius=0.06, color=ACC) for k, _ in kinks])
         st = VGroup(T("on a segment: the slope of φ never decreases,", size=24),
-                    T("and stays in a bounded range", size=24)).arrange(DOWN, buff=0.12).move_to([2.3, 2.4, 0])
+                    T("and stays in a bounded range", size=24)).arrange(DOWN, buff=0.12).move_to([2.3, 2.5, 0])
         size_mark = 0.08
         sbar = Line(S.p(0.04, 0.55), S.p(0.04, 0.55 + size_mark), color=ACC, stroke_width=6)
         sbl = T("a size", size=22, color=ACC).next_to(sbar, RIGHT, buff=0.15)
-        jsum = T("all the jumps together: at most the range", size=22).next_to(S.p(0.03, 0.875), RIGHT, buff=0)
+        jsum = VGroup(T("all the jumps together:", size=22), T("at most the range", size=22)) \
+            .arrange(DOWN, buff=0.1, aligned_edge=RIGHT).move_to(S.p(0.97, 0.33), aligned_edge=RIGHT)
         big = [i for i, (_, j) in enumerate(kinks) if j > size_mark]
         nums = VGroup(*[T(str(i + 1), size=20, color=ACC).next_to(S.p(k, 0), DOWN, buff=0.12)
                         for i, (k, _) in enumerate(kinks)])
@@ -1227,7 +1229,7 @@ class S19_BrenierProof(P2):
             kax.add(Line(K.p(tk, 0) + 0.06 * UP, K.p(tk, 0) + 0.06 * DOWN, color=DIM, stroke_width=2))
             kax.add(T(lb, size=22, color=MUTED).next_to(K.p(tk, 0), DOWN, buff=0.12))
         vee = VMobject(stroke_color=PHI, stroke_width=5).set_points_as_corners([K.p(-1.5, 1.5), K.p(0, 0), K.p(1.5, 1.5)])
-        vl = M(r"\varphi(x) = |x|", size=36, color=PHI).move_to(K.p(-0.95, 1.35))
+        vl = M(r"\varphi(x) = |x|", size=36, color=PHI).move_to(K.p(0, 1.25))
         kmass = Dot(K.p(0, 0), radius=0.15, color=SRC)
         kml = T("all the mass sits on the kink", size=24, color=ACC).next_to(K.p(0, 0), DOWN, buff=0.75)
         self.say("bp_counter")

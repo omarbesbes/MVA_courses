@@ -273,7 +273,7 @@ class S21_Gradient(R2):
         # concave
         Pb = Plane(-1.25, 1.25, -1.7, 0.45, -6.0, -1.2, -2.4, 1.2)
         tl, env, envf = tangent_bowl(Pb)
-        el = T("E", size=28, color=ACC).next_to(Pb.p(-1.25, envf(-1.25)), UP, buff=0.15)
+        el = T("E", size=28, color=ACC).next_to(Pb.p(-1.25, envf(-1.25)), LEFT, buff=0.3)
         ball = Dot(Pb.p(-0.95, envf(-0.95)), radius=0.11, color=TGT)
         cc = [T("E is concave: an upside-down bowl", size=26, color=ACC),
               T("built from minima of straight lines", size=26),
@@ -1137,8 +1137,8 @@ class S23_KR(R2):
         shade = A.shade()
         pieces = VGroup(A.piece(0.25, 0, sw=6), A.piece(0.6, 1, sw=6)).set_stroke(opacity=0.55)
         tris = VGroup(A.triangle(0.25, 0), A.triangle(0.6, 1))
-        dl1 = T("drop = distance", size=20, color=ACC).move_to([A.X(0.27), A.tp(0.1)[1] - 0.75, 0])
-        dl2 = T("drop = distance", size=20, color=ACC).move_to([A.X(0.62), A.tp(0.8)[1] - 0.55, 0])
+        dl1 = outlined(T("drop = distance", size=20, color=ACC)).move_to([A.X(0.27), A.tp(0.1)[1] - 0.75, 0])
+        dl2 = outlined(T("drop = distance", size=20, color=ACC)).move_to([A.X(0.62), A.tp(0.8)[1] - 0.55, 0])
         hl_arcs = VGroup(
                          *[DashedLine([A.X(x), A.ya + A.hb, 0], A.tp(x), color=PLAN, stroke_width=2, dash_length=0.08)
                            for x in (0.25, 0.6)])
@@ -1438,7 +1438,7 @@ class S24_TV(R2):
                                          stroke_width=4))
         leg = VGroup(T("blue: mass 1 at 0", size=22, color=TGT), T("orange: mass 1 at 1/n", size=22, color=SRC))
         leg.arrange(RIGHT, buff=0.4).move_to([X_(0.5), 1.8, 0])
-        nl = T("Not on the line.", size=30, color=BAD).move_to([X_(0.5), 2.45, 0])
+        nl = T("on the line, they can disagree", size=28, color=ACC).move_to([X_(0.5), 2.45, 0])
 
         def counters(n):
             fr_ = "1" if n == 1 else r"\tfrac{1}{" + str(n) + "}"

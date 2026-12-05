@@ -557,15 +557,17 @@ class S08_Slack(RScene):
         self.play(FadeIn(bb[4]), run_time=0.6)
         self.sync()
 
-        fz = T("forbidden (s > 0)", size=24, color=COST).move_to(H.p(1.4, -2.6))
+        fz = T("forbidden", size=24, color=COST).move_to(H.p(0.7, -2.2))
         fz.set_stroke(BG, width=6, background=True)
-        fz2 = T("forbidden", size=24, color=COST).move_to(H.p(-1.3, 3.8))
+        fz2 = T("forbidden", size=24, color=COST).move_to(H.p(-0.6, 4.6))
         fz2.set_stroke(BG, width=6, background=True)
         lives = T("the plan lives here", size=24, color=PLAN).next_to(H.p(2.5, 6.0), RIGHT, buff=0.2).shift(0.5 * DOWN)
+        fzn = T("positive slack: no optimal plan goes there", size=22, color=COST) \
+            .next_to(lives, DOWN, buff=0.2, aligned_edge=LEFT)
         self.say("sl_forbid")
         self.play(FadeOut(bb), run_time=0.4)
         self.hold(max(self.dur("sl_forbid") * 0.3 - 0.4, 0.3))
-        self.play(FadeIn(fz), FadeIn(fz2), run_time=0.6)
+        self.play(FadeIn(fz), FadeIn(fz2), FadeIn(fzn), run_time=0.6)
         self.hold(max(self.remaining() - 2.0, 0.3))
         self.play(FadeIn(lives), Indicate(val2, color=PLAN, scale_factor=1.02), run_time=0.8)
         self.sync()
@@ -1135,7 +1137,7 @@ class S13_Lipschitz(RScene):
         for k_, a_ in enumerate((1.0, 0.55, 0.3, 0.12)):
             e2 = np.min([np.abs(x - yy) - f for x, f in zip(xi, np.array(fi) + a_ * noise)], axis=0)
             seq.append(L.curve(yy, np.clip(e2, -1.4, 2.6), color=TGT, sw=2).set_stroke(opacity=0.35 + 0.12 * k_))
-        bestl = T("the limit", size=22, color=ACC).next_to(L.p(0.2, 2.6), RIGHT, buff=0.1)
+        bestl = T("the limit", size=22, color=ACC).next_to(ec.get_end(), RIGHT, buff=0.12)
         K = "lip_theory"
         self.say(K)
         self.play(mm.animate.shift(1.4 * UP), ec.animate.set_stroke(opacity=0.0), run_time=0.4)

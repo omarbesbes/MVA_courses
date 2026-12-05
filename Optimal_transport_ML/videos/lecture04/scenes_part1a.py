@@ -964,7 +964,7 @@ class S05_Slackness(RScene):
         self.hold(max(self.dur("cs_violation") * 0.35 - 0.6, 0.3))
         self.play(FadeIn(red), Create(r21), FadeIn(why), run_time=0.7)
         nt = tag("not admissible: no certificate", BAD, size=22).next_to(why, DOWN, buff=0.25)
-        b46 = T("their bill 4.6 > 4.4, the cheapest cost", size=24, color=ACC).next_to(nt, DOWN, buff=0.25)
+        b46 = T("their bill: 4.6 > 4.4, the cheapest cost", size=24, color=ACC).next_to(nt, DOWN, buff=0.25).set_x(3.7)
         upto(self, "cs_violation", "These prices are not admissible")
         self.play(FadeIn(nt), run_time=0.4)
         upto(self, "cs_violation", "Their bill is 4.6")
@@ -976,7 +976,9 @@ class S05_Slackness(RScene):
         cyc = [(1, 0, "+ε"), (0, 0, "−ε"), (0, 2, "+ε"), (2, 2, "−ε"), (2, 1, "+ε"), (1, 1, "−ε")]
         marks = [T(s_, size=20, color=ACC if s_[0] == "+" else PLAN).move_to(tpc2.cell(i, j) + 0.22 * DOWN + 0.28 * RIGHT)
                  for i, j, s_ in cyc]
-        pts = [tpc2.cell(i, j) for i, j, _ in cyc] + [tpc2.cell(1, 0)]
+        # the loop runs through the upper-left part of each cell, so that it never crosses a number
+        off = np.array([-0.4, 0.23, 0])
+        pts = [tpc2.cell(i, j) + off for i, j, _ in cyc] + [tpc2.cell(1, 0) + off]
         segs = [Line(pts[k], pts[k + 1], color=ACC, stroke_width=3) for k in range(6)]
         rts = [sh.route(i, j, color=ACC, sw=5, opacity=1) if s_[0] == "+" else
                DashedVMobject(sh.route(i, j, color=PLAN, sw=5, opacity=1), num_dashes=12) for i, j, s_ in cyc]
@@ -1119,8 +1121,8 @@ class S06_Rates(RScene):
         k2 = T("slope +1", size=24, color=PLAN).move_to(P.p(0.22, 4.62))
         kk = VGroup(*[DashedLine(P.p(t, 4.0), P.p(t, L), color=MUTED, stroke_width=2)
                       for t, L in ((-0.3, 5.0), (0.1, 4.2))])
-        kl = VGroup(T("W1 → S1 empty", size=20, color=MUTED).next_to(P.p(-0.3, 4.0), UP, buff=0.12).shift(0.85 * RIGHT),
-                    T("W2 → S1 empty", size=20, color=MUTED).move_to(P.p(0.1, 4.0) + np.array([-1.0, 0.6, 0])))
+        kl = VGroup(*[T(f"W{w} → S1 empty", size=20, color=MUTED).next_to(P.p(t_, 4.0), UP, buff=0.12)
+                      .align_to(P.p(t_, 4.0) + 0.1 * RIGHT, LEFT) for w, t_ in ((1, -0.3), (2, 0.1))])
         left_pts = [P.p(t, L) for t, L in zip(ts, Ls) if t <= -0.3 + 1e-9]
         right_pts = [P.p(t, L) for t, L in zip(ts, Ls) if t >= 0.1 - 1e-9]
         cl = VMobject(color=PLAN, stroke_width=3).set_points_as_corners(left_pts[::-1])
