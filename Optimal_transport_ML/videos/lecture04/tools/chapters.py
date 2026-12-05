@@ -44,19 +44,37 @@ TITLES = {
 }
 
 
+# scenes with no numbered section
+UNNUMBERED = {"S00_Intro": "Introduction", "S14_Recap1": "Summary", "S15_Intro2": "Introduction",
+              "S27_Summary": "Summary"}
+
+
 def scene_sections():
-    """{scene: 'number title'} from the first self.section(...) call of every scene class."""
+    """{scene: (chapter, sections)} from the headers each scene class shows: chapter_card(self, n, title, ...,
+    header=(number, title)), self.section(number, title), new_head / swap_header(head, number, title)."""
+    chapters, per_scene = {}, {}
+    for f in sorted(HERE.glob("scenes_*.py")):
+        text = f.read_text()
+        classes = list(re.finditer(r"^class (S\d\d_\w+)\(", text, re.M))
+        for k, m in enumerate(classes):
+            body = text[m.end():classes[k + 1].start() if k + 1 < len(classes) else len(text)]
+            nums = []
+            for c in re.finditer(r'chapter_card\(self, (\d+), "([^"]*)"([^)]*)', body):
+                chapters[c.group(1)] = c.group(2)
+                h = re.search(r'header=\("([\d.]+)"', c.group(3))
+                nums.append(h.group(1) if h else c.group(1))
+            nums += re.findall(r'(?:section|new_head|swap_header)\((?:head, )?"([\d.]+)"', body)
+            per_scene[m.group(1)] = nums
     out = {}
-    for f in HERE.glob("scenes_*.py"):
-        cur = None
-        for line in f.read_text().splitlines():
-            m = re.match(r"class (S\d\d_\w+)\(", line)
-            if m:
-                cur = m.group(1)
-                continue
-            m = re.search(r'section\("([^"]*)",\s*"([^"]*)"\)', line)
-            if cur and m and cur not in out:
-                out[cur] = f"{m.group(1)} · {m.group(2)}" if m.group(1) else m.group(2)
+    for s, nums in per_scene.items():
+        if not nums:
+            out[s] = (UNNUMBERED.get(s, ""), "")
+            continue
+        nums = sorted(set(nums), key=lambda x: [int(p) for p in x.split(".")])
+        ch = nums[0].split(".")[0]
+        sec = [n for n in nums if "." in n]
+        span = "" if not sec else sec[0] if len(sec) == 1 else f"{sec[0]}–{sec[-1]}"
+        out[s] = (f"{ch} · {chapters.get(ch, '')}", span)
     return out
 
 
@@ -81,11 +99,12 @@ def main():
     entries = [l.strip() for l in (HERE / a.scenes_file).read_text().splitlines()
                if l.strip() and not l.lstrip().startswith("#")]
     t = 0.0
-    print("| Starts at | Section | Scene |")
-    print("|---|---|---|")
+    print("| Starts at | Chapter | Sections | Scene |")
+    print("|---|---|---|---|")
     for e in entries:
         f, s = e.split(":")
-        print(f"| {clock(t)} | {sections.get(s, '')} | {TITLES.get(s, s)} |")
+        ch, span = sections.get(s, ("", ""))
+        print(f"| {clock(t)} | {ch} | {span} | {TITLES.get(s, s)} |")
         t += duration(HERE / a.media / s / "videos" / f / a.quality / f"{s}.mp4")
     print(f"\ntotal {clock(t)} ({t:.1f} s)")
 
