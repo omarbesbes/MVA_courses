@@ -445,14 +445,26 @@ class S20_Blocks(RScene):
         C_u = ordered(T3["U_K12_Cn"], T3["U_K12_order"])
         hm = heat_image(C_u, height=3.6, cmap="blues", gamma=0.6).move_to(np.array([-3.2, -0.5, 0]))
         dl = para(["entry (i, j): how much the", "same tokens use both", "archetype i and archetype j"], size=24)
-        dl.to_edge(RIGHT, buff=0.8).shift(0.3 * UP)
+        fm = M(r"C_{ij} \;=\; \sum_{\text{tokens } t} w_{t,i}\; w_{t,j}", size=40)
+        fw = VGroup(M(r"w_{t,i}", size=30), T(": the weight of token t on archetype i", size=22)).arrange(RIGHT, buff=0.1)
+        fl = VGroup(T("large: many tokens use both", size=22, color=ACC),
+                    T("zero: no token uses both", size=22, color=MUTED)).arrange(DOWN, buff=0.15, aligned_edge=LEFT)
+        col = VGroup(dl, fm, fw, fl).arrange(DOWN, buff=0.45, aligned_edge=LEFT).move_to(np.array([3.4, -0.3, 0]))
         self.say("bl_intro")
         self.play(FadeIn(head), run_time=0.5)
         self.play(FadeIn(hm), FadeIn(dl), run_time=1.0)
         self.sync()
+        self.say("bl_formula")
+        self.play(FadeIn(fm), run_time=0.8)
+        self.play(FadeIn(fw), run_time=0.6)
+        self.hold(3.5)
+        self.play(FadeIn(fl[0]), run_time=0.5)
+        self.hold(1.2)
+        self.play(FadeIn(fl[1]), run_time=0.5)
+        self.sync()
 
         # a union of polytopes -> blocks
-        self.play(FadeOut(Group(hm, dl)), run_time=0.5)
+        self.play(FadeOut(Group(hm, col)), run_time=0.5)
         t1 = poly(np.array([[-6.0, -1.0], [-4.4, -1.4], [-5.0, 0.6]]), color=MINK, fill=0.25)
         t2 = poly(np.array([[-3.6, 0.2], [-2.0, -0.2], [-2.8, 1.8]]), color=TILE_B, fill=0.25)
         rng = np.random.default_rng(1)
@@ -544,53 +556,202 @@ class S20_Blocks(RScene):
         self.play(FadeIn(hsn), run_time=0.6)
         self.sync()
 
-        # DINOv2
+        # DINOv2: the data
         self.play(FadeOut(Group(hu, hut, hun, hs, hst, hsn)), run_time=0.6)
-        o = np.asarray(R5["K200_order_by_class_image"], int)
-        C_d = ordered(R5["K200_C_by_class_image"], o)
-        dg = np.sqrt(np.diag(C_d))
-        C_d = C_d / np.outer(dg, dg)
-        np.fill_diagonal(C_d, 0.0)
-        vmax = np.percentile(C_d[C_d > 0], 99.0)
-        hd = heat_image(C_d, height=5.0, cmap="blues", vmin=0, vmax=vmax, gamma=0.7).move_to(np.array([-3.0, -0.6, 0]))
-        cls = np.asarray(R5["K200_dominant_class"], int)[o]
-        cell = 5.0 / len(cls)
-        frames = VGroup()
-        start = 0
-        for k in range(1, len(cls) + 1):
-            if k == len(cls) or cls[k] != cls[start]:
-                mid = (start + k) / 2 - len(cls) / 2
-                frames.add(Square((k - start) * cell, color=ACC, stroke_width=1.5)
-                           .move_to(hd.get_center() + np.array([mid * cell, -mid * cell, 0])))
-                start = k
-        hdt = T("200 archetypes, 100 images, ordered by class", size=22, color=C_DINO).next_to(hd, UP, buff=0.2)
-        dd = para(["yellow squares: the 10 classes", "95% of the archetypes draw more than",
-                   "half of their use from one class"], size=24)
-        dd[0].set_color(ACC)
-        dd.to_edge(RIGHT, buff=0.5).shift(1.0 * UP)
+        names = ["tench (a fish)", "springer (a dog)", "cassette player", "chain saw", "church",
+                 "French horn", "garbage truck", "gas pump", "golf ball", "parachute"]
+        cards = VGroup()
+        for k, nm in enumerate(names):
+            sq = VGroup(*[Square(0.17, stroke_width=0, fill_color=C_DINO, fill_opacity=0.35 + 0.05 * (j % 4))
+                          for j in range(10)]).arrange(RIGHT, buff=0.04)
+            c_ = VGroup(T(nm, size=20), sq).arrange(DOWN, buff=0.15)
+            c_.move_to(np.array([-5.2 + 2.6 * (k % 5), 1.5 - 1.3 * (k // 5), 0]))
+            cards.add(c_)
+        info = para(["10 classes × 10 images = 100 images",
+                     "256 tokens per image: 25,600 tokens",
+                     "archetypal analysis with 200 archetypes"], size=24).move_to(np.array([0, -1.9, 0]))
+        info[2].set_color(ACC)
         self.say("bl_dino")
-        self.play(FadeIn(hd), FadeIn(hdt), run_time=1.0)
-        self.play(Create(frames), run_time=1.0)
-        self.hold(2.5)
-        self.play(FadeIn(dd), run_time=0.6)
-        self.sync()
-        ami = VGroup(T("blocks vs classes (AMI)", size=24),
-                     M(r"0.62", size=48, color=ACC),
-                     T("0 = chance, 1 = perfect match", size=20, color=MUTED)).arrange(DOWN, buff=0.15)
-        ami.next_to(dd, DOWN, buff=0.7)
-        self.say("bl_ami")
-        self.play(FadeIn(ami), run_time=0.8)
+        self.play(LaggedStart(*[FadeIn(c_) for c_ in cards], lag_ratio=0.15), run_time=2.0)
+        self.play(FadeIn(info[:2]), run_time=0.7)
+        self.hold(2.0)
+        self.play(FadeIn(info[2]), run_time=0.6)
         self.sync()
 
-        les = para(["tokens of similar objects share archetypes:", "a union of clusters (the weakest form)",
-                    "the opposite of tiles that add up"], size=24).next_to(ami, DOWN, buff=0.6)
-        les[1].set_color(ACC)
-        les[2].set_color(BAD)
-        les.to_edge(RIGHT, buff=0.5)
+        # dominant class of an archetype (schematic)
+        self.play(FadeOut(VGroup(cards, info)), run_time=0.5)
+        shares = [0.02, 0.03, 0.01, 0.88, 0.01, 0.02, 0.01, 0.01, 0.00, 0.01]
+        short = ["fish", "dog", "cassette", "saw", "church", "horn", "truck", "pump", "golf", "chute"]
+        base, hsc, dx = -2.3, 3.2, 0.82
+        xs = [-6.0 + dx * k for k in range(10)]
+        bars = VGroup(*[Rectangle(width=0.44, height=max(hsc * v, 0.02), stroke_width=0,
+                                  fill_color=ACC if k == 3 else C_DINO, fill_opacity=0.9)
+                        .move_to(np.array([x, base, 0]), aligned_edge=DOWN) for k, (x, v) in enumerate(zip(xs, shares))])
+        bl_ = VGroup(*[T(s, size=16, color=MUTED).move_to(np.array([x, base - 0.25, 0])) for x, s in zip(xs, short)])
+        axis = Line(np.array([xs[0] - 0.4, base, 0]), np.array([xs[-1] + 0.4, base, 0]), color=DIM, stroke_width=2)
+        ttl = T("one archetype: its total weight in each class (illustration)", size=22, color=MUTED)
+        ttl.move_to(np.array([(xs[0] + xs[-1]) / 2, 1.6, 0]))
+        dom = T("dominant class", size=22, color=ACC).next_to(bars[3], UP, buff=0.15)
+        even = DashedLine(np.array([xs[0] - 0.4, base + hsc * 0.1, 0]), np.array([xs[-1] + 0.4, base + hsc * 0.1, 0]),
+                          color=INK, stroke_width=2, dash_length=0.08)
+        evt = T("even spread: a tenth each", size=20).next_to(even, UP, buff=0.1).align_to(even, RIGHT)
+        ut = para(["for each archetype:", "add up its weights over", "the tokens of each class"], size=24)
+        ut.move_to(np.array([4.6, 0.9, 0]))
+        ut2 = para(["the class that uses it most:", "its dominant class"], size=24).next_to(ut, DOWN, buff=0.45)
+        ut2.align_to(ut, LEFT)
+        ut2[1].set_color(ACC)
+        self.say("bl_usage")
+        self.play(FadeIn(ttl), Create(axis), FadeIn(bl_), FadeIn(ut), run_time=0.8)
+        self.play(LaggedStart(*[GrowFromEdge(b, DOWN) for b in bars], lag_ratio=0.1), run_time=1.6)
+        self.hold(1.0)
+        self.play(FadeIn(dom), FadeIn(ut2), Indicate(bars[3], color=ACC), run_time=0.9)
+        self.hold(2.0)
+        self.play(Create(even), FadeIn(evt), run_time=0.8)
+        self.sync()
+
+        # how concentrated: two histograms from the measured shares
+        r5 = load_json("r5_coactivation.json")["results"]["200"]
+        tcs = np.asarray(r5["top_class_share_per_archetype"], float)
+        tis = np.asarray(r5["top_image_share_per_archetype"], float)
+        f_cls, f_img = float(np.mean(tcs > 0.5)), float(np.mean(tis > 0.5))
+        assert abs(f_cls - r5["top_class_share"]["frac_archetypes_above_0.5"]) < 1e-9 and f_cls > 0.9
+        assert abs(f_img - r5["top_image_share"]["frac_archetypes_above_0.5"]) < 1e-9 and 0.45 < f_img < 0.55
+
+        def hist(vals, x0, title, res, evn):
+            cnt, _ = np.histogram(vals, bins=np.linspace(0, 1, 11))
+            w, h, b0 = 4.6, 2.4, -1.4
+            hb = VGroup(*[Rectangle(width=w / 10 - 0.04, height=max(h * c / cnt.max(), 0.02), stroke_width=0,
+                                    fill_color=ACC if k >= 5 else C_DINO, fill_opacity=0.9)
+                          .move_to(np.array([x0 + w * (k + 0.5) / 10, b0, 0]), aligned_edge=DOWN)
+                          for k, c in enumerate(cnt)])
+            ax = Line(np.array([x0, b0, 0]), np.array([x0 + w, b0, 0]), color=DIM, stroke_width=2)
+            ticks = VGroup(*[T(s, size=20, color=MUTED).move_to(np.array([x0 + w * v, b0 - 0.25, 0]))
+                             for s, v in (("0", 0), ("½", 0.5), ("1", 1))])
+            half = DashedLine(np.array([x0 + w / 2, b0, 0]), np.array([x0 + w / 2, b0 + h + 0.2, 0]), color=INK,
+                              stroke_width=2, dash_length=0.08)
+            tt = para(title, size=22).move_to(np.array([x0 + w / 2, b0 + h + 0.75, 0]))
+            rr = T(res, size=24, color=ACC).move_to(np.array([x0 + w / 2, b0 - 0.75, 0]))
+            ee = T(evn, size=20, color=MUTED).next_to(rr, DOWN, buff=0.15)
+            return VGroup(tt, ax, ticks, hb, half), rr, ee
+
+        hc_, rc_, ec_ = hist(tcs, -6.1, ["share of each archetype's use", "from its dominant class"],
+                             f"{100 * f_cls:.0f}% of the archetypes above ½", "if spread evenly: 0.1")
+        hi_, ri_, ei_ = hist(tis, 1.2, ["share of each archetype's use", "from its dominant image"],
+                             f"{100 * f_img:.0f}% of the archetypes above ½", "if spread evenly: 0.01")
+        self.say("bl_hist")
+        self.play(FadeOut(VGroup(ttl, axis, bl_, bars, dom, even, evt, ut, ut2)), run_time=0.5)
+        self.play(FadeIn(hc_[0:3]), LaggedStart(*[GrowFromEdge(b, DOWN) for b in hc_[3]], lag_ratio=0.08),
+                  run_time=1.4)
+        self.play(Create(hc_[4]), FadeIn(rc_), FadeIn(ec_), run_time=0.8)
+        self.hold(2.0)
+        self.play(FadeIn(hi_[0:3]), LaggedStart(*[GrowFromEdge(b, DOWN) for b in hi_[3]], lag_ratio=0.08),
+                  run_time=1.4)
+        self.play(Create(hi_[4]), FadeIn(ri_), FadeIn(ei_), run_time=0.8)
+        self.sync()
+
+        # the matrix, archetypes sorted by dominant class
+        C_raw = np.asarray(R5["K200_C_by_class_image"], float)     # already in the sorted order
+        cls = np.asarray(R5["K200_dominant_class"], int)[np.asarray(R5["K200_order_by_class_image"], int)]
+        assert np.all(np.diff(cls) >= 0)                             # rows really are grouped by class
+
+        def inside_share(C, lab):
+            m = C.copy()
+            np.fill_diagonal(m, 0.0)
+            return m[lab[:, None] == lab[None, :]].sum() / m.sum()
+
+        share = r5["offdiag_coactivation_same_dominant_class"]
+        assert abs(inside_share(C_raw, cls) - share["share"]) < 0.005   # the drawn matrix gives the number shown
+        dg = np.sqrt(np.diag(C_raw))
+        C_d = C_raw / np.outer(dg, dg)
+        np.fill_diagonal(C_d, 0.0)
+        assert inside_share(C_d, cls) > 0.3                          # and the picture shows it too
+        vmax = np.percentile(C_d[C_d > 0], 99.0)
+        mc = np.array([-3.4, -0.75, 0])
+        hd = heat_image(C_d, height=4.8, cmap="blues", vmin=0, vmax=vmax, gamma=0.7).move_to(mc)
+        cell = 4.8 / len(cls)
+
+        def frames_for(lab, col):
+            fr, st = VGroup(), 0
+            for k in range(1, len(lab) + 1):
+                if k == len(lab) or lab[k] != lab[st]:
+                    mid = (st + k) / 2 - len(lab) / 2
+                    fr.add(Square((k - st) * cell, color=col, stroke_width=2).move_to(mc + np.array([mid, -mid, 0]) * cell))
+                    st = k
+            return fr
+
+        frames = frames_for(cls, ACC)
+        area = float(np.sum(np.bincount(cls) ** 2)) / len(cls) ** 2
+        hdt = T("DINOv2: co-activation of the 200 archetypes", size=22, color=C_DINO).next_to(hd, UP, buff=0.2)
+        st1 = para(["rows and columns: the 200 archetypes,", "sorted by dominant class"], size=24)
+        st2 = T("yellow squares: one class each", size=24, color=ACC)
+        st3 = T(f"together, they cover {100 * area:.0f}% of the matrix", size=24)
+        stx = VGroup(st1, st2, st3).arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to(np.array([3.55, 1.25, 0]))
+        self.say("bl_sorted")
+        self.play(FadeOut(VGroup(hc_, rc_, ec_, hi_, ri_, ei_)), run_time=0.5)
+        self.play(FadeIn(hd), FadeIn(hdt), FadeIn(st1), run_time=1.0)
+        self.hold(1.5)
+        self.play(Create(frames), FadeIn(st2), run_time=1.2)
+        self.hold(1.0)
+        self.play(FadeIn(st3), run_time=0.6)
+        self.sync()
+        ib_t = T("share of the co-activation inside the squares", size=22, color=MUTED)
+        ib = hbars([("if class did not matter", share["perm_baseline_mean"], MUTED),
+                    ("measured", share["share"], ACC)], max_value=0.6, width=2.4, bar_h=0.36, size=22, fmt="{:.0%}")
+        ib_g = VGroup(ib_t, ib).arrange(DOWN, buff=0.3).next_to(stx, DOWN, buff=0.55).set_x(3.55)
+        ib_l = T("same class → used by the same tokens", size=24, color=ACC).next_to(ib_g, DOWN, buff=0.4).set_x(3.55)
+        self.say("bl_inside")
+        self.play(FadeIn(ib_t), run_time=0.5)
+        self.play(*grow_bars(ib[:1]), run_time=0.8)
+        self.hold(1.5)
+        self.play(*grow_bars(ib[1:]), Indicate(frames, color=ACC, scale_factor=1.0), run_time=1.0)
+        self.hold(1.5)
+        self.play(FadeIn(ib_l), run_time=0.6)
+        self.sync()
+
+        # second check: blocks from clustering alone
+        oc = np.asarray(R5["K200_order_clustered"], int)
+        C_c = np.asarray(R5["K200_C_clustered"], float)              # already in the clustering order
+        dg = np.sqrt(np.diag(C_c))
+        C_c = C_c / np.outer(dg, dg)
+        np.fill_diagonal(C_c, 0.0)
+        blk = np.asarray(R5["K200_blocks10"], int)[oc]
+        assert 1 + np.sum(blk[1:] != blk[:-1]) == 10                 # ten contiguous blocks in this order
+        hk = heat_image(C_c, height=4.8, cmap="blues", vmin=0, vmax=np.percentile(C_c[C_c > 0], 99.0),
+                        gamma=0.7).move_to(mc)
+        bframes = frames_for(blk, MINK)
+        hkt = T("the same matrix, sorted by clustering", size=22, color=MINK).move_to(hdt)
+        ami = r5["hierarchical_blocks"]["10"]["ami_dominant_class"]
+        at = para(["a second check, without the classes:", "10 blocks, by co-activation alone"], size=24)
+        at[1].set_color(MINK)
+        av = VGroup(T("blocks vs classes:", size=24), T("adjusted mutual information", size=22, color=MUTED),
+                    M(f"{ami:.2f}", size=56, color=ACC),
+                    T("0 = chance,  1 = perfect match", size=20, color=MUTED)).arrange(DOWN, buff=0.18)
+        ag = VGroup(at, av).arrange(DOWN, buff=0.6).move_to(np.array([3.55, 0.2, 0]))
+        self.say("bl_ami")
+        self.play(FadeOut(VGroup(stx, ib_g, ib_l)), run_time=0.5)
+        self.play(FadeIn(at), run_time=0.6)
+        self.play(FadeOut(frames), FadeOut(hdt), run_time=0.4)
+        self.play(FadeOut(hd), FadeIn(hk), FadeIn(hkt), run_time=1.0)
+        self.play(Create(bframes), run_time=1.0)
+        self.hold(2.5)
+        self.play(FadeIn(av[:2]), run_time=0.6)
+        self.hold(2.0)
+        self.play(FadeIn(av[3]), run_time=0.5)
+        self.hold(1.0)
+        self.play(FadeIn(av[2], scale=1.3), run_time=0.6)
+        self.sync()
+
+        les = para(["similar objects, often from the same", "image, share archetypes",
+                    "a union of clusters: the weakest form,", "one active group per token",
+                    "tiles that add up would erase the blocks"], size=24)
+        les[2:4].set_color(ACC)
+        les[4].set_color(BAD)
+        les.move_to(np.array([3.55, 0.2, 0]))
         self.say("bl_lesson")
-        self.play(FadeIn(les[0]), run_time=0.6)
-        self.hold(1.5)
-        self.play(FadeIn(les[1]), run_time=0.5)
-        self.hold(1.5)
-        self.play(FadeIn(les[2]), run_time=0.5)
+        self.play(FadeOut(ag), run_time=0.5)
+        self.play(FadeIn(les[:2]), run_time=0.6)
+        self.hold(2.5)
+        self.play(FadeIn(les[2:4]), run_time=0.6)
+        self.hold(2.5)
+        self.play(FadeIn(les[4]), run_time=0.6)
         self.end()

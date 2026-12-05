@@ -16,8 +16,8 @@ and checks). Appendix A describes every file.
 completely: 10 minutes, 45 minutes, two hours. Never shorten, merge or skip an explanation to make the film
 shorter, and never propose a shorter version unless the requester asks for one. A film that is understood
 is worth more than a short one that is not. The reference film runs 45 minutes over 230 narration beats.
-Even so, the requester's questions afterwards showed five places where it still explained too little
-(Section 3.7).
+Even so, the requester's questions afterwards showed five places where it still explained too little,
+and one picture that contradicted its own narration (Section 3.7).
 
 **Your thinking has no time limit either.** Take all the time you need to read, understand, plan and
 review before you produce anything:
@@ -71,7 +71,7 @@ level, language, what to emphasise). Decide everything else yourself and say wha
 | 3 | Script and storyboard | `narration.py` (one line per beat) and `storyboard.md` (narration, picture and number sources per beat) | complete first draft |
 | 4 | Script review | the review passes of Section 3.11, including independent reviewers | a full pass finds nothing to fix |
 | 5 | Voice | `voice/*.wav` and `voice/durations.json`; speech check | no misread name, letter or number |
-| 6 | Scenes | `scenes_*.py`, `scenes.txt` | every scene renders; every number comes from a data file |
+| 6 | Scenes | `scenes_*.py`, `scenes.txt` | every scene renders; every number comes from a data file; every claim about a picture is asserted on the drawn array |
 | 7 | Preview and frame review | 480p renders; a contact sheet per scene | every beat-end frame looks right; no layout warnings left |
 | 8 | Final render and join | the film and the `.srt` | render exit 0 |
 | 9 | Verification | the checks of Section 5 | all numbers within targets, or the exceptions explained |
@@ -242,8 +242,26 @@ Each of these was found only after delivery, when the requester asked about a be
 5. **A statement without its frame.** "Each piece is a cone" was said while two hypotheses were being
    compared. The viewer: "you mean in the linear hypothesis?". Missing: naming the framework.
 
-All five are the same failure: a step that was obvious to the author was not on the screen. Hunt for these
-steps in every review pass.
+6. **A picture that contradicted the narration.** The DINOv2 co-activation matrix was meant to show
+   blocks that follow the image classes: archetypes sorted by class, a yellow square around each class,
+   and "52 percent of the co-activation lies inside the squares". The results file stored the matrix
+   already sorted, and the scene sorted it a second time. The picture was shuffled: its squares held
+   10 percent, exactly what chance gives, while the voice said the blocks follow the classes. On top of
+   that, "dominant class" was never defined on screen. The viewer: "I didn't understand this slide: what
+   did we do and what did we find?". No check could see it: the layout was clean and the picture looked
+   plausible. Only computing the number from the drawn array showed it.
+   - The fix: compute every claim from the exact array the scene draws, and assert it in the scene code
+     (Section 5, item 3). Define each term on screen when the voice first uses it (here: an archetype's
+     use, class by class, and the class that uses it most).
+   - The same audit found two more mismatches in beats nobody had asked about. A narration line said the
+     tokens "pile up at the six corners" of a hexagon: computed, 13 percent lay near a corner, where a
+     uniform spread gives 10. The line now says what is true: 13 percent, against 0.1 percent for the
+     other code. And "180, 300 and 60 degrees" was spoken so it sounded like "three hundred and sixty"
+     (the speech check caught it; reordering the numbers fixed it).
+
+Lessons 1 to 5 are the same failure: a step that was obvious to the author was not on the screen. Hunt
+for these steps in every review pass. Lesson 6 is worse, because the film was wrong and looked right:
+check every picture against the numbers, not only against the eye.
 
 ### 3.8 Writing the narration
 
@@ -435,6 +453,10 @@ comparisons.
   build the mobjects → `say(key)` → `play` and `hold` → `sync()`. End every scene with `self.end()`.
 - **Numbers on screen are read from data files** (`load_json`, `load_npz`) when the scene renders. Never
   type a measured number by hand.
+- **Assert what the picture is meant to show** (Section 5, item 3). When the narration says a picture
+  shows something ("the blocks follow the classes"), compute it from the array you are about to draw and
+  `assert` it next to the drawing code. Read the docs of a results file before reordering anything in it:
+  a matrix may be stored already sorted.
 - **Thousands of points:** use `scatter_image` (one raster image), not thousands of `Dot`s, which are very
   slow. **Matrices:** use `heat_image`.
 - **Moving things:** use `ValueTracker` and `always_redraw`.
@@ -495,19 +517,30 @@ comparisons.
    - Open the full-size frames (`--full`) wherever something looks crowded.
    - The automatic check does not see labels crossing curves, arrows or data, so look for those
      yourself, along with cut-off text, empty beats, and pictures that do not match the words.
-3. **Speech check:** `python tools/asr_check.py`.
+3. **Each picture's claim, computed.** List every beat where the narration states something a picture
+   shows: "the blocks follow the classes", "the tokens reach the corners", "52 percent inside the
+   squares", "both hexagons agree".
+   - Compute that statement from the exact array the scene draws, after every reordering, scaling and
+     selection, not from the results file.
+   - Assert it in the scene code, so that a wrong picture stops the render:
+     `assert inside_share(drawn, labels) > 0.3`. Write on screen the number the computation gives.
+   - Compare it with the obvious baseline (chance, a uniform spread, a shuffled order). A picture whose
+     number is close to the baseline shows nothing, whatever it looks like.
+   - Beware data stored already sorted (a matrix saved together with its order): applying the order
+     again shuffles it, and the result still looks like a matrix.
+4. **Speech check:** `python tools/asr_check.py`.
    - Expect a median word error rate of about 0.03.
    - Read the 15 worst clips. Most differences are formatting ("65 percent" against "65%").
    - Fix real misreadings (a name, an acronym, a letter) with `TTS_FIX` and regenerate those clips.
-4. **Sync and sound:** `python tools/av_check.py film.mp4`. Expect:
+5. **Sync and sound:** `python tools/av_check.py film.mp4`. Expect:
    - a median deviation of about 0.05 s between planned and actual clip starts, and no clip off by more
      than 0.3 s (except the very first clip, which has no silence before it);
    - no silence over 4 s;
    - integrated loudness of about -16 LUFS;
    - a film duration equal to the sum of the scenes.
-5. **Streams:** h264 1920×1080 30 fps, AAC mono 48 kHz, mov_text subtitles tagged English (`av_check.py`
+6. **Streams:** h264 1920×1080 30 fps, AAC mono 48 kHz, mov_text subtitles tagged English (`av_check.py`
    prints them).
-6. **Watch the joins:** play the transitions between chapters at full speed, plus the beginning and the
+7. **Watch the joins:** play the transitions between chapters at full speed, plus the beginning and the
    end.
 
 In your report, give the actual numbers. If a check failed or was skipped, say so.

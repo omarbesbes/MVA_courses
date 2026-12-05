@@ -255,11 +255,35 @@ SCENES = [
                      "evidence could not support it.",
         "rp_repair": "The repair is the one the paper's own text hints at, with the words: a union over attention "
                      "patterns.",
-        "rp_repair2": "For each allowed group S of active tiles, take the Minkowski sum of those tiles. The set of "
-                      "tokens is the union of all these pieces: all of them put together.",
-        "rp_cones": "This is the exact counterpart of sparse coding. With a few active atoms and non-negative "
-                    "strengths, its tokens fill a union of wedge-shaped pieces, called cones, one for each group "
-                    "of active atoms.",
+        "rp_groups": "To write the repair down, number the tiles from 1 to m. A group of active tiles, called S, is "
+                     "a set of tile numbers. For example, the group of tiles 2 and 7: those two tiles are active, "
+                     "and all the others are off.",
+        "rp_allowed": "The hypothesis also fixes which groups are allowed. This list of groups is written with a "
+                      "curly S. For example: all the groups of at most three tiles, so that only a few tiles are "
+                      "active at a time.",
+        "rp_piece": "Each allowed group gives one piece: the Minkowski sum of its tiles. Say tile 2 is a triangle "
+                    "and tile 7 a segment. Their piece holds every point of the triangle plus every point of the "
+                    "segment: the pentagon we met earlier.",
+        "rp_union": "The set of tokens is the union of all these pieces: one piece for each allowed group, all put "
+                    "together. In symbols: X is the union, over the allowed groups S, of the sum of the tiles in S.",
+        "rp_three": "Back to the three segments, now numbered 1, 2 and 3. If only single tiles are allowed, the "
+                    "pieces are the three segments themselves, and so is the set.",
+        "rp_pairs": "If the pairs of tiles are allowed, each pair gives a square: three faces of the cube, meeting "
+                    "at the origin.",
+        "rp_all": "And if the group of all three tiles is allowed, its piece is the whole cube. That is item one, "
+                  "the full sum: every tile may be active at once.",
+        "rp_notdata": "Notice what the union runs over: groups of tiles, fixed by the hypothesis before any data is "
+                      "seen. It does not run over data points.",
+        "rp_token": "A token comes in the other way round. It belongs to the set if some allowed group lets us "
+                    "write it as one point from each of the group's tiles, added up. A token on this face is a "
+                    "point of segment 1 plus a point of segment 2. That group, and those two points, are the "
+                    "token's code.",
+        "rp_cones": "The linear hypothesis has the same pattern, in its sparse form: the one a sparse autoencoder "
+                    "uses, with a few active atoms and non-negative strengths. There, one group of atoms gives a "
+                    "wedge-shaped piece, called a cone, and the tokens fill the union of these cones.",
+        "rp_cones2": "So both hypotheses describe the tokens as a union of pieces, one piece per group. Only the "
+                     "pieces differ: an unbounded cone for the linear hypothesis, a bounded sum of tiles for the "
+                     "Minkowski one.",
         "rp_point": "This repair is not an objection. It makes the hypothesis precise enough to be tested.",
     }),
     ("S12_Nested", {
@@ -314,13 +338,52 @@ SCENES = [
         "hx_tris": "Now take an equilateral triangle with sides of length one, and its mirror image through the "
                    "centre. Their Minkowski sum is the same regular hexagon. This is a block-convex code: two "
                    "tiles of three archetypes.",
-        "hx_why": "Why the same? The edges of a sum of polygons are the edges of the pieces, sorted by angle. "
-                  "Both ways give six edges of length one, turning by 60 degrees. Numerically, the two hexagons "
-                  "agree to within 10 to the minus 15.",
-        "hx_clouds": "Same set, but not the same data. Draw 4,000 points each way. Sparse linear codes pile up at "
-                     "the centre and along the three lines.",
-        "hx_clouds2": "Codes that stay near archetypes pile up at the six corners, and at the centre, where a "
-                      "corner of the triangle and the matching corner of its mirror image cancel out.",
+        "hx_arrows": "Why the same hexagon? Walk once around a convex polygon, counterclockwise, and turn each edge "
+                     "into an arrow. The arrows chain head to tail, back to the start, and their direction keeps "
+                     "turning the same way.",
+        "hx_angles": "Around the triangle, the arrows point at 0, 120 and 240 degrees. Its mirror image reverses "
+                     "every arrow: 60, 180 and 300 degrees.",
+        "hx_rule": "Here is the rule for a sum. Put the arrows of both pieces in one pile, sort them by angle, and "
+                   "chain them head to tail. The loop you get is the outline of the sum.",
+        "hx_reason": "Why does this work? Pick a direction. The point of the sum that reaches farthest in that "
+                     "direction is the farthest point of one piece, plus the farthest point of the other.",
+        "hx_reason2": "Now turn the direction slowly. Each piece's farthest point stays at a corner, then jumps "
+                      "along one edge to the next corner. So the sum's farthest point moves along the edges of the "
+                      "pieces, one at a time, in the order of their angles: it traces the outline of the sum.",
+        "hx_segarrows": "Now the three segments. A segment is a flat polygon: walking around it means going out and "
+                        "coming back. So each segment gives two opposite arrows: 0 and 180, 60 and 240, 120 and "
+                        "300 degrees.",
+        "hx_same": "Both piles hold the same six arrows of length one, one every 60 degrees. Chained in order, they "
+                   "make the same regular hexagon. Numerically, the two hexagons agree to within 10 to the minus 15.",
+    }),
+    ("S14b_Clouds", {
+        "hx_data": "Same set. But do the two hypotheses produce the same data? Let us make synthetic tokens each "
+                   "way: draw a code at random, turn it into a point, and repeat.",
+        "hx_lin_recipe": "The linear way uses three features, along the three segments. For each feature, flip a "
+                         "biased coin: with probability 0.7, the feature is off. Otherwise, its strength is drawn "
+                         "uniformly between minus one half and one half. The token is the sum of the strengths "
+                         "times the directions.",
+        "hx_lin_points": "Three examples. All three features off: the token is the centre. One feature on: the "
+                         "token lies on that feature's line. Two on: the token lies inside, in the parallelogram "
+                         "spanned by their two segments.",
+        "hx_lin_cloud": "Repeat 4,000 times. 36 percent of the tokens have all three features off, so they sit "
+                        "exactly at the centre. 43 percent lie on one of the three lines. A corner needs all three "
+                        "features on, each at an extreme: that almost never happens.",
+        "hx_blk_recipe": "The block-convex way uses two tiles, both always active: the triangle, with corners a, b "
+                         "and c, and its mirror image, with corners minus a, minus b and minus c.",
+        "hx_dirichlet": "In each tile, draw three weights at random: non-negative, and adding up to one. We use a "
+                        "Dirichlet distribution with parameter 0.3. A parameter below one makes the draws lopsided: "
+                        "in about half of them, one weight is above 0.8.",
+        "hx_blk_point": "So the triangle's point, p, usually sits near a corner, and so does the mirror's point, q. "
+                        "The token is p plus q. Here p is near b, and q is near minus a, so the token is near b "
+                        "minus a. That is one side of the triangle, of length one: the token lands near a corner "
+                        "of the hexagon.",
+        "hx_blk_point2": "Matching corners, like c and minus c, cancel out: the token lands near the centre.",
+        "hx_blk_cloud": "Repeat 4,000 times. These tokens reach all six corners of the hexagon: 13 percent of "
+                        "them lie close to a corner, against 0.1 percent with the linear code. And many pile up "
+                        "at the centre, where matching corners cancel.",
+        "hx_compare": "Side by side: both clouds live in the same hexagon, the same set. But they fill it in "
+                      "very different ways.",
         "hx_lesson": "That is the lesson of contribution one. The shape of the set cannot separate the two "
                      "hypotheses. A test must bear on the joint distribution of the codes: which combinations of "
                      "weights occur inside a group, and how often.",
@@ -473,6 +536,9 @@ SCENES = [
     ("S20_Blocks", {
         "bl_intro": "Third signature: blocks in the co-activation matrix. For each pair of archetypes, it records "
                     "how much the same tokens use both.",
+        "bl_formula": "Concretely: for each token, multiply its weight on archetype i by its weight on archetype j, "
+                      "and add this up over all the tokens. The total is large when many tokens use both archetypes "
+                      "at once, and zero when no token uses both.",
         "bl_union": "Think about what a union of polytopes gives. Each token lives in one polytope, so it uses "
                     "only that polytope's archetypes. Archetypes of different polytopes are never used together: "
                     "blocks.",
@@ -491,13 +557,25 @@ SCENES = [
         "bl_toy2": "A sum of two triangles: 97 percent of the pairs of archetypes co-activate, and cutting the "
                    "matrix into blocks captures barely more than chance: 42 percent of the co-activation, "
                    "against 36.",
-        "bl_dino": "On DINOv2: 200 archetypes, fitted on the tokens of 100 images. 95 percent of the archetypes "
-                   "draw more than half of their use from a single class of objects.",
-        "bl_ami": "The blocks follow the classes. Their agreement with the classes, measured by adjusted mutual "
-                  "information, from zero for chance to one for a perfect match, is 0.62.",
-        "bl_lesson": "So the blocks say: tokens of similar objects share archetypes. That is a union of clusters, "
-                     "the weakest form of the hypothesis. It is the opposite of what tiles that add up would "
-                     "produce.",
+        "bl_dino": "Now DINOv2. We fitted archetypal analysis with 200 archetypes on the tokens of 100 images: "
+                   "ten images from each of ten classes of objects, such as dogs, churches or garbage trucks.",
+        "bl_usage": "For each archetype, add up its weights over the tokens of each class. The class that uses it "
+                    "most is its dominant class. If its use were spread evenly, each class would get a tenth.",
+        "bl_hist": "In fact, 95 percent of the archetypes get more than half of their use from a single class. And "
+                   "about half of them get more than half of their use from one single image, out of 100.",
+        "bl_sorted": "Now sort the 200 archetypes by dominant class, and draw the co-activation matrix in that "
+                     "order. Each yellow square groups the archetypes of one class. Together, the squares cover a "
+                     "tenth of the matrix.",
+        "bl_inside": "If archetypes were used together regardless of class, the squares would hold about a tenth of "
+                     "the co-activation. They hold 52 percent. Archetypes of the same class are used by the same "
+                     "tokens: the blocks follow the classes.",
+        "bl_ami": "A second check, without using the classes. Cut the matrix into ten blocks by co-activation alone, "
+                  "with a clustering method. Then compare these blocks with the classes, using a score called "
+                  "adjusted mutual information: zero for chance, one for a perfect match. It is 0.62.",
+        "bl_lesson": "So the blocks say: tokens of similar objects, often from the same image, share archetypes. Any "
+                     "clustering of the tokens would show this. It is a union of clusters: the weakest form of the "
+                     "hypothesis, with one active group per token. Tiles that add up would do the opposite: they "
+                     "erase the blocks.",
     }),
     # ------------------------------------------------------------------ contribution 4
     ("S21_Identifiability", {
@@ -620,6 +698,19 @@ SCENE_ORDER = [name for name, _ in SCENES]
 
 # ---------------------------------------------------------------------------------------------- speech engine
 TTS_FIX = {
+    "from 1 to m.": "from one to em.",
+    "called S, is": "called ess, is",
+    "curly S.": "curly ess.",
+    "X is the union, over the allowed groups S, of the sum of the tiles in S.":
+        "Ex is the union, over the allowed groups ess, of the sum of the tiles in ess.",
+    "corners minus a, minus b and minus c": "corners minus eh, minus bee, and minus see",
+    "Dirichlet": "Dee-ree-klay",
+    "point, p, usually": "point, pee, usually",
+    "point, q.": "point, queue.",
+    "Here p is near b, and q is near minus a, so the token is near b minus a.":
+        "Here pee is near bee, and queue is near minus eh, so the token is near bee minus eh.",
+    "like c and minus c,": "like see and minus see,",
+    "archetype i by its weight on archetype j": "archetype eye by its weight on archetype jay",
     "caps z,": "caps zee,",
     "origin: u lies": "origin: you lies",
     "The weight left on a is": "The weight left on eh is",
