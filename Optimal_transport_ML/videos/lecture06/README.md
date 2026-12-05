@@ -10,7 +10,7 @@ short recap. Made with [Manim Community](https://www.manim.community/), followin
 | Part | Film | Length | Size |
 |---|---|---|---|
 | 1 · Dynamic optimal transport | [`lecture06_part1_dynamic_ot.mp4`](lecture06_part1_dynamic_ot.mp4) | 29:57 | 49 MB |
-| 2 · Flow matching and diffusion models | [`lecture06_part2_flow_matching.mp4`](lecture06_part2_flow_matching.mp4) | P2_LEN | P2_SIZE |
+| 2 · Flow matching and diffusion models | [`lecture06_part2_flow_matching.mp4`](lecture06_part2_flow_matching.mp4) | 33:38 | 67 MB |
 
 Both films are 1080p30 H.264, with a narrated voice (mono AAC, −16 LUFS) and English subtitles as a soft
 track. The same subtitles are in `lecture06_part1_dynamic_ot.srt` and `lecture06_part2_flow_matching.srt`.
@@ -149,7 +149,28 @@ LaTeX cache. Without `voice/`, the scenes still render, silent, with reading pau
 
 ## Checks (final render)
 
-CHECKS
+| Check | Part 1 | Part 2 | Target |
+|---|---|---|---|
+| Layout warnings (text overlap, text at the frame edge), every beat | 0 | 0 | 0 |
+| Narration clips checked for sync (`tools/av_check.py`) | 131 | 154 | all |
+| Median sync deviation | 0.05 s | 0.05 s | about 0.05 s |
+| Clips off by more than 0.3 s | 0 | 0 | 0 |
+| Silences over 4 s | none | none | none |
+| Integrated loudness | −16.7 LUFS | −16.8 LUFS | −16 LUFS |
+| True peak | −1.0 dBFS | −1.7 dBFS | up to about −1 dBFS |
+| Length (film / sum of scenes) | 1796.6 s / 1796.5 s | 2018.4 s / 2018.3 s | equal |
+| Subtitles | 503 | 547 | |
+| Streams | h264 1920×1080 30 fps, AAC mono 48 kHz, mov_text (eng) | same | |
+
+- **Speech check** (`tools/asr_check.py`, all 287 clips transcribed by Whisper and compared with the script):
+  median word error rate 0.0. The largest, 0.14 (`mm_bar`), is "barycenter", which the voice says as
+  "barry-center" and Whisper writes as "Berry Center". The others under 0.10 are spellings ("coursebook",
+  "Kix", "Tweety", "Benemu-Brenier").
+- **Joins.** Frames 0.4 s before and after each scene boundary were looked at: every scene fades out fully
+  and the next opens on its section heading.
+- **Contact sheets.** Every beat of every scene was looked at (one frame per beat) before the final render.
+- Part 1 was joined with a true-peak target of −1.5 dBFS. `render.sh` now aims at −2.5 dBFS, because part 2
+  came out at −0.2 dBFS with the old target; a new join of part 1 will come out a little lower.
 
 ## Credits
 
