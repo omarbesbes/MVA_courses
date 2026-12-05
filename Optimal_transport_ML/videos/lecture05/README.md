@@ -79,7 +79,7 @@ scenes_part1.txt` (and `scenes_part2.txt`).
     7.59 in dimension 50 (slope −0.03);
   - shifts measured on 500 points: SW₂ = 0.72, 0.33, 0.18 in dimensions 2, 10, 50 (true 0.71, 0.32, 0.14),
     with a noise floor of about 0.11;
-  - colour transfer: SW₂ between the two clouds of colours falls from 0.30 to below 0.001 in 30 rounds;
+  - colour transfer: SW₂ between the two clouds of colours falls from 0.29 to below 0.001 in 30 rounds;
   - the sliced flow: 60 points reach the ring in 300 steps; the matching found costs 0.06 % more than the
     best one, yet 38 of the 60 points have a different partner;
   - a toy generator trained with K = 32 directions per step: the sliced loss falls from 4.9 to about 0.02 in

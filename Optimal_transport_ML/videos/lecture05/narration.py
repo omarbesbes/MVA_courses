@@ -90,7 +90,8 @@ SCENES = [
                         "distance between the true distributions.",
         "cost_curse": "The slides quote a classical result of Dudley, from 1969. For distributions in a bounded "
                       "region of dimension d, the error of this estimate shrinks like 1 over the d-th root of n. "
-                      "Strictly, this holds for W 1 when d is at least 3; for W p, it needs d larger than 2 p.",
+                      "Strictly, Dudley proved it for W 1 when d is at least 3; later work extends it to W p when d "
+                      "is larger than 2 p.",
         "cost_meaning": "The plot shows 1 over the d-th root of n against n, on logarithmic scales, where each step "
                         "along an axis multiplies by 10. On such scales, 1 over the d-th root of n is a straight "
                         "line of slope minus 1 over d: the higher the dimension, the flatter the line. To halve the "
@@ -418,11 +419,12 @@ SCENES = [
         "cw_diag": "Along the direction of mu's diagonal, from (0, 0) to (1, 1), the slices differ: mu gives two "
                    "points, at 0 and at 1.41, while both points of nu land at 0.71.",
         "cw_profile": "This pair is the cross, turned by 45 degrees, shrunk by root 2 and shifted, so every squared "
-                      "length is halved. Sorting in each direction, every orange point is apart from its blue "
-                      "partner by the smaller of the absolute values of cos phi and sin phi, so the slice cost is "
-                      "the smaller of cos squared and sin squared: it vanishes only on the axes. SW 2 squared is "
-                      "half of 0.36, about 0.18, which is one half minus the fraction 1 over pi, while W 2 squared "
-                      "is half of 2, which is 1.",
+                      "length is halved. Along the angle phi, the orange points land at 0 and at cos phi plus sin "
+                      "phi, the blue points at cos phi and at sin phi. Sorting and matching, both gaps equal the "
+                      "smaller of the absolute values of cos phi and sin phi, so the slice cost is the smaller of "
+                      "cos squared and sin squared: it vanishes only on the axes, where the two diagonals cast the "
+                      "same shadow. SW 2 squared is half of 0.36, about 0.18, which is one half minus the fraction 1 "
+                      "over pi, while W 2 squared is half of 2, which is 1.",
         "cw_lesson": "So a computation that used only the two axes would declare mu equal to nu. And for any fixed, "
                      "finite set of directions, a similar pair can be built, a fact we take from the notes. With "
                      "such a set, we only get a pseudo-distance: it can vanish between different distributions.",
@@ -510,8 +512,8 @@ SCENES = [
     }),
     ("S18_Strict", {
         "st_q": "Is the projected plan always the best one between the slices? This is part b of exercise 2. The "
-                "answer is no: at 30 degrees, section 6.1 already found it slightly worse, 8.27 against 8.24. Here "
-                "is a clearer case.",
+                "answer is no: earlier in this chapter, at 30 degrees, the projected arrows were already slightly "
+                "worse, 8.27 against 8.24. Here is a clearer case.",
         "st_pair": "Take the pair from chapter 2: orange points at (0, 0) and (1, 3), blue points at (1, 0) and "
                    "(0, 3). The best plan moves (0, 0) to (1, 0), and (1, 3) to (0, 3): two horizontal arrows of "
                    "length 1, at a cost of 1.",
@@ -534,8 +536,7 @@ SCENES = [
                               "the guarantee is much weaker: W may go to zero much more slowly than SW. From the two "
                               "bounds, the course book draws a consequence for sequences of distributions in a "
                               "bounded region. Such a sequence approaches a limit in SW exactly when it approaches "
-                              "it in W: the SW distance to the limit goes to 0 exactly when the W distance does. But "
-                              "the values are not proportional, and SW can be much smaller than W.",
+                              "it in W. But the values are not proportional, and SW can be much smaller than W.",
         "st_lesson": "So SW is not a cheap approximation of the value of W. It is a different distance, smaller by "
                      "at least a factor root d for p equal to 2, which agrees with W about which sequences converge.",
     }),
@@ -718,13 +719,13 @@ SCENES = [
                    "root n.",
         "ra_why5": "For distributions in a ball of radius R centred at the origin, every slice lives in an interval "
                    "of length 2 R. Outside that interval, both curves are 0, or both are 1: the gap is 0. Inside, "
-                   "the area between the curves is at most the height, 1 over twice root n on average, times the "
-                   "width, 2 R: that is R over root n. The same bound holds for every direction, so it holds for the "
-                   "average over directions: SW 1 between a sample and its true distribution is on average at most R "
-                   "over root n. Finally, a detour: SW 1 between the two samples is at most the way from sample 1 to "
-                   "mu, then mu to nu, then nu to sample 2. And SW 1 from mu to nu is at most the way from mu to "
-                   "sample 1, then to sample 2, then to nu. So the two values differ by at most 2 R over root n, on "
-                   "average. The dimension never appears. This is a theorem of the course book.",
+                   "the area between the curves is, on average, at most the width, 2 R, times the largest average "
+                   "height, 1 over twice root n: that is R over root n. The same bound holds for every direction, so "
+                   "it holds for the average over directions: SW 1 between a sample and its true distribution is on "
+                   "average at most R over root n. Finally, a detour: SW 1 between the two samples is at most the "
+                   "way from sample 1 to mu, then mu to nu, then nu to sample 2. And SW 1 from mu to nu is at most "
+                   "the way from mu to sample 1, then to sample 2, then to nu. So the two values differ by at most 2 "
+                   "R over root n, on average. The dimension never appears. This is a theorem of the course book.",
         "ra_slide": "For SW p in general, slide 11 guarantees that the error shrinks like 1 over the 2p-th root of "
                     "n. For p equal to 1, that is 1 over root n, the rate just proved. For p equal to 2, it is the "
                     "fourth root: a worst case, over all distributions in a bounded region. For the Gaussians of our "
@@ -754,10 +755,10 @@ SCENES = [
     # ------------------------------------------------------------------ chapter 9: uses
     ("S25_Colour", {
         "uw_title": "Chapter 9: slicing at work.",
-        "uw_history": "Slicing started in image processing. In 2006 and 2007, Pitié and co-authors transferred the "
+        "uw_history": "Slicing started in image processing. From 2005 to 2007, Pitié and co-authors transferred the "
                       "colours of one photograph to another, by matching projections on lines. The sliced distance "
-                      "was introduced around 2011 by Rabin and co-authors, and studied by Bonnotte in his thesis, "
-                      "in 2013.",
+                      "was introduced around 2011 by Rabin and co-authors, and studied by Bonnotte in his thesis, in "
+                      "2013.",
         "uw_pixels": "An image is a cloud of colours. Each pixel has a red, a green and a blue value: a point of "
                      "the colour cube, in 3 dimensions. Our day picture has about 10 thousand pixels: a cloud of "
                      "10 thousand points.",
@@ -770,7 +771,7 @@ SCENES = [
                   "of the same rank. Then pick new directions, and repeat. Here both pictures have the same number "
                   "of pixels; otherwise, ranks are compared as fractions.",
         "uw_result": "After one round, the palette has changed. After 30 rounds, the colours of the day picture "
-                     "follow those of the dusk picture: SW 2 between the two clouds of colours fell from 0.30 to "
+                     "follow those of the dusk picture: SW 2 between the two clouds of colours fell from 0.29 to "
                      "below 0.001.",
         "uw_prop": "Notice the purple specks at the top of the sky. Transport keeps proportions, and sorting keeps "
                    "dark colours with dark colours: every colour of the dusk picture is used as often as it appears "

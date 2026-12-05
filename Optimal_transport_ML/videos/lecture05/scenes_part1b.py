@@ -93,6 +93,9 @@ class S08_Define(RScene):
         cur = always_redraw(partial)
         ml = always_redraw(mean_line)
         avg = float(costs[:-1].mean())
+        fine = float(np.mean([c4_cost(p) for p in np.linspace(0, 360, 3600, endpoint=False)]))
+        claim(self, "sw_avg: the average of the drawn profile is the average over all directions",
+              (round(avg, 3), round(fine, 3)), abs(avg - fine) < 0.01)
         mlab = T(f"running average → SW₂² ≈ {num(avg)}", size=22, color=SLICED).next_to(PP.p(360, ymax), UP, buff=0.1)
         mlab.shift(0.4 * UP).align_to(PP.p(360, ymax), RIGHT)
         root = T(f"p-th root (p = 2):  SW₂ ≈ {num(np.sqrt(avg))}", size=26, color=SLICED, weight=BOLD)
@@ -282,6 +285,16 @@ class S09_Cross(RScene):
         mark = always_redraw(lambda: Dot(PPC.p(ang.get_value() % 360, cross_cost(ang.get_value())), radius=0.08,
                                          color=ACC))
         zeros = VGroup(*[Dot(PPC.p(z, 0), radius=0.07, color=ACC) for z in (45, 135, 225, 315)])
+        direct = np.array([slice_costs_sorted(CA @ unit(p), CB @ unit(p)) for p in CR_PHI])
+        at = lambda a: float(np.interp(a, CR_PHI, CR_COST))
+        claim(self, "cr_profile: the drawn profile is the sorted slice cost of the drawn cross, 1 on the axes, "
+              "0 at 45, 135, 225, 315 degrees", (round(float(np.abs(direct - CR_COST).max()), 6),
+              [round(at(a), 3) for a in (0, 45, 90, 135, 180, 225, 270, 315)]),
+              np.allclose(direct, CR_COST, atol=1e-6) and all(abs(at(a) - 1) < 1e-3 for a in (0, 90, 180, 270))
+              and all(at(a) < 1e-3 for a in (45, 135, 225, 315)))
+        claim(self, "cr_average: the average of the drawn profile is 1 - 2/pi = 0.36 (W2 squared is 2)",
+              round(float(CR_COST[CR_PHI < 360].mean()), 4), abs(CR_COST[CR_PHI < 360].mean() - (1 - 2 / np.pi)) < 2e-3
+              and abs(D["cross_sw2sq"] - (1 - 2 / np.pi)) < 1e-4 and D["cross_w2sq"] == 2)
         self.say("cr_profile")
         self.play(FadeIn(pax), run_time=0.5)
         self.add(mark)
@@ -328,6 +341,8 @@ class S09_Cross(RScene):
             j = int(np.argsort(np.argsort(pa))[0])        # rank of the orange point (-1, 0)
             partner = CB[np.argsort(pb)[j]]
             own.append((deg, partner))
+        claim(self, "cr_own: sorting at 10 and 100 degrees sends (-1, 0) to (0, -1), then to (0, 1)",
+              [tuple(int(v) for v in pr) for _, pr in own], np.allclose(own[0][1], [0, -1]) and np.allclose(own[1][1], [0, 1]))
         ln10 = dir_line(P, 10)
         a10 = link(P, CA[0], own[0][1], color=PLAN, sw=5)
         t10 = T("at 10°: (−1, 0) → (0, −1)", size=24, color=PLAN).move_to([2.4, 1.4, 0])
@@ -519,6 +534,9 @@ class S10_Sphere(RScene):
                               stroke_width=0, fill_color=col, fill_opacity=0.85)
                 r.move_to(HP.p((bins[k] + bins[k + 1]) / 2, 0), aligned_edge=DOWN)
                 g.add(r)
+            share = float(np.sum(pz[key_][:len(bins) - 1] * np.diff(bins) * (bins[1:] <= 0.2 + 1e-9)))
+            claim(self, f"sp_numbers: in {dname}, the yellow bars hold the share of directions shown",
+                  round(share, 3), abs(share - frac) < 0.02)
             axh = plot_axes(HP, xticks=[0, 0.2, 1], size=20)
             tl = T(f"{dname}: {int(round(100 * frac))} % between −0.2 and 0.2", size=22, color=ACC)
             tl.next_to(HP.p(0.5, 8), UP, buff=0.12)
@@ -657,6 +675,15 @@ class S11_Metric(RScene):
         leg1 = Line(Q.p(1, 0), Q.p(0, 1), color=ACC, stroke_width=4)
         leg2 = Line(Q.p(0, 1), Q.p(-1, 0), color=ACC, stroke_width=4)
         rr = M(r"SW_2 = \frac{\text{distance}}{\sqrt 2}", size=32).move_to([2.6, 2.0, 0])
+        def sw2_points(x, y, n=3600):                       # SW2 between two single points, over drawn directions
+            ph = np.linspace(0, 2 * np.pi, n, endpoint=False)
+            return float(np.sqrt(np.mean(((y - x) @ np.array([np.cos(ph), np.sin(ph)])) ** 2)))
+        x1, x0, x2 = (p_[0] for p_ in pts)
+        sw_direct, sw_legs = sw2_points(x1, x2), (sw2_points(x1, x0), sw2_points(x0, x2))
+        claim(self, "me_tri_ex: for the drawn points, SW2 direct = 1.41, through (0, 1) = 1 + 1",
+              (round(sw_direct, 3), [round(v, 3) for v in sw_legs]),
+              abs(sw_direct - D["tri_left"]) < 1e-3 and np.allclose(sw_legs, D["tri_right"], atol=1e-3)
+              and sw_direct <= sum(sw_legs))
         r1 = T(f"direct: 2 / √2 = {num(D['tri_left'])}", size=26, color=SLICED).move_to([2.6, 0.8, 0])
         r2 = T(f"through (0, 1): √2/√2 + √2/√2 = {num(D['tri_right'][0])} + {num(D['tri_right'][1])} = 2", size=26,
                color=ACC).move_to([2.6, 0.0, 0])
@@ -872,6 +899,9 @@ class S13_CramerWold(RScene):
 
         r1 = slice_row(2.0, [0, 1], [1, 0], "first axis")
         r2 = slice_row(0.2, [0, 1], [0, 1], "second axis")
+        ax_same = [np.allclose(np.sort(A @ unit(a_)), np.sort(B @ unit(a_))) for a_ in (0, 90)]
+        claim(self, "cw_axes: along both axes the slices of the drawn mu and nu are the same",
+              ax_same, all(ax_same) and np.allclose(np.sort(A @ unit(0)), [0, 1]) and np.allclose(np.sort(B @ unit(0)), [0, 1]))
         same = T("same", size=26, color=BAD, weight=BOLD).move_to([5.6, 1.1, 0])
         self.say("cw_axes")
         self.play(FadeIn(r1), run_time=0.7)
@@ -882,6 +912,9 @@ class S13_CramerWold(RScene):
         self.sync()
 
         s45a, s45b = D["diag_slice45_a"], D["diag_slice45_b"]
+        claim(self, "cw_diag: along the diagonal, mu lands at 0 and 1.41, nu twice at 0.71",
+              ((A @ unit(45)).round(3).tolist(), (B @ unit(45)).round(3).tolist()),
+              np.allclose(np.sort(A @ unit(45)), s45a, atol=1e-5) and np.allclose(B @ unit(45), s45b, atol=1e-5))
         r3 = slice_row(-1.6, s45a, [s45b[0]], "diagonal", wb=(1.0,))
         nums = T(f"μ: 0 and {num(s45a[1])};  ν: both at {num(s45b[0])}", size=22, color=MUTED).next_to(r3, DOWN, buff=0.35)
         ldg = dir_line(P, 45)
@@ -899,11 +932,26 @@ class S13_CramerWold(RScene):
         bars = value_bars([("W₂² = 1", D["diag_w2sq"], COST), (f"SW₂² = {num(D['diag_sw2sq'])}", D["diag_sw2sq"], SLICED)],
                           x0=4.2, y0=-3.0, scale=1.6, width=0.6, gap=1.0)
         mn = M(r"\min(\cos^2\varphi,\ \sin^2\varphi)", size=30, color=SLICED).move_to([0.0, -0.3, 0])
+        lands = T("along φ:  μ → 0 and cos φ + sin φ;   ν → cos φ and sin φ", size=22, color=MUTED)
+        lands.move_to([2.4, 0.45, 0])
+        direct = np.array([slice_costs_sorted(A @ unit(p), B @ unit(p)) for p in DG_PHI])
+        mins = np.minimum(np.cos(np.radians(DG_PHI)) ** 2, np.sin(np.radians(DG_PHI)) ** 2)
+        zero_at = DG_PHI[(DG_COST < 1e-9) & (DG_PHI < 360)]
+        claim(self, "cw_profile: the drawn profile is the sorted slice cost of the drawn pair, min(cos^2, sin^2), "
+              "zero only on the axes", (round(float(np.abs(direct - DG_COST).max()), 6), zero_at.round(1).tolist()),
+              np.allclose(direct, DG_COST, atol=1e-6) and np.allclose(DG_COST, mins, atol=1e-6)
+              and all(min(abs(z - a_) for a_ in (0, 90, 180, 270)) < 0.5 for z in zero_at))
+        avg_dg = float(DG_COST[DG_PHI < 360].mean())
+        claim(self, "cw_profile: its average is half the cross's, 1/2 - 1/pi = 0.18, and W2 squared is 1",
+              round(avg_dg, 4), abs(avg_dg - (0.5 - 1 / np.pi)) < 2e-3 and abs(avg_dg - CR_COST[CR_PHI < 360].mean() / 2) < 2e-3
+              and abs(D["diag_sw2sq"] - (0.5 - 1 / np.pi)) < 1e-4 and D["diag_w2sq"] == 1)
         hn = para(["the cross, turned by 45°, shrunk by √2:", "every squared length halved"], size=24, color=ACC)
         hn.move_to([2.4, 1.3, 0])
         self.say("cw_profile")
         self.play(FadeOut(VGroup(r1, r2, r3, same, nums)), run_time=0.5)
         self.play(FadeIn(hn), run_time=0.6)
+        upto(self, "cw_profile", "Along the angle phi")
+        self.play(FadeIn(lands), run_time=0.6)
         upto(self, "cw_profile", "so the slice cost")
         self.play(FadeIn(pax), FadeIn(mn), Create(cur), run_time=1.4)
         upto(self, "cw_profile", "SW 2 squared is half")
@@ -917,7 +965,7 @@ class S13_CramerWold(RScene):
         pd = para(["any fixed finite set of directions:", "a similar pair can be built",
                    "→ only a pseudo-distance"], size=24, color=BAD).move_to([2.6, 0.6, 0])
         self.say("cw_lesson")
-        self.play(FadeOut(mn), FadeOut(hn), FadeIn(blind), FadeIn(bt), run_time=0.7)
+        self.play(FadeOut(mn), FadeOut(hn), FadeOut(lands), FadeIn(blind), FadeIn(bt), run_time=0.7)
         upto(self, "cw_lesson", "And for any fixed")
         self.play(FadeIn(pd), run_time=0.8)
         self.sync()

@@ -14,6 +14,10 @@ Every number comes from data/l5.json or a data/*.npz file (data/compute.py).
   profile_plane(...)        a Plane for a slice-cost profile over 0..360 degrees
   log_plane(...)            a Plane in log10 coordinates with power-of-ten ticks
   upto(scene, key, phrase)  wait until the narration of beat `key` reaches `phrase`
+  claim(scene, what, value, ok, baseline)
+                            a statement the narration makes about a picture, computed from the drawn array:
+                            printed, logged in timeline/claims_<Scene>.txt, and asserted (a false one stops
+                            the render)
 """
 from common import *
 
@@ -22,6 +26,23 @@ C4_MU = np.array(D["c4_mu"], dtype=float)
 C4_NU = np.array(D["c4_nu"], dtype=float)
 C4_PERM = list(D["c4_perm"])
 WHITE_PT = INK          # a single point / measured object / xi
+
+
+def claim(scene, what, value, ok, baseline=None):
+    """Check a statement that the narration makes about a picture, computed from the array the scene draws.
+
+    `value` is what the computation gives (shown in the log), `ok` whether the statement holds, `baseline`
+    what chance or a uniform spread would give, when there is one. The render stops if `ok` is false."""
+    name = type(scene).__name__
+    line = f"{name} | {what} | {value}" + (f" | baseline {baseline}" if baseline is not None else "")
+    log = HERE / "timeline" / f"claims_{name}.txt"
+    log.parent.mkdir(exist_ok=True)
+    first = not getattr(scene, "_claims_started", False)
+    scene._claims_started = True
+    with open(log, "w" if first else "a") as f:
+        f.write(("ok   " if ok else "FAIL ") + line + "\n")
+    print("[claim]", "ok  " if ok else "FAIL", line)
+    assert ok, f"picture claim fails: {line}"
 
 
 def num(x, nd=2):
