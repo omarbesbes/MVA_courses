@@ -862,6 +862,10 @@ SCENES = [
                  "samples.",
         "wg_caveat": "Either way, the critic is a network trained for a few steps, so the loss only "
                      "approximates W one. What the theory describes is the target: a Kantorovich potential.",
+        "wg_recap": "Recap of chapter 8. A generator turns noise into samples. Maximum likelihood needs a "
+                    "density, and Jensen-Shannon stays at log 2 for separated distributions, so it gives no "
+                    "direction. W one shrinks with the distance. A Wasserstein GAN trains a 1-Lipschitz "
+                    "critic, a Kantorovich potential, and moves the generated samples uphill along it.",
     }),
     ("S27_Summary", {
         "sum_title": "Summary of Lecture 4.",

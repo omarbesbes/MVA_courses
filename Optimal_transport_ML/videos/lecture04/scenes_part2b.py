@@ -2127,6 +2127,18 @@ class S26_WGAN(R2):
         self.play(FadeIn(cv), run_time=0.6)
         self.cue("What the theory")
         self.caption("loss ≈ W1;  the target is a Kantorovich potential", color=ACC)
+        self.sync()
+
+        frame, items, box = recap_box(["a generator turns noise into samples",
+                                       "maximum likelihood needs a density",
+                                       "Jensen–Shannon: log 2 once apart, so no direction",
+                                       "W1 shrinks with the distance",
+                                       "WGAN: a 1-Lipschitz critic, a Kantorovich potential; move uphill"])
+        box.move_to(0.2 * DOWN)
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
+        self.cap = None
+        self.play(FadeIn(frame), run_time=0.4)
+        self.reveal("wg_recap", items)
         self.end()
 
 
