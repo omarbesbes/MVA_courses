@@ -773,9 +773,9 @@ SCENES = [
         "uw_result": "After one round, the palette has changed. After 30 rounds, the colours of the day picture "
                      "follow those of the dusk picture: SW 2 between the two clouds of colours fell from 0.29 to "
                      "below 0.001.",
-        "uw_prop": "Notice the purple specks at the top of the sky. Transport keeps proportions, and sorting keeps "
-                   "dark colours with dark colours: every colour of the dusk picture is used as often as it appears "
-                   "there. The dusk picture is 43 percent dark purple, but the darkest pixels of the day picture, "
+        "uw_prop": "Notice the purple specks at the top of the sky. Transport keeps proportions: every colour of "
+                   "the dusk picture is used as often as it appears there. And, as the pictures show, dark colours "
+                   "went to dark colours. The dusk picture is 43 percent dark purple, but the darkest pixels of the day picture, "
                    "the green hills, make only 37 percent. So the extra purple goes to the next darkest pixels: the "
                    "deep blue at the top of the sky.",
         "uw_flow": "The same idea moves any cloud. At each step, draw a few random directions. Along each one, sort "

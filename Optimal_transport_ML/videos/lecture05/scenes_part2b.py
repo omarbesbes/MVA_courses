@@ -674,6 +674,15 @@ class S25_Colour(RScene):
               (round(pct_d, 3), round(pct_g, 3), (r0, r1), round(band30, 3)),
               pct_d > pct_g and abs(pct_d - D["ct_dusk_purple"]) < 0.005 and abs(pct_g - D["ct_day_green"]) < 0.005
               and band30 > 0.2, baseline=f"same rows of the day picture: {round(band0, 3)}")
+        bri_d, bri_30 = pix["day"].sum(2).ravel(), pix["it30"].sum(2).ravel()
+        rk = lambda v: np.argsort(np.argsort(v))
+        rho = float(np.corrcoef(rk(bri_d), rk(bri_30))[0, 1])           # rank correlation of brightness
+        hills = ((pix["day"][..., 1] > pix["day"][..., 2]) & (pix["day"][..., 0] < 0.8)).ravel()
+        hills_dark = float(dark(pix["it30"]).ravel()[hills].mean())
+        darkest = float(hills[np.argsort(bri_d)[:hills.sum()]].mean())
+        claim(self, "uw_prop: dark went to dark: rank correlation of brightness, day -> 30 rounds; hill pixels now dark "
+              "purple; hills among the darkest day pixels", (round(rho, 3), round(hills_dark, 3), round(darkest, 3)),
+              rho > 0.9 and hills_dark > 0.9 and darkest > 0.95, baseline="rank correlation 0 for an unrelated picture")
         zt = T(f"in the box: {int(round(100 * band30))} % dark purple  (day picture: {int(round(100 * band0))} %)",
                size=20, color=ACC).next_to(i30, UP, buff=0.12)
         SB = Plane(0, 1, 0, 1, -6.0, -0.6, -3.1, -1.6)
