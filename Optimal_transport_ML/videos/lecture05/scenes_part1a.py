@@ -912,7 +912,7 @@ class S06_Slice(RScene):
         self.say("sl_cloud")
         self.play(FadeIn(head), FadeIn(ax), run_time=0.5)
         self.play(FadeIn(pts), FadeIn(thirds), run_time=0.7)
-        upto(self, "sl_cloud", "Along theta")
+        upto(self, "sl_cloud", "Along the same theta")
         self.play(Create(ln), Create(ds), FadeIn(fs), run_time=1.0)
         upto(self, "sl_cloud", "The slice of")
         self.play(FadeIn(nl.axis), FadeIn(bl), run_time=0.5)
