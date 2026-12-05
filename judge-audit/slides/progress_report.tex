@@ -1,0 +1,487 @@
+% ============================================================
+%  Do judges keep the target's answer?
+%  Progress report: what is built, and the first results.
+%  Same style as the bibliography deck (Frankfurt, same colours and macros).
+%  Compile: pdflatex (twice), xelatex or tectonic. Single file.
+%  Speaker notes: SPEAKER_NOTES.md (same folder).
+%  Slides waiting for results carry a dashed "Pending" box: replace it when the run is in.
+% ============================================================
+\documentclass[10pt,aspectratio=169,compress]{beamer}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,intersections}
+
+% ---------- theme: clickable navigation bullets at the top ----------
+\usetheme{Frankfurt}
+\usecolortheme{default}
+\definecolor{bleu}{HTML}{1F3B73}
+\definecolor{rouge}{HTML}{B03A2E}
+\definecolor{vert}{HTML}{2D7D32}
+\definecolor{orange}{HTML}{C9731B}
+\setbeamercolor{structure}{fg=bleu}
+\setbeamercolor{alerted text}{fg=rouge}
+\setbeamercolor{block title}{bg=bleu,fg=white}
+\setbeamercolor{block body}{bg=bleu!6}
+\setbeamercolor{block title alerted}{bg=rouge,fg=white}
+\setbeamercolor{block body alerted}{bg=rouge!6}
+\setbeamercolor{block title example}{bg=vert,fg=white}
+\setbeamercolor{block body example}{bg=vert!6}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.5ex,dp=1ex,leftskip=1em,rightskip=1em]{section in head/foot}%
+  \insertshortauthor\hfill\insertshorttitle\hfill\insertframenumber/\inserttotalframenumber
+  \end{beamercolorbox}}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\KL}{D_{\mathrm{KL}}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\where}[1]{{\footnotesize\color{black!65}\textit{where} #1}}
+% one line that reminds the listener of what has been established
+\newcommand{\sofar}[1]{{\footnotesize\color{black!65}\textbf{So far.} #1\par}\vspace{1.5mm}}
+\newcommand{\tok}[1]{\texttt{#1}}
+\newcommand{\Ans}{\textsc{Ans}}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+% ---------- progress report additions ----------
+% status of a step (word and colour, never colour alone)
+\newcommand{\stdone}[1]{\textcolor{vert}{$\blacksquare$}\,\textbf{done}#1}
+\newcommand{\stgpu}{\textcolor{orange}{$\blacksquare$}\,\textbf{ready}, needs a GPU}
+\newcommand{\sttodo}[1]{\textcolor{rouge}{$\square$}\,#1}
+% a result that is not in yet: replace the box by the result when the run is done
+\newcommand{\pending}[1]{%
+  \begin{center}\begin{tikzpicture}
+  \node[draw=black!45,dashed,rounded corners=2pt,inner sep=5pt,fill=black!3,text width=0.86\linewidth,align=left,font=\small]
+    {\textbf{Pending.} #1};
+  \end{tikzpicture}\end{center}}
+% one row of the AUROC figure: y, label, AUROC, low, high, kept at 90% recall, colour
+% x position of an AUROC value a: (a - 0.40) * 160 mm
+\newcommand{\aucrow}[7]{%
+  \node[anchor=east] at (-2,#1) {#2};
+  \draw[#7,line width=1.2pt] ({(#4-0.40)*160},#1) -- ({(#5-0.40)*160},#1);
+  \fill[#7] ({(#3-0.40)*160},#1) circle (0.95);
+  \node[anchor=west,black!75] at ({(#5-0.40)*160+1.2},#1) {#3};
+  \node[anchor=east] at (91,#1) {#6};}
+
+% the main figure of the study (same as in the bibliography deck); 0: plain, 1: with the oracle point
+\newcommand{\mainfig}[1]{%
+\begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm,ar/.style={-{Stealth[length=1.6mm]},thick},
+  run/.style={circle,fill=##1,inner sep=0pt,minimum size=1.5mm},
+  readoff/.style={circle,draw=##1,very thick,fill=white,inner sep=0pt,minimum size=2mm}]
+\fill[black!8] (0,0) rectangle (58,4);
+\node[anchor=east,black!65] at (57.5,2) {noise floor};
+\draw[ar] (0,0) -- (62,0);
+\draw[ar] (0,0) -- (0,34);
+\node[anchor=south west] at (-1,34) {$\mathrm{Flip}$: answers changed (\%)};
+\draw[very thick,bleu!45,name path=judgeA] (2,2) .. controls (20,2.6) and (34,9) .. (50,29)
+  node[pos=0.28,run=bleu!45]{} node[pos=0.47,run=bleu!45]{} node[pos=0.65,run=bleu!45]{} node[pos=0.82,run=bleu!45]{} node[pos=1,run=bleu!45]{}
+  node[right=1mm] {judge A};
+\draw[very thick,orange!45,name path=judgeB] (2,2) .. controls (13,3) and (26,14) .. (38,31)
+  node[pos=0.28,run=orange!45]{} node[pos=0.47,run=orange!45]{} node[pos=0.65,run=orange!45]{} node[pos=0.82,run=orange!45]{} node[pos=1,run=orange!45]{}
+  node[above=1mm] {judge B};
+\fill (2,2) circle (0.9);
+\node[anchor=north west] at (0,-1) {exact rule};
+\node[black!45,font=\small\bfseries,rotate=20] at (30,16) {schematic};
+\ifnum#1=0
+  \node[anchor=north east] at (62,-1) {target passes saved (\%)};
+\else
+  \node[anchor=north east,align=right] at (62,-1) {target passes\\saved (\%)};
+  \path[name path=floor] (0,4) -- (58,4);
+  \path[name intersections={of=judgeA and floor,by=best}];
+  \draw[densely dotted] (best) -- (best |- 0,-6.5);
+  \draw[densely dotted] (41,2) -- (41,-6.5);
+  \node[readoff=bleu!45] at (best) {};
+  \fill[vert!60] (41,2) circle (1.1);
+  \node[anchor=south,vert!70!black] at (41,4.4) {\textbf{oracle}};
+  \draw[{Stealth[length=1.4mm]}-{Stealth[length=1.4mm]},thick] (best |- 0,-5.5) -- (41,-5.5) node[midway,below] {gap};
+\fi
+\end{tikzpicture}}
+
+\title[Do judges keep the target's answer?]{Do judges keep the target's answer?}
+\subtitle{Progress report: the harness, AutoJudge's labels,\\and a first answer to Q4}
+\author[O. Besbes, H. Guermazi]{Omar Besbes \and Houssem Guermazi}
+\institute{CentraleSup\'elec, MICS laboratory\\Research project supervised by C. Hudelot}
+\date{December 2026}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+% ============================================================
+\section{Where we stand}
+% ============================================================
+
+\begin{frame}{Where we stand}
+\sofar{the bibliography and the protocol were presented: five questions Q1 to Q5, answered for every judge under one protocol.}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{3.5cm}@{}}
+\toprule
+Step & What it needs & Status\\
+\midrule
+Reimplement AutoJudge: read its labels, train its judge & its published labels & \stdone{}\\
+\textbf{Q4}: which signal knows that a mismatch is harmful? & its published labels (GSM8K) & \stdone{, two model pairs}\\
+\addlinespace
+\textbf{Q4} on new data (MATH500); does the judge transfer? & our own label search & \stgpu\\
+\textbf{Q5}: how far from a perfect judge? & our own label search & \stgpu\\
+\textbf{Q1}, \textbf{Q2}: flips, and cost per answer & every rule decoded & \stgpu\\
+\textbf{Q3}: which relaxed tokens cause the flips? & swap-back test & \sttodo{logged, analysis to write}\\
+\bottomrule
+\end{tabularx}
+
+\vspace{3mm}
+\raggedright
+\begin{itemize}
+\item \textbf{Built}: one harness for every rule, AutoJudge's label search and the oracle, with 65 automated checks.
+\item \textbf{Run} (on CPU, DCE cluster): everything that needs no GPU. Q4 has a first answer on AutoJudge's own labels.
+\item \textbf{Waiting}: the label search and the decoding need a GPU that holds both models (section ``Next'').
+\end{itemize}
+\end{frame}
+
+% ============================================================
+\section{The harness}
+% ============================================================
+
+\begin{frame}{One harness for every rule}
+\sofar{every judge changes only the acceptance test: $\text{keep}_i=c_i\lor J_i$.}
+\centering
+\begin{tikzpicture}[font=\footnotesize,node distance=4mm and 7mm,
+  m/.style={draw,rounded corners=2pt,align=center,inner sep=2.5pt,minimum height=9mm,text width=2.45cm},
+  ar/.style={-{Stealth[length=1.8mm]},thick,black!60}]
+\node[m,fill=orange!12] (draft) {draft proposes\\$\gamma=16$ tokens};
+\node[m,fill=bleu!8,right=of draft] (pass) {\textbf{one} target pass\\$p_i$, $q_i$, hidden\,states};
+\node[m,fill=rouge!8,right=of pass,very thick,draw=rouge] (judge) {judge $J_i$\\\footnotesize the only part a rule changes};
+\node[m,fill=bleu!8,right=of judge] (keep) {keep the block up to the first $\text{keep}_i=0$};
+\draw[ar] (draft) -- (pass);
+\draw[ar] (pass) -- (judge);
+\draw[ar] (judge) -- (keep);
+\draw[ar] (keep.north) -- ++(0,4mm) -| node[pos=0.25,above,font=\scriptsize]{next round: cost $+1$ target pass} (draft.north);
+\node[m,fill=vert!10,text width=4.6cm,below=8mm of judge,xshift=-1.7cm] (search) {AutoJudge's \textbf{search}: swap one token, the target finishes, compare final answers};
+\node[m,fill=vert!10,right=of search,text width=3.2cm] (oracle) {\textbf{oracle}: $J_i=$ the label};
+\draw[ar] (search) -- node[above,font=\scriptsize]{labels} (oracle);
+\draw[ar] (oracle.north) |- ($(judge.south)+(0,-4mm)$) -- (judge.south);
+\end{tikzpicture}
+
+\vspace{1mm}
+\raggedright\small
+\begin{itemize}
+\item \textbf{Rules plugged in}: exact, top-$k$, entropy gate, FLy, JuDi (KL), AutoJudge, SelfJudge, the oracle. Same models, $\gamma$ and code.
+\item \textbf{Logged per answer}: answer, correctness, length, target passes, every relaxed token with its signals.
+\item \textbf{The oracle comes free}: the text the search ends with is what a judge knowing every label writes.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{How we know the harness is right}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\textbf{Properties checked by the test suite} (65 tests, no GPU):
+\begin{itemize}
+\item The exact rule writes the target's text \textbf{token for token} (toy models and small random transformers, several $\gamma$).
+\item The search equals a \textbf{literal, slow} implementation of AutoJudge's definition.
+\item Replaying the search's labels through the loop gives \textbf{the search's text and its cost}: the oracle's cost is consistent.
+\end{itemize}
+\end{column}
+\begin{column}{0.42\textwidth}
+\textbf{On a real pair} (Qwen2.5-0.5B $\to$ 1.5B, CPU):
+\begin{itemize}
+\item exact rule identical to the target on 3 of 3 problems;
+\item one problem searched: 12 mismatches, 8 harmful.
+\end{itemize}
+\vspace{1mm}
+{\centering\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+on that problem & target passes\\
+\midrule
+target alone & 125\\
+exact rule & 16\\
+oracle & 13\\
+\bottomrule
+\end{tabular}\par}
+\vspace{1mm}
+{\footnotesize\color{black!65}One problem on a small pair: it shows the harness works, not what the oracle saves.\par}
+\end{column}
+\end{columns}
+\vspace{1mm}
+{\small\textbf{On a shared cluster}: jobs save every 2 problems, resume where they stopped, resubmit themselves at the time limit and avoid broken GPU nodes.\par}
+\end{frame}
+
+% ============================================================
+\section{AutoJudge's labels}
+% ============================================================
+
+\begin{frame}{AutoJudge's published labels, read by our code}
+\sofar{AutoJudge's search labels each mismatch harmful (``important'') or harmless; the authors published its output on GSM8K.}
+\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & Llama-3.2-1B $\to$ 3.1-8B & Qwen2.5-0.5B $\to$ 7B\\
+\midrule
+prompt & 0-shot & 8-shot\\
+problems (GSM8K training set) & 7,473 & 7,473\\
+labelled mismatches & 145,729 & 169,155\\
+harmful & 18.9\% & 15.3\%\\
+mismatches per problem & 19.5 & 22.6\\
+\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\raggedright
+\textbf{Checks that our reading is right:}
+\begin{itemize}
+\item Our prompts, rebuilt from the dataset, equal theirs \textbf{token for token}: 7,473 of 7,473 (Llama), 1,500 of 1,500 checked (Qwen).
+\item Each mismatch also stores the last hidden states of both models: the judge's features. Through the output heads they give back the stored tokens for \textbf{96\%} of mismatches; the rest are near-ties (median gap 0.05 logit).
+\item Not obvious from the files: the field \tok{id} is the problem number in the Llama file, not in the Qwen file.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Three things the published labels do not say}
+\begin{enumerate}
+\item \textbf{The Qwen target had a repetition penalty.} \tok{generate} applies the one in the model's configuration (1.05) even in greedy decoding. Without it, the stored hidden states give back the stored target token 83\% of the time; with it, 98\%.
+\item \textbf{Everything was computed in bfloat16.} Their scripts load the models with \tok{torch\_dtype=auto}. Every stored hidden value of the Qwen file is \emph{exactly} a bfloat16 number; on Llama, a float32 target picks their target token at only 96\% of mismatches.
+\item \textbf{The answer rule is strict.} An answer is what follows the exact words ``The final answer is''. A small model wrote ``Therefore, the final answer is \$18.'': under that rule, no answer.
+\end{enumerate}
+\vspace{1mm}
+\begin{alertblock}{Why it matters for the audit}
+A label is \textbf{one} counterfactual run of \textbf{one} pipeline: one precision, one decoding setting, one answer rule. Our protocol uses float32 and a plain greedy target, so our labels will differ from theirs. Step 1b measures by how much, and how many labels precision alone moves: a floor on label noise (JuDi found 25.4\% of tokens keeping their label over 4 trials).
+\end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{Q4: first results}
+% ============================================================
+
+\begin{frame}{Our AutoJudge judge matches the published one}
+\textbf{The judge}: a logistic regression on the last hidden states of both models after they read the draft's token (6,144 numbers for Llama 1B/8B). Regularisation chosen on held-out problems.
+\vspace{2mm}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{exampleblock}{Trained by our code on their labels}
+\textbf{AUROC 0.791} (95\% interval 0.786 to 0.796), scored only on problems the judge never saw (5 folds by problem).
+\end{exampleblock}
+\vspace{1mm}
+\textbf{AutoJudge's own judge}, as shipped in the JuDi repository, applied as is: \textbf{0.786}.
+
+{\footnotesize\color{black!65}It was also trained on GSM8K's training set, possibly on these very problems: support for our training, not a like-for-like comparison.\par}
+\end{column}
+\begin{column}{0.46\textwidth}
+\begin{block}{Can it run inside our loop?}
+Trained on their bfloat16 features, it reads our float32 features: its probability moves by \textbf{0.0008} in median (95th percentile 0.005).
+\end{block}
+\vspace{1mm}
+So a judge trained on the published labels can be used as is in the decoding audit (Q1, Q2).
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Q4: which signal knows that a mismatch is harmful?}
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=1mm,y=1mm]
+% grid, axis, chance
+\foreach \a/\l in {0.40/0.40,0.50/0.50,0.60/0.60,0.70/0.70,0.80/0.80} {
+  \draw[black!12] ({(\a-0.40)*160},-1.5) -- ({(\a-0.40)*160},45.5);
+  \node[below,black!70] at ({(\a-0.40)*160},-1.5) {\l};}
+\draw[black!60] (0,-1.5) -- (72,-1.5);
+\draw[black!55,dashed] (16,-1.5) -- (16,45.5);
+\node[above,black!65] at (16,45.5) {chance};
+\node[above,align=center] at (36,48.5) {\textbf{AUROC} against AutoJudge's labels, 95\% interval};
+\node[above,align=right,anchor=south east] at (91,46) {\textbf{harmless kept}\\\textbf{at 90\% recall}};
+% trained judges: read hidden states
+\node[anchor=east,bleu,font=\scriptsize\bfseries] at (-2,43.5) {read hidden states, trained};
+\aucrow{40}{AutoJudge judge, our training}{0.791}{0.786}{0.796}{46.2\%}{bleu}
+\aucrow{36.5}{AutoJudge judge, JuDi's file}{0.786}{0.781}{0.791}{45.7\%}{bleu}
+\aucrow{33}{SelfJudge, ``auto'' labels}{0.689}{0.682}{0.696}{27.4\%}{bleu}
+\aucrow{29.5}{SelfJudge, likelihood labels}{0.635}{0.629}{0.642}{21.5\%}{bleu}
+% free signals: read only the two distributions
+\node[anchor=east,orange!85!black,font=\scriptsize\bfseries] at (-2,25) {read only the two distributions};
+\aucrow{21.5}{all of them, combined (fitted)}{0.683}{0.677}{0.689}{24.9\%}{orange}
+\aucrow{18}{$\KL(p\Vert q)$ \ (JuDi)}{0.641}{0.636}{0.646}{21.3\%}{orange}
+\aucrow{14.5}{target prob.\ of the draft token (top-$k$)}{0.614}{0.610}{0.619}{18.6\%}{orange}
+\aucrow{11}{entropy, top 3 \ (FLy, code)}{0.519}{0.516}{0.524}{12.5\%}{orange}
+\aucrow{7.5}{target confidence $\max p$ \ (JuDi's gate)}{0.491}{0.487}{0.497}{5.2\%}{orange}
+\aucrow{4}{entropy \ (FLy, paper)}{0.446}{0.441}{0.452}{3.7\%}{orange}
+\end{tikzpicture}
+
+\vspace{1mm}
+{\scriptsize\color{black!65}Llama-3.2-1B $\to$ 3.1-8B, GSM8K, 145,729 labelled mismatches (7,470 problems, 18.9\% harmful). Trained judges scored on held-out problems; intervals by bootstrap over problems. Each signal oriented as its method uses it (below 0.5: the opposite works better). A random score keeps 10\%.\par}
+\end{frame}
+
+\begin{frame}{What the ranking says, and what it does not}
+\small
+\begin{columns}[T]
+\begin{column}{0.54\textwidth}
+\textbf{H4} was: \emph{free signals do as well as trained classifiers}.\\ \alert{Not on these labels.}
+\begin{itemize}
+\item At 90\% recall, the judge keeps \textbf{46\%} of harmless mismatches; the KL, the best free signal, \textbf{21\%}; all free signals combined, 25\%.
+\item The KL comes first among free signals, as JuDi argues, but carries only part of what hidden states carry.
+\item \textbf{Entropy alone separates nothing}; over the whole vocabulary it is even inverted. The target's confidence (JuDi's gate) is at chance.
+\item \textbf{Labels matter as much as features}: SelfJudge reads similar hidden states, trained for another notion of harmless: 0.64 to 0.69.
+\item \textbf{Same picture on Qwen} (1,500 problems): judge 0.792, combined 0.648, KL 0.621.
+\end{itemize}
+\end{column}
+\begin{column}{0.43\textwidth}
+\begin{alertblock}{Not yet shown}
+\begin{itemize}
+\item \textbf{Entropy alone is not FLy}: FLy also needs exact matches after the mismatch. FLy as a method is tested by Q1.
+\item \textbf{The labels are AutoJudge's}: bfloat16, one continuation, strict answer rule.
+\item \textbf{One task, one prompt}: the same ranking on our own labels (GSM8K test, MATH500) comes next.
+\end{itemize}
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ============================================================
+\section{Next}
+% ============================================================
+
+\begin{frame}{Next: what runs as soon as a GPU is available}
+\centering\small\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.6cm}r@{}}
+\toprule
+ & Run & Answers & GPU-hours\\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{Phase 1}: first, the runs shared with the deep learning course project}\\
+1b & their search re-run on 100 training problems, in bfloat16 and in float32 & is our search theirs? label noise from precision & 4 to 6\\
+1c & our search on 300 GSM8K test problems & Q5 on GSM8K & 5 to 7\\
+1d & our search on all of MATH500 & Q4, Q5 on new data; transfer & 30 to 50\\
+\addlinespace
+\multicolumn{4}{@{}l}{\textbf{Phase 2}: starts by itself when phase 1 is done}\\
+2a & search extended to all 1,319 GSM8K test problems & oracle for every answer & 17 to 22\\
+2b, 2c & every rule decoded, GSM8K test then MATH500 & Q1, Q2 & about 60\\
+\bottomrule
+\end{tabularx}
+
+\vspace{3mm}
+\raggedright
+{\footnotesize\color{black!65}GPU-hours are estimates from token counts, not measurements; a 15-minute test on the real pair will correct them.\par}
+\begin{alertblock}{What we need: a GPU that holds both models}
+The Ruche account has expired. DCE GPUs have 16 GB at most: the pair needs about 35 GB in float32, and about 19 GB even in bfloat16. Ruche's A100 (40 GB) or a DGX would do.
+\end{alertblock}
+\end{frame}
+
+\begin{frame}{Q5: how far from a perfect judge?}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\mainfig{1}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item \textbf{The oracle} reads the labels instead of guessing them. Its cost comes out of the search itself.
+\item \textbf{To report}: target passes per answer for the target alone, the exact rule and the oracle; then the gap to the best judge at the noise floor.
+\end{itemize}
+\end{column}
+\end{columns}
+\pending{steps 1c (300 GSM8K test problems) and 1d (MATH500). Files: \tok{costs-*.png}, \tok{store-*.json}, block \tok{oracle}.}
+\end{frame}
+
+\begin{frame}{Q1 and Q2: the main figure}
+\begin{columns}[c]
+\begin{column}{0.5\textwidth}
+\centering
+\mainfig{0}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+\item \textbf{One dot per run}: one rule with one threshold, on every problem.
+\item \textbf{Height}: answers changed against the target alone, split into right $\to$ wrong, wrong $\to$ right, wrong $\to$ wrong. \textbf{Position}: target passes saved per answer.
+\item \textbf{Also reported}: length inflation $\Lambda$, and tokens per pass $\bar\tau$ next to the cost per answer $\bar C$.
+\end{itemize}
+\end{column}
+\end{columns}
+\pending{phase 2, steps 2b and 2c (22 settings: target alone, exact rule, top-$k$, entropy gate, FLy, JuDi, the AutoJudge judge at four recall levels, the oracle). Files: \tok{summary-*.md}, \tok{summary-*.png}.}
+\end{frame}
+
+% ============================================================
+\section{Summary}
+% ============================================================
+
+\begin{frame}{Summary}
+\begin{exampleblock}{Done}
+\begin{itemize}
+\item A harness that runs every rule, AutoJudge's search and the oracle under one protocol, with checked properties.
+\item AutoJudge reimplemented: its published labels read exactly, its judge retrained (AUROC 0.791 on held-out problems, the published one 0.786).
+\item \textbf{Q4, first answer}: on AutoJudge's labels, the judge on hidden states clearly beats every free signal (KL 0.641; entropy at chance). H4 is not supported so far.
+\item Three hidden properties of the published labels (repetition penalty, bfloat16, strict answer rule), and how each is handled.
+\end{itemize}
+\end{exampleblock}
+\begin{block}{Next}
+Our own labels (GSM8K test, MATH500) and the oracle's cost, then the decoding audit (Q1, Q2) and the swap-back test (Q3). Everything is ready to launch; what is missing is a GPU of 40 GB.
+\end{block}
+\end{frame}
+
+% ============================================================
+\appendix
+\section*{Appendix}
+% ============================================================
+
+\begin{frame}{Appendix: the full ranking (Llama, GSM8K, AutoJudge's labels)}
+\centering\scriptsize\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Signal & Used by & AUROC (95\% interval) & harmless kept at 90\% recall\\
+\midrule
+AutoJudge judge, our training (held-out problems) & AutoJudge & 0.791 (0.786--0.796) & 46.2\%\\
+AutoJudge judge, JuDi's file, applied as is & AutoJudge & 0.786 (0.781--0.791) & 45.7\%\\
+SelfJudge, ``auto'' labels, applied as is & SelfJudge & 0.689 (0.682--0.696) & 27.4\%\\
+free signals combined by a logistic regression (held out) & & 0.683 (0.677--0.689) & 24.9\%\\
+$\KL(p\Vert q)$ & JuDi & 0.641 (0.636--0.646) & 21.3\%\\
+Jensen--Shannon divergence & & 0.637 (0.632--0.642) & 20.9\%\\
+SelfJudge, likelihood labels, applied as is & SelfJudge & 0.635 (0.629--0.642) & 21.5\%\\
+$\KL(q\Vert p)$ & & 0.629 (0.623--0.634) & 20.5\%\\
+total variation distance & & 0.626 (0.622--0.631) & 18.8\%\\
+draft probability of the target's token & & 0.618 (0.613--0.622) & 17.4\%\\
+target probability of the draft's token & top-$k$ & 0.614 (0.610--0.619) & 18.6\%\\
+log-probability margin, target vs draft token & & 0.583 (0.579--0.589) & 13.4\%\\
+rank of the draft's token for the target & top-$k$ & 0.570 (0.567--0.574) & 3.0\%\\
+target entropy, top 3 & FLy (code) & 0.519 (0.516--0.524) & 12.5\%\\
+draft confidence in its token & & 0.512 (0.506--0.518) & 6.5\%\\
+random score & & 0.500 (0.496--0.503) & 9.7\%\\
+target confidence $\max p$ & JuDi (gate) & 0.491 (0.487--0.497) & 5.2\%\\
+draft entropy & & 0.472 (0.467--0.479) & 4.9\%\\
+target entropy, normalised & FLy (paper) & 0.446 (0.441--0.452) & 3.7\%\\
+\bottomrule
+\end{tabular}
+
+\vspace{2mm}
+{\footnotesize\color{black!65}145,729 mismatches, 7,470 problems. Files: \tok{judge-audit/results/dce/}.\par}
+\end{frame}
+
+\begin{frame}{Appendix: how we know the published data is bfloat16}
+\textbf{From the bits.} A number computed in bfloat16 and saved as float32 has the last 16 bits of its float32 encoding at zero. A genuine float32 computation gives that by chance once in 65,536.
+\vspace{1mm}
+\begin{center}\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Qwen file, stored hidden states & draft, at $t$ & target, at $t$ & draft, at $t-1$ & target, at $t-1$\\
+\midrule
+share of values exactly in bfloat16 & 1.0000 & 1.0000 & 1.0000 & 1.0000\\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{From the code.} AutoJudge's scripts set \tok{TORCH\_DTYPE=auto}, which loads these models in bfloat16, for the search and for the hidden states.
+
+\smallskip
+\textbf{From a recomputation} (Llama, 20 problems, 422 mismatches, our float32 code): our hidden states differ from theirs by 1.3\% (cosine 0.9999), and our target picks their stored target token at 96.2\% of mismatches; two float32 runs would agree almost always.
+
+\smallskip
+\textbf{Consequence.} Their labels describe the bfloat16 pair; ours will describe the float32 pair. The judge does not care (0.0008), the labels may: step 1b measures it.
+\end{frame}
+
+\end{document}

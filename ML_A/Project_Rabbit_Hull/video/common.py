@@ -180,6 +180,30 @@ def grow_bars(group):
            [FadeIn(r[2]) for r in group]
 
 
+# ---------------------------------------------------------------- layout check
+FRAME_X, FRAME_Y = config.frame_width / 2, config.frame_height / 2   # 7.11 and 4.0 at 16:9
+SAFE = 0.2           # text closer than this to the frame edge is reported
+
+
+def _text_leaves(mob):
+    """The text objects inside mob: each Text, each whole formula, each number counts as one."""
+    if isinstance(mob, (Text, MarkupText, SingleStringMathTex, DecimalNumber)):
+        return [mob]
+    out = []
+    for s in mob.submobjects:
+        out += _text_leaves(s)
+    return out
+
+
+def _box(m):
+    return m.get_left()[0], m.get_right()[0], m.get_bottom()[1], m.get_top()[1]
+
+
+def _label(m):
+    s = getattr(m, "original_text", None) or getattr(m, "tex_string", None) or type(m).__name__
+    return repr(str(s).replace("\n", " ")[:40])
+
+
 class RScene(Scene):
     cap = None
     head = None
@@ -208,6 +232,7 @@ class RScene(Scene):
         return max(self.voice_end - self.renderer.time, 0.0)
 
     def sync(self, gap=None):
+        self.check_layout()
         rest = self.voice_end + (self.GAP if gap is None else gap) - self.renderer.time
         if rest > 0.02:
             self.wait(rest)
@@ -247,6 +272,29 @@ class RScene(Scene):
             (TIMELINE_DIR / f"{type(self).__name__}.json").write_text(json.dumps(out, indent=1))
 
     # ------------------------------------------------ layout
+    def check_layout(self):
+        """Report text that overlaps other text or comes too close to the frame edge (into the timeline)."""
+        if not getattr(self, "_timeline", None):
+            return
+        key = self._timeline[-1]["key"]
+        texts = [t for m in self.mobjects for t in _text_leaves(m) if t.get_fill_opacity() > 0.05]
+        found = []
+        for t in texts:
+            x0, x1, y0, y1 = _box(t)
+            if x0 < -FRAME_X + SAFE or x1 > FRAME_X - SAFE or y0 < -FRAME_Y + SAFE or y1 > FRAME_Y - SAFE:
+                found.append(f"at the frame edge: {_label(t)}")
+        for i, a in enumerate(texts):
+            ax0, ax1, ay0, ay1 = _box(a)
+            for b in texts[i + 1:]:
+                bx0, bx1, by0, by1 = _box(b)
+                if min(ax1, bx1) - max(ax0, bx0) > 0.03 and min(ay1, by1) - max(ay0, by0) > 0.03:
+                    found.append(f"text overlap: {_label(a)} / {_label(b)}")
+        beat = self._timeline[-1]
+        for w in found:
+            if w not in beat.setdefault("warnings", []):
+                beat["warnings"].append(w)
+                print(f"[layout] {type(self).__name__} {key}: {w}", flush=True)
+
     def caption(self, text, run_time=0.6, play=True, say=None, color=INK):
         if say:
             self.say(say)
@@ -290,6 +338,7 @@ class RScene(Scene):
 
     def end(self, linger=1.0):
         """Scene end: let the last clip finish (minus a little), then fade everything."""
+        self.check_layout()
         self.hold(linger)
         self.sync(-0.3)
         self.clear_all()

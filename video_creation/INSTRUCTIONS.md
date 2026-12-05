@@ -2,7 +2,7 @@
 
 You will make narrated, animated explanation videos (a paper, a lecture, a research project, a single
 concept) that a viewer with no background can follow from the first second to the last and understand
-completely. These instructions describe the method that produced a 45-minute film explaining a research
+completely. These instructions describe the method that produced a 52-minute film explaining a research
 project from scratch: how to think about the teaching, and exactly how to build, check and deliver the film.
 Everything you need is in this folder, `video_creation/`: `setup.sh` installs the tools and tests them,
 and `template/` is a tested starting point for a film (script, style, timing, voice, subtitles, rendering
@@ -15,9 +15,9 @@ and checks). Appendix A describes every file.
 **The video has no length limit.** Its length is whatever a newcomer needs to understand the subject
 completely: 10 minutes, 45 minutes, two hours. Never shorten, merge or skip an explanation to make the film
 shorter, and never propose a shorter version unless the requester asks for one. A film that is understood
-is worth more than a short one that is not. The reference film runs 45 minutes over 230 narration beats.
-Even so, the requester's questions afterwards showed five places where it still explained too little
-(Section 3.7).
+is worth more than a short one that is not. The reference film runs 52 minutes over 258 narration beats.
+Even so, the requester's questions afterwards showed five places where it still explained too little,
+and one picture that contradicted its own narration (Section 3.7).
 
 **Your thinking has no time limit either.** Take all the time you need to read, understand, plan and
 review before you produce anything:
@@ -71,7 +71,7 @@ level, language, what to emphasise). Decide everything else yourself and say wha
 | 3 | Script and storyboard | `narration.py` (one line per beat) and `storyboard.md` (narration, picture and number sources per beat) | complete first draft |
 | 4 | Script review | the review passes of Section 3.11, including independent reviewers | a full pass finds nothing to fix |
 | 5 | Voice | `voice/*.wav` and `voice/durations.json`; speech check | no misread name, letter or number |
-| 6 | Scenes | `scenes_*.py`, `scenes.txt` | every scene renders; every number comes from a data file |
+| 6 | Scenes | `scenes_*.py`, `scenes.txt` | every scene renders; every number comes from a data file; every claim about a picture is asserted on the drawn array |
 | 7 | Preview and frame review | 480p renders; a contact sheet per scene | every beat-end frame looks right; no layout warnings left |
 | 8 | Final render and join | the film and the `.srt` | render exit 0 |
 | 9 | Verification | the checks of Section 5 | all numbers within targets, or the exceptions explained |
@@ -158,7 +158,7 @@ an attention output"), so the viewer always knows where they are. Recap at the e
 ### 3.5 The beat: the unit of explanation
 
 - A beat is **one idea**: 1 to 3 spoken sentences (typically 5 to 20 seconds) and the picture that shows
-  exactly that idea. The reference film has 230 beats over 45 minutes.
+  exactly that idea. The reference film has 258 beats over 52 minutes.
 - **The picture follows the voice.** Each visual element appears at the moment the narration names it.
   Not before, because that spoils and distracts. Not long after, because by then the viewer has lost the
   link.
@@ -242,8 +242,26 @@ Each of these was found only after delivery, when the requester asked about a be
 5. **A statement without its frame.** "Each piece is a cone" was said while two hypotheses were being
    compared. The viewer: "you mean in the linear hypothesis?". Missing: naming the framework.
 
-All five are the same failure: a step that was obvious to the author was not on the screen. Hunt for these
-steps in every review pass.
+6. **A picture that contradicted the narration.** The DINOv2 co-activation matrix was meant to show
+   blocks that follow the image classes: archetypes sorted by class, a yellow square around each class,
+   and "52 percent of the co-activation lies inside the squares". The results file stored the matrix
+   already sorted, and the scene sorted it a second time. The picture was shuffled: its squares held
+   10 percent, exactly what chance gives, while the voice said the blocks follow the classes. On top of
+   that, "dominant class" was never defined on screen. The viewer: "I didn't understand this slide: what
+   did we do and what did we find?". No check could see it: the layout was clean and the picture looked
+   plausible. Only computing the number from the drawn array showed it.
+   - The fix: compute every claim from the exact array the scene draws, and assert it in the scene code
+     (Section 5, item 3). Define each term on screen when the voice first uses it (here: an archetype's
+     use, class by class, and the class that uses it most).
+   - The same audit found two more mismatches in beats nobody had asked about. A narration line said the
+     tokens "pile up at the six corners" of a hexagon: computed, 13 percent lay near a corner, where a
+     uniform spread gives 10. The line now says what is true: 13 percent, against 0.1 percent for the
+     other code. And "180, 300 and 60 degrees" was spoken so it sounded like "three hundred and sixty"
+     (the speech check caught it; reordering the numbers fixed it).
+
+Lessons 1 to 5 are the same failure: a step that was obvious to the author was not on the screen. Hunt
+for these steps in every review pass. Lesson 6 is worse, because the film was wrong and looked right:
+check every picture against the numbers, not only against the eye.
 
 ### 3.8 Writing the narration
 
@@ -354,7 +372,8 @@ It:
 5. runs `selftest.sh`: it makes the 35-second demo film in a temporary copy of the template, runs the
    checks of Section 5 on it, and prints PASS or FAIL for each. Where it was tested, every
    check passed, at 480p and at 1080p: median sync deviation 0.05 s, no clip off by more than 0.3 s,
-   loudness -16.6 LUFS, a word error rate of 0 in the speech check, and no layout warnings.
+   loudness -16.6 LUFS, a word error rate of 0 in the speech check, and no layout warnings. With the
+   limiter added later, the 480p self-test gave a true peak of -1.5 dBFS.
 
 A cloud container starts empty: run `setup.sh` again in every new one. On a machine that is already set up
 it is quick, because it skips what is there. The details of each step go to `video_creation/setup.log`.
@@ -435,6 +454,10 @@ comparisons.
   build the mobjects → `say(key)` → `play` and `hold` → `sync()`. End every scene with `self.end()`.
 - **Numbers on screen are read from data files** (`load_json`, `load_npz`) when the scene renders. Never
   type a measured number by hand.
+- **Assert what the picture is meant to show** (Section 5, item 3). When the narration says a picture
+  shows something ("the blocks follow the classes"), compute it from the array you are about to draw and
+  `assert` it next to the drawing code. Read the docs of a results file before reordering anything in it:
+  a matrix may be stored already sorted.
 - **Thousands of points:** use `scatter_image` (one raster image), not thousands of `Dot`s, which are very
   slow. **Matrices:** use `heat_image`.
 - **Moving things:** use `ValueTracker` and `always_redraw`.
@@ -466,8 +489,8 @@ comparisons.
   A job killed half-way loses its work. If background jobs have a time cap, render in batches
   (`ONLY="..."`), then join with `SKIP_RENDER=1 ./render.sh`.
 - **File size:** GitHub refuses files over 100 MB. At CRF 24 with `-tune animation` and mono AAC at
-  96 kb/s, 45 minutes of 1080p30 comes to about 82 MB. If a film is longer, split it into parts (each with
-  its own `.srt`). Never shorten the content to fit a size limit.
+  96 kb/s, 52 minutes of 1080p30 came to 95 MB, just under the limit. If a film is longer, split it into
+  parts (each with its own `.srt`). Never shorten the content to fit a size limit.
 
 ### 4.6 Rendering and joining
 
@@ -476,7 +499,7 @@ comparisons.
 - The join:
   1. concatenates the scene videos;
   2. pads each scene's audio to its video length, concatenates, and normalises loudness (EBU R128:
-     -16 LUFS integrated, -1.5 dBTP true peak);
+     -16 LUFS integrated, -1.5 dBTP true peak), then limits the level to -2 dBFS;
   3. builds subtitles from the script: at most 84 characters per subtitle, 2 lines of at most 44, timed in
      proportion to characters within each clip;
   4. encodes once: libx264, preset slow, tune animation, CRF 24, yuv420p; AAC mono 96 kb/s at 48 kHz;
@@ -495,19 +518,32 @@ comparisons.
    - Open the full-size frames (`--full`) wherever something looks crowded.
    - The automatic check does not see labels crossing curves, arrows or data, so look for those
      yourself, along with cut-off text, empty beats, and pictures that do not match the words.
-3. **Speech check:** `python tools/asr_check.py`.
+3. **Each picture's claim, computed.** List every beat where the narration states something a picture
+   shows: "the blocks follow the classes", "the tokens reach the corners", "52 percent inside the
+   squares", "both hexagons agree".
+   - Compute that statement from the exact array the scene draws, after every reordering, scaling and
+     selection, not from the results file.
+   - Assert it in the scene code, so that a wrong picture stops the render:
+     `assert inside_share(drawn, labels) > 0.3`. Write on screen the number the computation gives.
+   - Compare it with the obvious baseline (chance, a uniform spread, a shuffled order). A picture whose
+     number is close to the baseline shows nothing, whatever it looks like.
+   - Beware data stored already sorted (a matrix saved together with its order): applying the order
+     again shuffles it, and the result still looks like a matrix.
+4. **Speech check:** `python tools/asr_check.py`.
    - Expect a median word error rate of about 0.03.
    - Read the 15 worst clips. Most differences are formatting ("65 percent" against "65%").
    - Fix real misreadings (a name, an acronym, a letter) with `TTS_FIX` and regenerate those clips.
-4. **Sync and sound:** `python tools/av_check.py film.mp4`. Expect:
+5. **Sync and sound:** `python tools/av_check.py film.mp4`. Expect:
    - a median deviation of about 0.05 s between planned and actual clip starts, and no clip off by more
      than 0.3 s (except the very first clip, which has no silence before it);
    - no silence over 4 s;
    - integrated loudness of about -16 LUFS;
+   - a true peak of about -1.5 dBFS, at most -0.5 (`render.sh` limits the level after the loudness
+     normalisation, because the AAC encoder can push a sharp sound above 0 dBFS);
    - a film duration equal to the sum of the scenes.
-5. **Streams:** h264 1920×1080 30 fps, AAC mono 48 kHz, mov_text subtitles tagged English (`av_check.py`
+6. **Streams:** h264 1920×1080 30 fps, AAC mono 48 kHz, mov_text subtitles tagged English (`av_check.py`
    prints them).
-6. **Watch the joins:** play the transitions between chapters at full speed, plus the beginning and the
+7. **Watch the joins:** play the transitions between chapters at full speed, plus the beginning and the
    end.
 
 In your report, give the actual numbers. If a check failed or was skipped, say so.
@@ -554,8 +590,8 @@ A viewer's "I didn't understand X" is a bug report about a beat, not about the v
 
 ## Reference film
 
-The complete sources of the 45-minute reference film are in this repository, in
-`ML_A/Project_Rabbit_Hull/video/`: 24 scenes and 230 beats, explaining a critical study of the paper
+The complete sources of the 52-minute reference film are in this repository, in
+`ML_A/Project_Rabbit_Hull/video/`: 25 scenes and 258 beats, explaining a critical study of the paper
 *Into the Rabbit Hull*. The film itself is `box_or_simplex.mp4` there. Read its `narration.py` to see the
 level of detail and the gradual build-up this document asks for, and its scenes for richer animation
 patterns. The template's `common.py` and `render.sh` are generalised from that film's.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render the 24 scenes of "Box or Simplex?" (in parallel), then join them into box_or_simplex.mp4
+# Render the 25 scenes of "Box or Simplex?" (in parallel), then join them into box_or_simplex.mp4
 # with the narration (loudness-normalised) and English subtitles (also written to box_or_simplex.srt).
 # Needs: manim (CE >= 0.18), numpy, a LaTeX install (latex + dvisvgm), ffmpeg, the Inter font,
 #        and the project's results in ../code/results.
@@ -25,7 +25,7 @@ SCENES=(
   scenes_1_background:S03_Linear scenes_1_background:S04_Dictionary scenes_1_background:S05_Convex
   scenes_1_background:S06_Minkowski scenes_1_background:S07_AA
   scenes_2_paper:S08_MRH scenes_2_paper:S09_PaperArgs scenes_2_paper:S10_Method
-  scenes_3_c1:S11_Repair scenes_3_c1:S12_Nested scenes_3_c1:S13_Budget scenes_3_c1:S14_Hexagon
+  scenes_3_c1:S11_Repair scenes_3_c1:S12_Nested scenes_3_c1:S13_Budget scenes_3_c1:S14_Hexagon scenes_3_c1:S14b_Clouds
   scenes_4_c2:S15_Attention scenes_4_c2:S16_Residual scenes_4_c2:S17_LayerNorm
   scenes_5_c3:S18_Chords scenes_5_c3:S19_Sandwich scenes_5_c3:S20_Blocks
   scenes_6_c45:S21_Identifiability scenes_6_c45:S22_Position scenes_6_c45:S23_Conclusion
@@ -79,7 +79,9 @@ for v in "${VIDEOS[@]}"; do
   LABELS+="[a$i]"
   i=$((i + 1))
 done
-FILTER+="${LABELS}concat=n=${#VIDEOS[@]}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11[a]"
+# loudness to -16 LUFS, then a limiter at -2 dBFS: the AAC encoder can push a sharp transient
+# about 1.5 dB above the level it is given, past 0 dBFS (true peak)
+FILTER+="${LABELS}concat=n=${#VIDEOS[@]}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.79:level=disabled:latency=true[a]"
 SRT_IDX=$i
 # one video encode for the whole film: still frames and text compress very well at this setting
 ffmpeg -v error -y -f concat -safe 0 -i "$LIST" "${INPUTS[@]}" -i "${OUT%.mp4}.srt" \

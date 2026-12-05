@@ -75,6 +75,8 @@ check("sync, clips off by more than 0.3 s", off == 0, int(off) if off == off els
 check("silences over 4 s", "silences over 4 s: none" in av, "none" if "over 4 s: none" in av else "some", "none")
 lufs = number(r"integrated loudness: \['(-?[\d.]+)'\]")
 check("integrated loudness", -17.5 <= lufs <= -14.5, f"{lufs} LUFS", "-16 LUFS, within 1.5")
+peak = number(r"true peak: \['(-?[\d.]+)'\]")
+check("true peak", peak <= -0.5, f"{peak} dBFS", "about -1.5 dBFS, at most -0.5")
 film, scenes = number(r"film ([\d.]+) s,"), number(r"sum of scenes ([\d.]+) s")
 check("film duration against the sum of the scenes", abs(film - scenes) <= 0.3, f"{film} s, {scenes} s", "equal")
 for stream in ("codec_name=h264", "codec_name=aac", "codec_name=mov_text", "language=eng"):

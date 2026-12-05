@@ -2,7 +2,7 @@
 
 Everything an agent needs to make a narrated, animated explanation video of a paper, a lecture, a research
 project or a single concept, that a viewer with no background can follow and fully understand. The method
-and the tools come from the 45-minute reference film in `ML_A/Project_Rabbit_Hull/video/`.
+and the tools come from the 52-minute reference film in `ML_A/Project_Rabbit_Hull/video/`.
 
 ## Read this first
 
@@ -60,5 +60,6 @@ faster-whisper 1.2.1):
   included. The system packages were already installed there; on a bare container, installing LaTeX adds
   several minutes. A second run on the ready machine took 1 min 16 s.
 - The self-test passed at 480p and at 1080p: median sync deviation 0.05 s, no clip off by more than 0.3 s,
-  loudness -16.6 LUFS, a word error rate of 0 in the speech check, no layout warnings.
-- The same pipeline made the 45-minute reference film.
+  loudness -16.6 LUFS, a word error rate of 0 in the speech check, no layout warnings. After a limiter
+  was added to the join, the 480p self-test passed all 12 checks, with a true peak of -1.5 dBFS.
+- The same pipeline made the 52-minute reference film.
