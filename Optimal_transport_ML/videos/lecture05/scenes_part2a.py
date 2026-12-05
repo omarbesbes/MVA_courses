@@ -738,7 +738,7 @@ class S20_MonteCarlo(RScene):
         terms = D["mc3_terms"]
         pts = VGroup(*[Dot(PP.p(a, v), radius=0.1, color=DIR) for a, v in zip((0, 30, 60), terms)])
         vls = VGroup(*[outlined(T(num(v), size=22, color=DIR)).next_to(PP.p(a, v), side, buff=0.15)
-                       for a, v, side in zip((0, 30, 60), terms, (UR, LEFT, RIGHT))])   # apart from each other
+                       for a, v, side in zip((0, 30, 60), terms, (RIGHT, LEFT, RIGHT))])   # apart from each other
         avg = T(f"average: {num(D['mc3_value'])}", size=26, color=DIR).move_to([5.0, 0.4, 0])
         ex = T(f"exact: {num(D['cross_sw2sq'])}", size=26, color=SLICED).next_to(avg, DOWN, buff=0.3)
         lvl = DashedLine(PP.p(0, D["cross_sw2sq"]), PP.p(360, D["cross_sw2sq"]), color=SLICED, stroke_width=2)

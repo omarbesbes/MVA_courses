@@ -455,7 +455,7 @@ class S24_Signal(RScene):
         bt = para(["noise: two samples of the", f"same distribution, about {num(nz)}"], size=22, color=MUTED)
         bt.move_to([4.6, -0.5, 0])
         sq = M(r"0.14^2 + 0.11^2 \approx 0.18^2", size=32, color=ACC).move_to([4.6, -1.5, 0])
-        dl = T("d = 50: barely above the noise", size=22, color=BAD).next_to(sq, DOWN, buff=0.3).shift(0.25 * RIGHT)
+        dl = T("d = 50: barely above the noise", size=22, color=BAD).next_to(sq, DOWN, buff=0.22)
         self.say("sg_noise")
         self.play(FadeIn(band), FadeIn(bt), run_time=0.7)
         upto(self, "sg_noise", "Roughly")
@@ -728,7 +728,7 @@ class S26_Generative(RScene):
         g0, d0 = 0.8, 3.4
         gp = Dot(nl.x(g0) + 0.32 * UP, radius=0.11, color=SRC)
         dp = Dot(nl.x(d0) + 0.32 * DOWN, radius=0.11, color=TGT)
-        gl = T("generated point", size=20, color=SRC).next_to(gp, UP, buff=0.15)
+        gl = T("generated point", size=20, color=SRC).next_to(gp, LEFT, buff=0.15)     # clear of the brace above
         dl = T("data point of the same rank", size=20, color=TGT).next_to(dp, DOWN, buff=0.15)
         brace = BraceBetweenPoints(nl.x(g0), nl.x(d0), direction=UP, color=MUTED).shift(0.6 * UP)
         gpt = T("gap", size=22, color=MUTED).next_to(brace, UP, buff=0.1)
