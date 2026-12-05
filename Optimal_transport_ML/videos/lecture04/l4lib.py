@@ -253,3 +253,41 @@ def atom(P, x, y, height, color=TGT, width=0.12):
     """A point mass drawn as a bar of the given scene height standing on the line y."""
     return Rectangle(width=width, height=height, stroke_width=0, fill_color=color,
                      fill_opacity=0.9).move_to(P.p(x, y), aligned_edge=DOWN)
+
+
+def upto(scene, key, phrase, lead=0.3):
+    """Wait until the narration of the current beat `key` reaches `phrase` (estimated by word count)."""
+    text = NARRATION.get(key, "")
+    if phrase not in text:
+        raise ValueError(f"{phrase!r} not in beat {key}")
+    frac = len(text[:text.index(phrase)].split()) / max(len(text.split()), 1)
+    start = scene.voice_end - (scene.dur(key) if key in VOICE else max(2.0, len(text.split()) / 2.5))
+    t = start + frac * (scene.voice_end - start) - lead
+    if t - scene.renderer.time > 0.02:
+        scene.wait(t - scene.renderer.time)
+
+
+SLACK_STOPS = [(0.0, "#161B26"), (0.3, "#3A4150"), (0.65, "#8C95A6"), (1.0, "#E6E9EF")]   # grey: dark = slack 0
+
+
+def slack_rgb(x):
+    """Grey shade of a slack value scaled to [0, 1] (array or scalar), as RGB in 0..255."""
+    xs = np.array([s[0] for s in SLACK_STOPS])
+    cols = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for _, c in SLACK_STOPS], dtype=float)
+    x = np.clip(np.asarray(x, dtype=float), 0, 1)
+    return np.stack([np.interp(x, xs, cols[:, k]) for k in range(3)], axis=-1)
+
+
+def slack_color(x):
+    r, g, b = slack_rgb(x)
+    return rgb_to_color([r / 255, g / 255, b / 255])
+
+
+def slack_image(mat, height=4.0, vmax=None, gamma=1.0):
+    """A slack matrix as a grey pixel image: dark where the slack is zero (same scale as slack_color)."""
+    m = np.asarray(mat, dtype=float)
+    hi = np.nanmax(m) if vmax is None else vmax
+    img = ImageMobject(slack_rgb((np.clip(m, 0, None) / max(hi, 1e-12)) ** gamma).astype(np.uint8))
+    img.set_resampling_algorithm(RESAMPLING_ALGORITHMS["nearest"])
+    img.height = height
+    return img

@@ -27,8 +27,8 @@ SCENES = [
         "intro_answer": "The answer is a second problem, about prices, which looks at the same transport from "
                         "the other side. This is duality. Its best prices are called potentials.",
         "intro_why": "Potentials turn out to be a key to much of the course: Brenier's theorem, which says "
-                     "when the best transport is a map, fast algorithms, a distance between distributions "
-                     "called W one, and the training of some generative networks.",
+                     "when the best transport sends each point to a single place, fast algorithms, a distance "
+                     "between distributions called W one, and the training of some generative networks.",
         "intro_parts": "The film has two parts. Part 1: prices that certify a plan. Part 2: what duality gives.",
         "intro_plan1": "Here is the plan of part 1. Chapter 1 recalls the transport problem. Chapter 2 "
                        "introduces prices, on a small shipping example. Chapter 3 does the same for "
@@ -101,8 +101,9 @@ SCENES = [
                    "over all admissible prices. This is the dual problem. Its unknowns are six prices, which "
                    "may be any numbers, even negative. And it has one rule per route: nine rules.",
         "pr_best": "Here is a better price list: loading prices 1, 3 and 0, and unloading prices 3, 4 and 1. "
-                   "The table shows every route price next to its cost. Each one is at most the cost, so these "
-                   "prices are admissible.",
+                   "Where they come from is shown in section 2.4; for now, just check them. The table shows "
+                   "every route price next to its cost. Each one is at most the cost, so these prices are "
+                   "admissible.",
         "pr_best_bill": "Their bill: 0.5 times 1, plus 0.3 times 3, plus 0.2 times 0, plus 0.4 times 3, plus "
                         "0.4 times 4, plus 0.2 times 1. That makes 4.4: exactly the cost of our plan. Is this "
                         "a coincidence?",
@@ -163,9 +164,10 @@ SCENES = [
                    "so the plan takes the second row and gets 3. If the prices choose first, the plan answers "
                    "with the smallest entry of their column, 1 or 2, so the prices take the second column and "
                    "get only 2. Choosing second helps.",
-        "sd_deep": "So the swapped value is at most the original one: that easy direction is weak duality "
-                   "again. For linear programs, the swap changes nothing at all. That is the deep part, and "
-                   "the course book proves it.",
+        "sd_deep": "So the swapped value is at most the original one. We will see in a moment that the swapped "
+                   "problem is exactly the price problem, so this easy direction is weak duality again. For "
+                   "linear programs, the swap changes nothing at all. That is the deep part, and the course "
+                   "book proves it.",
         "sd_inner": "The inner minimum is easy. Remember that the rules were removed: P only has to be "
                     "nonnegative, so amounts can be as large as we like. If some slack is negative, piling "
                     "goods on that route sends the value down to minus infinity. If no slack is negative, the "
@@ -201,9 +203,7 @@ SCENES = [
         "cs_walk_check": "Then check the four unused routes. From warehouse 1 to shop 2, the slack is 3. From "
                          "2 to 3, it is 4. From 3 to 1, and from 3 to 3, it is 2. All positive. The prices are "
                          "admissible, the bill matches the cost, and the plan is certified.",
-        "cs_colleague": "Now take the plan that costs 4.6, from the proof of weak duality. It sends 0.4 from "
-                        "warehouse 1 to shop 1, and 0.1 to shop 3. It sends 0.3 from warehouse 2 to shop 2. "
-                        "And warehouse 3 sends 0.1 to each of shops 2 and 3.",
+        "cs_colleague": "Now take the plan that costs 4.6, from the proof of weak duality.",
         "cs_colleague_walk": "Walk along its routes, starting this time from f 1 equal to 0. This gives "
                              "unloading prices 4 and 2 for shops 1 and 3, then f 3 equal to 1, then g 2 equal "
                              "to 3, then f 2 equal to 4.",
@@ -212,10 +212,11 @@ SCENES = [
                         "admissible, so they certify nothing. Their bill is 4.6, more than the 4.4 of our "
                         "plan: that alone shows that they cannot be admissible.",
         "cs_cycle": "The negative slack even shows how to improve. Move a small amount epsilon around a cycle "
-                    "of routes. Add epsilon from warehouse 2 to shop 1, and remove it from warehouse 1 to shop "
-                    "1. Add it from warehouse 1 to shop 3, and remove it from warehouse 3 to shop 3. Add it "
-                    "from warehouse 3 to shop 2, and remove it from warehouse 2 to shop 2. Every row sum and "
-                    "every column sum stays the same.",
+                    "of routes: start from the route with negative slack, and close a loop using only used "
+                    "routes. Add epsilon from warehouse 2 to shop 1, and remove it from warehouse 1 to shop 1. "
+                    "Add it from warehouse 1 to shop 3, and remove it from warehouse 3 to shop 3. Add it from "
+                    "warehouse 3 to shop 2, and remove it from warehouse 2 to shop 2. Every row sum and every "
+                    "column sum stays the same.",
         "cs_cycle_cost": "The cost changes by 6, minus 4, plus 2, minus 3, plus 4, minus 7: minus 2 per unit "
                          "of epsilon. That is exactly the slack of the new route.",
         "cs_cycle_why": "Why the slack? Around a closed cycle, every price f and g appears once with a plus "
@@ -235,9 +236,9 @@ SCENES = [
         "ra_gauge_ex": "The linear-program solver actually returned loading prices 0, 2 and minus 1, and "
                        "unloading prices 4, 5 and 2: ours, with every loading price lowered by 1 and every "
                        "unloading price raised by 1. A negative price is allowed: it is a discount.",
-        "ra_rate": "Prices also have a meaning: they are rates. Move a small amount t of supply from warehouse "
-                   "2 to warehouse 1, and solve the transport problem again for each t. A negative t moves "
-                   "supply the other way.",
+        "ra_rate": "Prices also have a meaning: they are rates. Move an amount t of supply from warehouse 2 to "
+                   "warehouse 1, and solve the transport problem again for each t between minus 0.5 and 0.3. A "
+                   "negative t moves supply the other way.",
         "ra_rate_plot": "Near t equal to 0, the optimal cost is a straight line, with slope minus 2. That is f "
                         "1 minus f 2: 1 minus 3. It is a difference of prices, so the shift does not matter.",
         "ra_rate_why": "Why? For small t, the plan can absorb the change on its own routes: warehouse 1 sends "
@@ -245,12 +246,16 @@ SCENES = [
                        "zero-slack routes, and the prices stay admissible, since the rule does not involve the "
                        "supplies. So the prices still certify the plan, and the optimal cost equals their "
                        "bill, which changes by f 1 times t, minus f 2 times t.",
-        "ra_kinks": "Further away, the slope changes: minus 4 on the left, plus 1 on the right. At t equal to "
-                    "minus 0.3, the route from warehouse 1 to shop 1 runs empty. At t equal to 0.1, the route "
-                    "from warehouse 2 to shop 1 runs empty. Beyond these points, the plan must reroute. On the "
-                    "right, warehouse 1 takes over part of shop 2 from warehouse 2: 8 minus 7, so 1 per unit. "
-                    "On the left, the reroute through shops 3 and 2 costs 3 minus 2 minus 4 plus 7, so 4 per "
-                    "unit.",
+        "ra_kinks": "Further away, the slope changes. Going left, warehouse 1 has less to ship. At t equal to "
+                    "minus 0.3, its route to shop 1 runs empty, and the plan must reroute. Warehouse 1 sends "
+                    "less to shop 3, which saves 2. Warehouse 3 sends more to shop 3, at 3, and less to shop "
+                    "2, which saves 4. And warehouse 2 sends more to shop 2, at 7. Per unit: minus 2, plus 3, "
+                    "minus 4, plus 7, which is 4. Each unit moved to the left costs 4 more, so the slope there "
+                    "is minus 4.",
+        "ra_kinks_right": "Going right, warehouse 2 has less to ship. At t equal to 0.1, its route to shop 1 "
+                          "runs empty. Beyond that, warehouse 1 takes over part of shop 2 from warehouse 2: it "
+                          "pays 8 more and saves 7, so 1 per unit. The slope there is plus 1. The solver "
+                          "confirms that these reroutes are the cheapest ones.",
         "ra_convex": "The optimal cost is the largest of the admissible bills. Each bill adds up the supplies "
                      "and demands, each times a fixed price, so it is a straight line in the supplies. The "
                      "largest of straight lines is a convex function: shaped like a bowl, with every chord "
@@ -292,9 +297,10 @@ SCENES = [
                    "is the integral of f times the density. For atoms, it is the sum of f at each atom, times "
                    "its mass.",
         "ge_weak": "Weak duality has the same proof. Since the coupling has marginals alpha and beta, "
-                   "averaging f of x over the coupling gives the integral of f against alpha, and averaging g "
-                   "of y gives the integral of g against beta. So the bill is the average of f of x plus g of "
-                   "y over the coupling. And that is at most the average cost.",
+                   "averaging f of x over the coupling gives the integral of f against alpha: cut the line "
+                   "into small intervals, and each one carries the same mass under both. In the same way, "
+                   "averaging g of y gives the integral of g against beta. So the bill is the average of f of "
+                   "x plus g of y over the coupling. And that is at most the average cost.",
         "ge_theorem": "Kantorovich's duality theorem is proved in the course book. Suppose the places where "
                       "alpha and beta live are compact, meaning closed and bounded, like the interval from 0 "
                       "to 1. Suppose the cost is continuous. Then the cheapest coupling costs exactly the "
@@ -309,39 +315,43 @@ SCENES = [
                           "most each of them. Being at most the first says that f of x plus g of 0 is at most "
                           "x squared, the cost of going to 0. Being at most the second says that f of x plus g "
                           "of 1 is at most the square of x minus 1, the cost of going to 1.",
-        "ge_example_bill": "The integral of f over the interval: the area under x squared up to one third is 1 "
-                           "eighty-first. The area under the second parabola after one third is 8 "
-                           "eighty-firsts, minus a strip of width two thirds and height one third: in total, "
-                           "minus 1 ninth. The target part of the bill is one third times 0, plus two thirds "
-                           "times one third: 2 ninths. The bill is 1 ninth, the cost of our plan. The plan is "
-                           "certified. Where these prices come from is the subject of chapter 4.",
+        "ge_example_bill": "The integral of f over the interval has three parts: 1 eighty-first under x "
+                           "squared, up to one third; 8 eighty-firsts under the square of x minus 1, after one "
+                           "third; and minus a strip of width two thirds and height one third, which is 2 "
+                           "ninths. In total, minus 1 ninth. The target part of the bill is one third times 0, "
+                           "plus two thirds times one third: 2 ninths. The bill is 1 ninth, the cost of our "
+                           "plan. The plan is certified. Where these prices come from is the subject of "
+                           "chapter 4.",
     }),
     ("S08_Slack", {
         "sl_def": "The slack is now a function of two variables: c of x y, minus f of x, minus g of y. It is "
-                  "never negative. Picture it as a landscape over the square of pairs. In the running example, "
-                  "only the two lines y equal to 0 and y equal to 1 matter.",
-        "sl_rule": "Complementary slackness carries over too, as the book shows. When f and g are optimal "
-                   "prices, an optimal coupling puts mass only where their slack is zero. This zero set is "
-                   "called the contact set.",
-        "sl_running": "In the running example, y takes only two values, so the landscape is just two curves. "
-                      "The slack for going to 0 is zero on the first third, then it rises. The slack for going "
-                      "to 1 falls to zero at one third, and stays at zero after that.",
+                  "never negative. Picture it as a shade over the square of pairs, dark where it is zero. In "
+                  "the running example, only the two lines y equal to 0 and y equal to 1 matter.",
+        "sl_rule": "Complementary slackness carries over too, as the book shows. Fix optimal prices f and g. "
+                   "Then every optimal coupling puts mass only where their slack is zero, by the argument of "
+                   "chapter 2: its cost equals their bill. This zero set is called the contact set.",
+        "sl_running": "Plot the slack along each of the two lines. For going to 0, it is zero on the first "
+                      "third, then it rises. For going to 1, it falls to zero at one third, and stays at zero "
+                      "after that.",
         "sl_running_plan": "So the first third can only go to 0, and the rest only to 1. The contact set is "
                            "exactly our plan.",
         "sl_bells": "A smooth example on the whole line. Move the standard bell curve, with mean 0 and "
-                    "standard deviation 1, onto a bell with mean 1 and standard deviation 2. One can check "
-                    "that these are potentials: f of x equals minus x squared, minus 2 x. And g of y equals y "
-                    "squared, minus half the square of y minus 1.",
+                    "standard deviation 1, onto a bell with mean 1 and standard deviation 2. The standard "
+                    "deviation measures the spread around the mean. One can check that these are potentials: f "
+                    "of x equals minus x squared, minus 2 x. And g of y equals y squared, minus half the "
+                    "square of y minus 1.",
         "sl_bells_slack": "Their slack is half the square of the quantity y minus 1 minus 2 x. It is zero "
                           "exactly on the line y equals 1 plus 2 x: a valley in the landscape.",
-        "sl_bells_map": "That line is the optimal map: it sends each x to 1 plus 2 x, which stretches the "
-                        "first bell by 2 and shifts it by 1, exactly onto the second. All the mass moves along "
-                        "the valley, where the slack is zero.",
-        "sl_bells_bill": "Let us check that the bill meets the cost. Under the first bell, x squared averages "
-                         "1 and x averages 0, so f averages minus 1. Under the second bell, y squared averages "
-                         "5, its mean squared plus its standard deviation squared, and the square of y minus 1 "
-                         "averages 4, so g averages 3. The bill is minus 1 plus 3: 2. The map moves x by 1 "
-                         "plus x, and the average of 1 plus x, squared, is 1 plus 1: also 2.",
+        "sl_bells_map": "That line is the optimal map, as we check next: it sends each x to 1 plus 2 x, which "
+                        "stretches the first bell by 2 and shifts it by 1, exactly onto the second. All the "
+                        "mass moves along the valley, where the slack is zero.",
+        "sl_bells_bill": "Let us check that the bill meets the cost. The standard deviation squared is the "
+                         "average squared distance to the mean, so the average of a square is the mean squared "
+                         "plus the standard deviation squared. Under the first bell, x squared averages 0 plus "
+                         "1, and x averages 0, so f averages minus 1. Under the second bell, y squared "
+                         "averages 1 plus 4, which is 5, and the square of y minus 1 averages 4, so g averages "
+                         "3. The bill is minus 1 plus 3: 2. The map moves x by 1 plus x, which has mean 1 and "
+                         "standard deviation 1, so its square averages 1 plus 1: also 2.",
         "sl_forbid": "Notice what optimal potentials do. They do not move any mass. They forbid: every pair "
                      "with positive slack is a route that no optimal plan uses. The plan can only live on the "
                      "floor of the valley.",
@@ -375,8 +385,9 @@ SCENES = [
                       "1 equal to one third. The best loading price at x is the smaller of x squared, minus 0, "
                       "and the square of the difference x minus 1, minus one third. That is exactly the f of "
                       "chapter 3.",
-        "ct_running2": "The other way round, the c-transform of this f gives back 0 at y equal to 0, and one "
-                       "third at y equal to 1. Each price list is the best answer to the other.",
+        "ct_running2": "The other way round, the c-transform of this f gives back 0 at y equal to 0, a minimum "
+                       "reached on the first third, and one third at y equal to 1, a minimum reached after one "
+                       "third. Each price list is the best answer to the other.",
     }),
     ("S10_SemiDual", {
         "sd2_improve": "Replacing g by the c-transform of f never lowers the bill. The c-transform is the "
@@ -427,11 +438,12 @@ SCENES = [
                    "Changing one side at a time cannot find this move.",
         "alt_start": "The outcome even depends on where it starts. From f equal to 0, 0 and 1, it stalls at "
                      "4.0. From f equal to 1, 0 and 0, it happens to reach 4.4.",
-        "alt_sinkhorn": "The cure is to replace the hard minimum by a soft one, which averages over the values "
-                        "close to the minimum. This is called entropic regularisation. Then alternating best "
-                        "answers becomes Sinkhorn's algorithm, and it converges: not exactly to 4.4, but to "
-                        "the optimum of the softened problem, which is close to it when the softening is "
-                        "small. That is the subject of Lecture 7.",
+        "alt_sinkhorn": "The cure is to replace the hard minimum by a soft one: instead of keeping only the "
+                        "smallest value, take a weighted average, in which the values close to the smallest "
+                        "count far more than the others. This is called entropic regularisation. Then "
+                        "alternating best answers becomes Sinkhorn's algorithm, and it converges: not exactly "
+                        "to 4.4, but to the optimum of the softened problem, which is close to it when the "
+                        "softening is small. That is the subject of Lecture 7.",
     }),
     ("S13_Lipschitz", {
         "lip_def": "One more property, which matters for the theory and for chapter 7. A function is called "
@@ -449,9 +461,9 @@ SCENES = [
                        "whatever f is. With the distance as cost, L is 1: when y moves, its distance to x "
                        "changes by at most the length of the move. So every c-transform is 1-Lipschitz.",
         "lip_theory": "This is the key to proving that best prices exist. The candidates can be taken as "
-                      "c-transforms, which are all equally regular. On a bounded space, after a shift, they "
-                      "are also bounded. A compactness theorem of analysis then guarantees that a best one "
-                      "exists.",
+                      "c-transforms, which all share the Lipschitz constant of the cost. On a bounded space, "
+                      "after a shift, they are also bounded. A theorem of analysis says that such a family is "
+                      "compact, so the best bill is reached.",
         "lip_recap": "Recap of chapter 4. The c-transform of f is the best answer to it: column minima, or a "
                      "lower envelope. One potential is enough: the semi-dual. A third transform brings nothing "
                      "new, and best prices can be chosen c-concave. Alternating best answers can stall. And "
@@ -497,7 +509,7 @@ SCENES = [
         "br_statement": "Brenier's theorem is about the squared distance, in any dimension, for distributions "
                         "with a finite average squared distance to the origin. If the source has a density, "
                         "then the optimal coupling is a map, it is unique, and it is the gradient of a convex "
-                        "function, phi.",
+                        "function, phi. Maps and gradients are explained next.",
         "br_density": "Having a density means that the mass is spread out: no single point, line, or other set "
                       "of zero volume carries any mass.",
         "br_convex": "A reminder. A function is convex when its graph is shaped like a bowl: every chord lies "
@@ -561,9 +573,9 @@ SCENES = [
                           "are many: the slopes of all the lines through that point that stay below the graph. "
                           "They form the subdifferential. For our phi at one third, it is every slope from 0 "
                           "to 1.",
-        "le_double": "One more classical fact. A convex function without jumps is the Legendre transform of "
-                     "its own Legendre transform: phi star star equals phi. It is the counterpart of the "
-                     "round-trip rules of chapter 4.",
+        "le_double": "One more classical fact. A convex function whose graph has no breaks is the Legendre "
+                     "transform of its own Legendre transform: phi star star equals phi. It is the counterpart "
+                     "of the round-trip rules of chapter 4.",
     }),
     ("S19_BrenierProof", {
         "bp_convex": "Step three. Best prices can be chosen with psi equal to phi star, and phi equal to psi "
@@ -576,14 +588,17 @@ SCENES = [
         "bp_smooth": "Where phi has no kink, it has only one slope: its gradient. There, the contact set "
                      "allows a single destination: y equals the gradient of phi at x.",
         "bp_ae": "And kinks are rare. A theorem says that the kinks of a convex function fill zero volume. On "
-                 "the line, for example, the slope never decreases, and each jump uses up part of its total "
-                 "rise, so only a few jumps can be large: the jumps can be listed one by one, and such a list "
-                 "has zero length. Since alpha has a density, the kinks carry no mass.",
+                 "a segment of the line, for example, the slope never decreases and stays in a bounded range. "
+                 "So, for each size, only finitely many jumps of the slope exceed it, and all the kinks can be "
+                 "listed one by one. Cover the first by an interval of length epsilon, the second by one of "
+                 "length epsilon over 2, and so on: the total length is at most 2 epsilon, as small as we "
+                 "like. Since alpha has a density, the kinks carry no mass.",
         "bp_map": "So all source points, except a set carrying no mass, have a single destination. We say: "
                   "almost every point. The coupling is the map T equal to the gradient of phi, with phi "
                   "convex. That is Brenier's theorem.",
-        "bp_unique": "Uniqueness comes for free. Fix one optimal pair of potentials. Every optimal coupling "
-                     "lives on its contact set, so every optimal coupling is this same map.",
+        "bp_unique": "Uniqueness comes for free. Fix one optimal pair of potentials. By complementary "
+                     "slackness, every optimal coupling lives on its contact set, so every optimal coupling is "
+                     "this same map.",
         "bp_running": "The running example shows each step. Phi is flat on the first third: slope 0, so those "
                       "points go to 0. After one third the slope is 1, so those points go to 1. The kink at "
                       "one third is a single point, which carries no mass.",
@@ -641,21 +656,24 @@ SCENES = [
                       "point to its depot moves alpha onto beta. And every point travels along a contact, "
                       "because its own depot is where the minimum is reached. By complementary slackness, this "
                       "map is optimal.",
-        "gr_running": "In the running example, from equal prices, the gradient is one third minus one half, "
-                      "and two thirds minus one half: minus 1 sixth, and plus 1 sixth. Take one step of size "
-                      "1: each price moves by its entry of the gradient, to minus 1 sixth and plus 1 sixth. "
-                      "The wall moves to one third.",
+        "gr_running": "In the running example, start from prices 0 and 0. The gradient is one third minus one "
+                      "half, and two thirds minus one half: minus 1 sixth, and plus 1 sixth. Take one step of "
+                      "size 1: each price moves by its entry of the gradient, to minus 1 sixth and plus 1 "
+                      "sixth. The wall moves to one third. These are the prices g of chapter 3, lowered by 1 "
+                      "sixth.",
         "gr_running2": "Now the cells hold the right masses. E has risen from 1 twelfth to 1 ninth, the "
                        "optimal cost of the running example. A single step suffices here only because a step "
                        "of size 1 happens to move the wall by exactly the missing sixth. In general, many "
                        "steps are needed.",
-        "gr_2d": "In the plane: the unit square, with uniform mass, five depots, and the squared distance as "
-                 "cost. The four depots near the corners must serve shares of 0.1, 0.15, 0.2 and 0.2. The "
-                 "depot in the centre must serve 0.35. The numbers that follow come from a computer simulation.",
+        "gr_2d": "In the plane: the unit square, with uniform mass, five depots, placed as on the screen, and "
+                 "the squared distance as cost. The four depots near the corners must serve shares of 0.1, "
+                 "0.15, 0.2 and 0.2. The depot in the centre must serve 0.35. The numbers that follow come "
+                 "from a computer simulation.",
         "gr_2d_start": "With equal prices, the cells are Voronoi cells. The central cell holds only 0.16 of "
                        "the mass, instead of 0.35, while the corner cells hold about 0.2 each.",
-        "gr_2d_run": "Each step adds 0.3 times the mismatch to the prices. The walls slide, and stay straight. "
-                     "The central cell grows, and the others adjust.",
+        "gr_2d_run": "Each step adds 0.3 times the mismatch to the prices: the share minus the mass that the "
+                     "cell attracts. The walls slide, and stay straight. The central cell grows, and the "
+                     "others adjust.",
         "gr_2d_end": "After 80 steps, the masses match the shares to within one ten-thousandth. E has climbed "
                      "from 0.036 to 0.0511, which is also the transport cost of the final cells: the bill "
                      "meets the cost.",
@@ -685,9 +703,10 @@ SCENES = [
                       "distance, W two squared, goes from 0.115 to 0.032, then 0.024, then 0.022. It "
                       "approaches 1 over 48, with the points at one quarter and three quarters.",
         "qu_trap": "Lloyd's algorithm can stop at a bad configuration. Take a rectangle twice as wide as it is "
-                   "tall, 2 by 1, with uniform mass. Splitting it into a left and a right square gives an "
-                   "average squared distance of 0.167. Splitting it into a top and a bottom half gives 0.354, "
-                   "which is worse. Yet both are fixed points: each point is already the centre of its cell.",
+                   "tall, 2 by 1, with uniform mass, and two points. Splitting it into a left and a right "
+                   "square gives an average squared distance of 0.167. Splitting it into a top and a bottom "
+                   "half gives 0.354, which is worse. Yet both are fixed points: each point is already the "
+                   "centre of its cell.",
         "qu_rate": "And quantization suffers from the curse of dimensionality. In dimension d, m cells that "
                    "share a unit volume each have a width of about one over the d-th root of m. So the "
                    "distance W two only decreases like one over the d-th root of m. In dimension 10, halving "
@@ -704,9 +723,10 @@ SCENES = [
         "kr_recall": "Recall from Lecture 3: W p is the p-th root of the cheapest cost, for the distance to "
                      "the power p. For p equal to 1, there is no root: W one is the cheapest cost for the "
                      "distance itself.",
-        "kr_lip": "From chapter 4: with this cost, every c-transform is 1-Lipschitz. And f can be replaced by "
-                  "its double transform, which is itself a transform. So both potentials can be taken "
-                  "1-Lipschitz: their graphs are never steeper than slope 1.",
+        "kr_lip": "From chapter 4: with this cost, every c-transform is 1-Lipschitz, and by symmetry the same "
+                  "holds for transforms in x. And f can be replaced by its double transform, which is itself a "
+                  "transform. So both potentials can be taken 1-Lipschitz: their graphs are never steeper than "
+                  "slope 1.",
         "kr_trick": "And for a 1-Lipschitz f, the c-transform is simply minus f. Here the source and the "
                     "target live in the same space, so we may take x equal to y: this gives minus f of y. Any "
                     "other x gives the distance from x to y, minus f of x, which is at least minus f of y, "
@@ -744,12 +764,15 @@ SCENES = [
                         "prices. A route price is then at most 1, and 0 on a route from a place to itself: "
                         "these prices are admissible. Their bill is 0.3 too, so the plan is optimal.",
         "tv_ex2": "Exercise 2: on a finite set of places, W one is squeezed between the total variation times "
-                  "half the smallest distance, and the total variation times half the largest distance.",
+                  "half the smallest distance, and the total variation times half the largest distance. The "
+                  "reason: at least half the total variation must move, as in exercise 1, and one plan moves "
+                  "exactly that much. Each unit travels at least the smallest distance, and at most the "
+                  "largest.",
         "tv_ex2_num": "An example on the places 0, 1 and 3, with masses 0.5, 0.3 and 0.2 against 0.2, 0.4 and "
                       "0.4. The total variation is 0.6. To compute W one, move 0.1 from 0 to 1, and 0.2 from 0 "
-                      "to 3: the cost is 0.1 plus 0.6, which is 0.7. The 1-Lipschitz test minus x certifies "
-                      "it: its averages are minus 0.9 and minus 1.6, which differ by 0.7. And 0.7 lies between "
-                      "the bounds 0.3 and 0.9.",
+                      "to 3: the cost is 0.1 plus 0.6, which is 0.7.",
+        "tv_ex2_cert": "The 1-Lipschitz test minus x certifies it: its averages are minus 0.9 and minus 1.6, "
+                       "which differ by 0.7. And 0.7 lies between the bounds 0.3 and 0.9.",
         "tv_ex2_meaning": "So on a finite set, the two distances agree on which distributions are close.",
         "tv_dirac": "Not on the line. Compare a point mass at 1 over n with a point mass at 0. W one is 1 over "
                     "n, which goes to 0: the mass barely moves. The total variation stays at 2 for every n, "
@@ -772,10 +795,10 @@ SCENES = [
         "gm_goal": "Training means choosing theta so that alpha theta is close to beta. This needs a way to "
                    "measure how far apart two distributions are, which can be computed from samples of both.",
         "gm_kl": "The classic choice in statistics is maximum likelihood: choose theta to make the data as "
-                 "probable as possible. This amounts to minimising a divergence, called Kullback-Leibler, "
-                 "between the data and the model. It needs the density of the model at each data point. But a "
-                 "generator that turns a few random numbers into a large image produces outputs on a thin "
-                 "surface, with no density at all.",
+                 "probable as possible. This amounts to minimising a divergence called Kullback-Leibler: the "
+                 "average, under the data, of the logarithm of the data density divided by the model density. "
+                 "It needs the density of the model at each data point. But a generator that turns a few "
+                 "random numbers into a large image produces outputs on a thin surface, with no density at all.",
         "gm_js": "The original GAN trains the generator against a second network, which tries to tell "
                  "generated samples from real ones. This adversarial game amounts to minimising another "
                  "divergence, called Jensen-Shannon.",
@@ -816,9 +839,10 @@ SCENES = [
                          "direction points straight at the partner.",
         "wg_toy_steps": "Each generated point takes a step of 0.45 straight toward its partner. The plan's "
                         "cost falls by 0.45, and so does the bill, since the critic rises by 0.45 at each "
-                        "moved point. Bill and cost still match, so W one drops by exactly 0.45, until the "
-                        "points come closer to their partners than that. W one falls from 2.53 to 2.08, 1.63, "
-                        "1.18, 0.76, 0.40, and 0.16.",
+                        "moved point. Bill and cost still match, so W one drops by exactly 0.45: from 2.53 to "
+                        "2.08, 1.63 and 1.18. A point closer to its partner than 0.45 simply lands on it, so "
+                        "the later drops are smaller: W one goes on to 0.76, 0.40 and 0.16, and keeps falling "
+                        "with more steps.",
         "wg_clip": "In a real GAN, the hard part is to keep the critic 1-Lipschitz. The original method clips "
                    "every weight of the critic network to a small interval. The course book calls this a "
                    "proxy: the resulting slope bound depends on the architecture, and it is not 1.",

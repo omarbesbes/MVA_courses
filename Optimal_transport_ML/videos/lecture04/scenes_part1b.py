@@ -120,11 +120,30 @@ class S07_General(RScene):
         pc = M(r"\int_0^{1/3} x^2\,dx + \int_{1/3}^{1} (1 - x)^2\,dx", size=34).move_to([3.7, -0.3, 0])
         pc2 = M(r"= \tfrac{1}{81} + \tfrac{8}{81} = \tfrac{1}{9}", size=36).next_to(pc, DOWN, buff=0.3)
         pc2.set_color(PLAN)
+        Qc = Plane(0, 1, 0, 0.5, 2.3, 5.7, -3.3, -1.85)
+        xq1, xq2 = np.linspace(0, THIRD, 30), np.linspace(THIRD, 1, 50)
+        axc = VGroup(Line(Qc.p(0, 0), Qc.p(1.04, 0), color=DIM, stroke_width=2),
+                     Line(Qc.p(0, 0), Qc.p(0, 0.5), color=DIM, stroke_width=2))
+        tkc = VGroup(*[T(lb_, size=20, color=MUTED).next_to(Qc.p(x, 0), DOWN, buff=0.1)
+                       for x, lb_ in ((0, "0"), (THIRD, "1/3"), (1, "1"))])
+        ylc = T("cost of each arrow", size=22, color=MUTED).next_to(Qc.p(0, 0.45), LEFT, buff=0.15)
+        cc1, cc2 = Qc.curve(xq1, xq1 ** 2, color=PLAN, sw=3), Qc.curve(xq2, (1 - xq2) ** 2, color=PLAN, sw=3)
+        ac1 = Polygon(Qc.p(0, 0), *[Qc.p(x, x * x) for x in xq1], Qc.p(THIRD, 0), stroke_width=0,
+                      fill_color=PLAN, fill_opacity=0.45)
+        ac2 = Polygon(Qc.p(THIRD, 0), *[Qc.p(x, (1 - x) ** 2) for x in xq2], Qc.p(1, 0), stroke_width=0,
+                      fill_color=PLAN, fill_opacity=0.3)
+        lc1 = T("1/81", size=20, color=PLAN).next_to(Qc.p(THIRD / 2, 1 / 9), UP, buff=0.1)
+        lc2 = T("8/81", size=20, color=PLAN).move_to(Qc.p(0.55, 0.09))
         self.say("ge_plan_cost")
-        self.play(Write(pc), run_time=1.4)
-        self.hold(max(self.remaining() - 2.5, 0.3))
-        self.play(Write(pc2), run_time=1.0)
+        self.play(Write(pc), FadeIn(axc), FadeIn(tkc), FadeIn(ylc), run_time=1.2)
+        self.play(Create(cc1), FadeIn(ac1), run_time=0.6)
+        upto(self, "ge_plan_cost", "plus the integral")
+        self.play(Create(cc2), FadeIn(ac2), run_time=0.6)
+        upto(self, "ge_plan_cost", "That is 1 over 81")
+        self.play(FadeIn(lc1), run_time=0.3)
+        self.play(FadeIn(lc2), Write(pc2), run_time=0.9)
         self.sync()
+        pcplot = VGroup(axc, tkc, ylc, cc1, cc2, ac1, ac2, lc1, lc2)
         planc = T("cost of the plan: 1/9", size=26, color=PLAN).move_to([3.7, 1.5, 0])
 
         # the square of pairs: each arrow becomes a point (x, y)
@@ -146,7 +165,7 @@ class S07_General(RScene):
         bandl = T("carries ⅓ = β's mass at 0", size=22, color=ACC).move_to([3.45, -3.25, 0])
         cl = T("coupling π", size=26, color=PLAN).next_to(sq, UP, buff=0.1).align_to(sq, RIGHT)
         self.say("ge_coupling")
-        self.play(FadeOut(VGroup(order, pc, pc2)), FadeIn(planc), run_time=0.5)
+        self.play(FadeOut(VGroup(order, pc, pc2, pcplot)), FadeIn(planc), run_time=0.5)
         self.play(Create(sq), FadeIn(qx), FadeIn(qy), FadeIn(qt), FadeIn(cl), run_time=0.8)
         self.hold(max(self.dur("ge_coupling") * 0.2 - 1.3, 0.3))
         self.play(LaggedStart(*[ReplacementTransform(a.copy(), d) for a, d in zip(arr, pdots)], lag_ratio=0.1),
@@ -204,14 +223,21 @@ class S07_General(RScene):
                     M(r"= \int \big(f(x) + g(y)\big)\,d\pi", size=36),
                     M(r"\le \int c(x, y)\,d\pi", size=36)).arrange(DOWN, buff=0.25, aligned_edge=LEFT)
         wk.move_to([3.4, -0.4, 0])
-        wn1 = T("since π has marginals α and β", size=22, color=MUTED).next_to(wk, DOWN, buff=0.3)
+        wn1 = VGroup(T("since π has marginals α and β:", size=22, color=MUTED),
+                     T("each small interval carries the same mass", size=22, color=MUTED),
+                     T("under π as under α (or β)", size=22, color=MUTED)).arrange(DOWN, buff=0.1, aligned_edge=LEFT)
+        wn1.next_to(wk, DOWN, buff=0.3)
         self.say("ge_weak")
         self.play(FadeOut(head), FadeIn(head2), FadeOut(VGroup(bill, avg, farea, d1, d2, fcur, fl, gt)),
                   R.block.animate.set_fill(opacity=0.3), run_time=0.6)
         self.play(Write(wk[0]), run_time=0.8)
-        self.hold(max(self.dur("ge_weak") * 0.4 - 1.4, 0.3))
-        self.play(Write(wk[1]), FadeIn(wn1), run_time=1.0)
-        self.hold(max(self.remaining() - 2.2, 0.3))
+        upto(self, "ge_weak", "Since the coupling")
+        self.play(FadeIn(wn1[0]), run_time=0.4)
+        upto(self, "ge_weak", "cut the line")
+        self.play(FadeIn(wn1[1:]), run_time=0.5)
+        upto(self, "ge_weak", "So the bill is")
+        self.play(Write(wk[1]), run_time=1.0)
+        upto(self, "ge_weak", "And that is at most")
         self.play(Write(wk[2]), run_time=0.8)
         self.sync()
 
@@ -315,18 +341,22 @@ class S07_General(RScene):
         nxt = T("where these prices come from: chapter 4", size=22, color=MUTED).next_to(cert, DOWN, buff=0.3)
         self.say("ge_example_bill")
         self.play(FadeOut(VGroup(R.src, R.tgt, gv, admt, a1, a2)), run_time=0.5)
+        K = "ge_example_bill"
+        upto(self, K, "1 eighty-first")
         self.play(FadeIn(ar1), FadeIn(t1), run_time=0.6)
-        self.hold(max(self.dur("ge_example_bill") * 0.12 - 0.6, 0.3))
+        upto(self, K, "8 eighty-firsts")
         self.play(Create(par2), FadeIn(ar2), FadeIn(t2), run_time=0.7)
-        self.hold(max(self.dur("ge_example_bill") * 0.1 - 0.7, 0.3))
+        upto(self, K, "and minus a strip")
         self.play(FadeIn(strip), FadeIn(t3), run_time=0.6)
+        upto(self, K, "In total")
         self.play(FadeIn(bl[0]), run_time=0.6)
-        self.hold(max(self.dur("ge_example_bill") * 0.15 - 0.6, 0.3))
+        upto(self, K, "The target part")
         self.play(FadeIn(bl[1]), run_time=0.6)
-        self.hold(max(self.dur("ge_example_bill") * 0.2 - 0.6, 0.3))
+        upto(self, K, "The bill is 1 ninth")
         self.play(FadeIn(bl[2]), run_time=0.6)
+        upto(self, K, "The plan is certified")
         self.play(FadeIn(cert), run_time=0.5)
-        self.hold(max(self.remaining() - 1.0, 0.3))
+        upto(self, K, "Where these prices")
         self.play(FadeIn(nxt), run_time=0.4)
         self.end()
 
@@ -348,39 +378,49 @@ class S08_Slack(RScene):
         xx = np.linspace(0, 1, 121)
         s0 = np.where(xx <= THIRD, 0.0, 2 * xx - 2 / 3)
         s1 = np.where(xx <= THIRD, 2 / 3 - 2 * xx, 0.0)
-        hsc = 0.55
-        h0 = VMobject(color=COST, stroke_width=3).set_points_as_corners([Q2.p(x, 0) + hsc * v * UP for x, v in zip(xx, s0)])
-        h1 = VMobject(color=COST, stroke_width=3).set_points_as_corners([Q2.p(x, 1) + hsc * v * UP for x, v in zip(xx, s1)])
-        land = VGroup(T("a landscape over the square of pairs", size=24, color=MUTED),
+        smax = 4 / 3
+
+        def band(y, sv):
+            """The line of height y in the square, shaded by its slack (grey, dark = 0), with a thin outline."""
+            w, hb = Q2.sx(1.0) / 60, 0.26
+            cells = VGroup(*[Rectangle(width=w * 1.02, height=hb, stroke_width=0,
+                                       fill_color=slack_color((float(np.interp((k + 0.5) / 60, xx, sv)) / smax) ** 0.6),
+                                       fill_opacity=1).move_to(Q2.p((k + 0.5) / 60, y)) for k in range(60)])
+            out = Rectangle(width=Q2.sx(1.0), height=hb, color=DIM, stroke_width=1.5).move_to(Q2.p(0.5, y))
+            return VGroup(cells, out)
+        h0, h1 = band(0, s0), band(1, s1)
+        land = VGroup(T("a shade over the square of pairs:", size=24, color=MUTED),
+                      T("dark where the slack is zero", size=24, color=MUTED),
                       T("running example: only y = 0 and y = 1 matter", size=24, color=MUTED)) \
-            .arrange(DOWN, buff=0.12, aligned_edge=LEFT).move_to([2.9, 1.2, 0])
-        hl = T("height = slack", size=22, color=COST).next_to(Q2.p(1, 4 / 3 * hsc / Q2.sy(1)), RIGHT, buff=0.1)
-        hl.move_to(Q2.p(0.78, 0) + 0.95 * UP)
+            .arrange(DOWN, buff=0.12, aligned_edge=LEFT).move_to([2.9, 1.0, 0])
+        bar = VGroup(*[Rectangle(width=0.16, height=0.3, stroke_width=0, fill_color=slack_color((k / 11) ** 0.6),
+                                 fill_opacity=1) for k in range(12)]).arrange(RIGHT, buff=0)
+        hl = VGroup(T("s = 0", size=20, color=MUTED), bar, T("large", size=20, color=MUTED)).arrange(RIGHT, buff=0.12)
+        hl.next_to(sq, UP, buff=0.12).align_to(sq, RIGHT)
         self.say("sl_def")
         self.play(FadeIn(head), run_time=0.6)
         self.play(Write(sdef), run_time=1.2)
-        self.hold(max(self.dur("sl_def") * 0.45 - 1.8, 0.3))
-        self.play(Create(sq), FadeIn(hx), FadeIn(hy), FadeIn(land[0]), run_time=0.8)
-        self.hold(max(self.remaining() - 2.6, 0.3))
-        self.play(Create(lines2), FadeIn(ylab), FadeIn(land[1]), run_time=0.6)
-        self.play(Create(h0), Create(h1), FadeIn(hl), run_time=0.9)
+        upto(self, "sl_def", "Picture it")
+        self.play(Create(sq), FadeIn(hx), FadeIn(land[:2]), FadeIn(hl), run_time=0.8)
+        upto(self, "sl_def", "In the running example")
+        self.play(FadeIn(ylab), FadeIn(land[2]), run_time=0.5)
+        self.play(FadeIn(h0), FadeIn(h1), run_time=0.9)
         self.sync()
 
-        z0 = Line(Q2.p(0, 0), Q2.p(THIRD, 0), color=PLAN, stroke_width=8)
-        z1 = Line(Q2.p(THIRD, 1), Q2.p(1, 1), color=PLAN, stroke_width=8)
         rl = VGroup(T("for optimal f, g:", size=26),
-                    T("π puts mass only where s = 0", size=26, color=PLAN)).arrange(DOWN, buff=0.12, aligned_edge=LEFT)
-        rl.move_to([2.9, -0.6, 0])
+                    T("every optimal π puts mass", size=26, color=PLAN),
+                    T("only where s = 0", size=26, color=PLAN)).arrange(DOWN, buff=0.12, aligned_edge=LEFT)
+        rl.move_to([2.9, -0.95, 0])
         rr = T("course book, Proposition 5.7", size=20, color=MUTED).next_to(rl, DOWN, buff=0.15)
-        cst = tag("contact set = {s = 0} = the plan's two segments", PLAN, size=22).next_to(rr, DOWN, buff=0.3)
+        cst = tag("contact set = {s = 0}", PLAN, size=22).next_to(rr, DOWN, buff=0.3)
         self.say("sl_rule")
-        self.play(FadeIn(rl), run_time=0.7)
-        self.hold(max(self.dur("sl_rule") * 0.45 - 0.7, 0.3))
-        self.play(Create(z0), Create(z1), FadeIn(rr), run_time=0.8)
-        self.hold(max(self.remaining() - 1.2, 0.3))
+        self.play(FadeIn(rl[0]), run_time=0.5)
+        upto(self, "sl_rule", "Then every optimal coupling")
+        self.play(FadeIn(rl[1:]), FadeIn(rr), run_time=0.7)
+        upto(self, "sl_rule", "This zero set")
         self.play(FadeIn(cst), run_time=0.5)
         self.sync()
-        landscape = VGroup(sq, hx, hy, lines2, ylab, h0, h1, hl, z0, z1, land)
+        landscape = VGroup(sq, hx, hy, ylab, h0, h1, hl, land)
 
         # the running example: two curves
         Q = Plane(0, 1, 0, 1.4, -5.6, -0.8, -2.6, 1.0)
@@ -399,13 +439,13 @@ class S08_Slack(RScene):
         z1 = Line(Q.p(THIRD, 0) + 0.04 * DOWN, Q.p(1, 0) + 0.04 * DOWN, color=PLAN, stroke_width=7)
         l0 = T("s(x, 0): going to 0", size=22, color=COST).next_to(Q.p(1, 4 / 3), LEFT, buff=0.1).shift(0.05 * UP)
         l1 = T("s(x, 1): going to 1", size=22, color=COST).next_to(Q.p(0, 2 / 3), RIGHT, buff=0.15).shift(0.2 * UP)
-        two = T("running example: y is 0 or 1  →  two curves", size=24, color=MUTED).move_to([-3.2, 1.8, 0])
+        two = T("the slack along the two lines y = 0 and y = 1", size=24, color=MUTED).move_to([-3.2, 1.8, 0])
         self.say("sl_running")
         self.play(FadeOut(landscape), FadeOut(VGroup(rl, rr, cst)), sdef.animate.move_to([2.9, 2.6, 0]), run_time=0.6)
         self.play(FadeIn(two), FadeIn(qax), run_time=0.6)
-        self.hold(max(self.dur("sl_running") * 0.3 - 1.2, 0.3))
+        upto(self, "sl_running", "For going to 0")
         self.play(Create(z0), Create(c0), FadeIn(l0), run_time=0.9)
-        self.hold(max(self.dur("sl_running") * 0.3 - 0.9, 0.3))
+        upto(self, "sl_running", "For going to 1")
         self.play(Create(c1), Create(z1), FadeIn(l1), run_time=0.9)
         self.sync()
 
@@ -432,16 +472,21 @@ class S08_Slack(RScene):
         self.say("sl_bells")
         self.play(FadeOut(VGroup(two, qax, c0, c1, z0, z1, l0, l1, R.src_axis, R.block, R.tgt_axis, R.bars, R.tl,
                                  arr, cs)), run_time=0.6)
+        spread = VGroup(DoubleArrow(Bp.p(-1, 0.05), Bp.p(1, 0.05), buff=0, color=SRC, stroke_width=3,
+                                    tip_length=0.15),
+                        T("spread: ±1", size=20, color=SRC).next_to(Bp.p(0, 0.05), DOWN, buff=0.1))
         self.play(Create(bax), FadeIn(b0), FadeIn(b0l), run_time=0.8)
-        self.hold(max(self.dur("sl_bells") * 0.25 - 1.4, 0.3))
+        upto(self, "sl_bells", "onto a bell with mean 1")
         self.play(FadeIn(b1), FadeIn(b1l), run_time=0.8)
-        self.hold(max(self.dur("sl_bells") * 0.3 - 0.8, 0.3))
+        upto(self, "sl_bells", "The standard deviation measures")
+        self.play(GrowFromCenter(spread), run_time=0.6)
+        upto(self, "sl_bells", "f of x equals")
         self.play(Write(fb), run_time=0.8)
-        self.hold(max(self.remaining() - 2.0, 0.3))
+        upto(self, "sl_bells", "And g of y")
         self.play(Write(gb), run_time=0.9)
         self.sync()
 
-        img2 = heat_image(BELLS["S"][::-1], height=4.5, gamma=0.45)
+        img2 = slack_image(BELLS["S"][::-1], height=4.5, gamma=0.45)
         img2.stretch_to_fit_width(2.4)
         img2.move_to([-3.3, -0.2, 0])
         H = Plane(-2.5, 2.5, -4, 6, img2.get_left()[0], img2.get_right()[0], img2.get_bottom()[1], img2.get_top()[1])
@@ -457,44 +502,59 @@ class S08_Slack(RScene):
         val2 = Line(H.p(-2.5, -4.0), H.p(2.5, 6.0), color=PLAN, stroke_width=5)
         vl = M(r"y = 1 + 2x", size=32, color=PLAN).next_to(sf, DOWN, buff=0.35)
         self.say("sl_bells_slack")
-        self.play(FadeOut(VGroup(bax, b0, b1, b0l, b1l, fb, gb)), sdef.animate.move_to([3.4, 2.6, 0]), run_time=0.6)
+        self.play(FadeOut(VGroup(bax, b0, b1, b0l, b1l, fb, gb, spread)), sdef.animate.move_to([3.4, 2.6, 0]), run_time=0.6)
         self.play(FadeIn(img2), Create(bx), Create(by), FadeIn(hx2), FadeIn(hy2), run_time=1.0)
         self.play(Write(sf), run_time=0.9)
         self.hold(max(self.remaining() - 2.0, 0.3))
         self.play(Create(val2), FadeIn(vl), run_time=0.8)
         self.sync()
 
-        Mp = Plane(-5, 7, 0, 0.42, 0.7, 6.6, -2.6, -0.3)
-        xm = np.linspace(-5, 7, 240)
-        mb0 = Mp.density(xm, gauss(xm, 0, 1), -2.6, Mp.sy(1.0), SRC, fill=0.3)
-        mb1 = Mp.density(xm, gauss(xm, 1, 2), -2.6, Mp.sy(1.0), TGT, fill=0.3)
-        mtgt = mb1.copy().set_color(TGT)
-        mmap = M(r"T(x) = 1 + 2x", size=34, color=PLAN).move_to([3.6, -0.15, 0])
-        self.say("sl_bells_map")
+        xsP = (-1.5, -0.9, -0.3, 0.3, 0.9, 1.5)
+        parcels = VGroup(*[Dot(H.p(x, -4), radius=0.08, color=SRC) for x in xsP])
+        ups = VGroup(*[DashedLine(H.p(x, -4), H.p(x, 1 + 2 * x), color=SRC, stroke_width=2, dash_length=0.08)
+                       for x in xsP])
+        lefts = VGroup(*[DashedLine(H.p(x, 1 + 2 * x), H.p(-2.5, 1 + 2 * x), color=TGT, stroke_width=2,
+                                    dash_length=0.08) for x in xsP])
+        mmap = M(r"T(x) = 1 + 2x", size=34, color=PLAN).move_to([3.6, 0.6, 0])
+        mnote = VGroup(T("x goes up to the valley,", size=24, color=MUTED),
+                       T("then across to y = 1 + 2x", size=24, color=MUTED),
+                       T("spacing 0.6 becomes 1.2: stretched by 2", size=24, color=MUTED)) \
+            .arrange(DOWN, buff=0.12, aligned_edge=LEFT).next_to(mmap, DOWN, buff=0.35)
+        K = "sl_bells_map"
+        self.say(K)
         self.play(FadeOut(sf), vl.animate.move_to([3.6, 1.6, 0]), run_time=0.5)
-        self.play(FadeIn(Mp.hline(-2.6)), FadeIn(mb0), FadeIn(mb1.set_fill(opacity=0.12).set_stroke(opacity=0.5)),
-                  run_time=0.6)
-        self.play(Write(mmap), run_time=0.7)
-        self.play(Transform(mb0, mtgt), run_time=max(self.remaining() - 0.8, 1.5))
+        self.play(Write(mmap), FadeIn(parcels), run_time=0.7)
+        upto(self, K, "it sends each x")
+        self.play(*[Create(u) for u in ups], *[d.animate.move_to(H.p(x, 1 + 2 * x)) for d, x in zip(parcels, xsP)],
+                  FadeIn(mnote[0]), run_time=1.2)
+        self.play(*[Create(l_) for l_ in lefts], *[d.animate.move_to(H.p(-2.5, 1 + 2 * x)).set_color(TGT)
+                                                   for d, x in zip(parcels, xsP)], FadeIn(mnote[1]), run_time=1.2)
+        upto(self, K, "which stretches")
+        self.play(FadeIn(mnote[2]), run_time=0.5)
+        upto(self, K, "All the mass moves")
+        self.play(Indicate(val2, color=PLAN, scale_factor=1.03), run_time=0.9)
         self.sync()
 
-        bb = VGroup(M(r"\int f\,d\alpha = -1 - 2\cdot 0 = -1", size=32, color=SRC),
-                    M(r"\int g\,d\beta = 5 - \tfrac12\cdot 4 = 3", size=32, color=TGT),
-                    M(r"\text{bill} = -1 + 3 = 2", size=32, color=ACC),
-                    M(r"\text{cost: average of } (1 + x)^2 = 1 + 1 = 2", size=32, color=PLAN)) \
-            .arrange(DOWN, buff=0.25, aligned_edge=LEFT).move_to([3.5, 0.2, 0])
-        fit(bb, 6.4)
-        self.say("sl_bells_bill")
+        bb = VGroup(M(r"\text{average of a square} = \text{mean}^2 + \text{sd}^2", size=30, color=INK),
+                    M(r"\int f\,d\alpha = -(0 + 1) - 2\cdot 0 = -1", size=30, color=SRC),
+                    M(r"\int g\,d\beta = (1 + 4) - \tfrac12\cdot 4 = 3", size=30, color=TGT),
+                    M(r"\text{bill} = -1 + 3 = 2", size=30, color=ACC),
+                    M(r"\text{cost: average of } (1 + x)^2 = 1 + 1 = 2", size=30, color=PLAN)) \
+            .arrange(DOWN, buff=0.25, aligned_edge=LEFT).move_to([3.4, 0.0, 0])
+        K = "sl_bells_bill"
+        self.say(K)
         self.play(FadeOut(Group(*[m for m in self.mobjects if m not in (head, img2, bx, by, hx2, hy2, val2, sdef)])),
                   run_time=0.5)
-        self.hold(max(self.dur("sl_bells_bill") * 0.12, 0.3))
+        upto(self, K, "The standard deviation squared")
         self.play(FadeIn(bb[0]), run_time=0.6)
-        self.hold(max(self.dur("sl_bells_bill") * 0.33 - 0.6, 0.3))
+        upto(self, K, "Under the first bell")
         self.play(FadeIn(bb[1]), run_time=0.6)
-        self.hold(max(self.dur("sl_bells_bill") * 0.12 - 0.6, 0.3))
+        upto(self, K, "Under the second bell")
         self.play(FadeIn(bb[2]), run_time=0.6)
-        self.hold(max(self.remaining() - 2.4, 0.3))
+        upto(self, K, "The bill is minus 1")
         self.play(FadeIn(bb[3]), run_time=0.6)
+        upto(self, K, "The map moves x")
+        self.play(FadeIn(bb[4]), run_time=0.6)
         self.sync()
 
         fz = T("forbidden (s > 0)", size=24, color=COST).move_to(H.p(1.4, -2.6))
@@ -982,9 +1042,9 @@ class S12_Alternate(RScene):
         self.say("alt_sinkhorn")
         self.play(FadeOut(VGroup(st, dep)), run_time=0.4)
         self.play(Create(hcurve), FadeIn(hard), run_time=0.8)
-        self.hold(max(self.dur("alt_sinkhorn") * 0.12, 0.3))
+        upto(self, "alt_sinkhorn", "take a weighted average")
         self.play(Create(scurve), FadeIn(soft), run_time=0.8)
-        self.hold(max(self.dur("alt_sinkhorn") * 0.3 - 1.6, 0.3))
+        upto(self, "alt_sinkhorn", "Then alternating best answers")
         self.play(FadeOut(VGroup(hard, soft, hcurve, scurve)), FadeIn(cg), run_time=0.8)
         self.end()
 
@@ -1066,14 +1126,29 @@ class S13_Lipschitz(RScene):
         self.play(FadeIn(mm[2]), Indicate(ec, color=TGT, scale_factor=1.0), run_time=0.8)
         self.sync()
 
-        th = VGroup(T("all candidates equally regular,", size=24), T("bounded after a shift", size=24),
-                    T("⇒ a best one exists", size=26, color=ACC)).arrange(DOWN, buff=0.15).move_to([3.6, -2.0, 0])
-        self.say("lip_theory")
-        self.play(mm.animate.shift(1.2 * UP), run_time=0.4)
-        self.hold(max(self.dur("lip_theory") * 0.3 - 0.4, 0.3))
-        self.play(FadeIn(th[0]), FadeIn(th[1]), run_time=0.6)
-        self.hold(max(self.remaining() - 1.8, 0.3))
-        self.play(FadeIn(th[2]), run_time=0.5)
+        th = VGroup(T("candidates: c-transforms,", size=24), T("all with the cost's Lipschitz constant,", size=24),
+                    T("bounded after a shift", size=24),
+                    T("⇒ a compact family: a best one exists", size=26, color=ACC)) \
+            .arrange(DOWN, buff=0.13).move_to([3.6, -2.2, 0])
+        rngc = np.random.default_rng(5)
+        others = VGroup()
+        for k_ in range(4):
+            f2 = np.array(fi) + rngc.uniform(-0.6, 0.6, len(fi))
+            e2 = np.min([np.abs(x - yy) - f for x, f in zip(xi, f2)], axis=0)
+            others.add(L.curve(yy, np.clip(e2, -1.4, 2.6), color=TGT, sw=2).set_stroke(opacity=0.4))
+        bestl = T("the best one", size=22, color=ACC).next_to(L.p(0.2, 2.6), RIGHT, buff=0.1)
+        K = "lip_theory"
+        self.say(K)
+        self.play(mm.animate.shift(1.4 * UP), run_time=0.4)
+        upto(self, K, "The candidates can be taken")
+        self.play(FadeIn(th[0]), LaggedStart(*[Create(o) for o in others], lag_ratio=0.2), run_time=1.0)
+        self.play(FadeIn(th[1]), run_time=0.4)
+        upto(self, K, "On a bounded space")
+        self.play(FadeIn(th[2]), run_time=0.4)
+        upto(self, K, "A theorem of analysis")
+        self.play(FadeIn(th[3]), run_time=0.5)
+        upto(self, K, "so the best bill")
+        self.play(ec.animate.set_color(ACC), FadeIn(bestl), run_time=0.6)
         self.sync()
 
         frame, items, box = recap_box(["the c-transform f^c is the best answer to f",

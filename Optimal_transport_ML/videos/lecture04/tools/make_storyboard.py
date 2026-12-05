@@ -710,6 +710,67 @@ PICTURES.update({
 })
 
 
+# ---------------------------------------------------------------- round-4 review updates
+PICTURES.update({
+    "tp_total": "Frame the cell W1→S1 in the cost table and in the plan table, label 'one route: 4 × its amount'; "
+                "then the formula ⟨C, P⟩ = Σ C_ij P_ij.",
+    "wd_line": "Number line 3 to 5.2: 'admissible bills' (yellow) on the left, 'costs of plans' (green) on the right; "
+               "a dashed grey mark '4.4 ?'; the yellow tick 3.6 [sh_cheap_bill] and the green tick 4.6 [sh_col_cost].",
+    "wd_certificate": "The '4.4 ?' mark becomes the yellow tick 'bill 4.4' and the green 'plan 4.4', meeting; "
+                      "yellow zone left of 4.4, green zone right of it; tag 'certificate of optimality'.",
+    "sd_regroup": "The regrouped formula; below it, 'the bill: does not depend on P' (yellow) + a 3×3 grey table "
+                  "with P_ij · s_ij in each cell ('one term per route'); brace 'slack'.",
+    "cs_walk_check": "Slack values on the four unused cells in grey, each with a yellow ✓.",
+    "cs_violation": "Slack table (grey) with W2→S1 filled red, the dashed red route; 'route W2 → S1: 4 + 4 = 8 > 6'; "
+                    "'not admissible: no certificate'; 'their bill 4.6 > 4.4, the cheapest cost' (yellow).",
+    "cs_cycle": "As before; the −ε marks in the table are green, like the dashed green routes on the diagram.",
+    "ra_rate": "Small shipping diagram on the left with a yellow arrow t from W2 to W1; a(t) = (0.5 + t, 0.3 − t, 0.2).",
+    "ra_kinks": "The yellow dot slides left along the optimal-cost curve; P11 reaches 0.00 at t = −0.3 (dashed mark "
+                "'W1 → S1 empty'). On the diagram, the reroute as in cs_cycle: W1→S3 dashed green (−2), W3→S3 yellow "
+                "(+3), W3→S2 dashed green (−4), W2→S2 yellow (+7), listed below with 'per unit: −2 + 3 − 4 + 7 = 4'. "
+                "The dot continues to t = −0.5 along the solver's points; label 'slope −4'.",
+    "ra_kinks_right": "Back to t = 0, then right: P21 reaches 0.00 at t = 0.1 ('W2 → S1 empty'). Reroute W1→S2 "
+                      "yellow (+8), W2→S2 dashed green (−7), 'per unit: 8 − 7 = 1'. The dot continues to t = 0.3; "
+                      "label 'slope +1'.",
+    "ge_plan_cost": "Below the formula, a small plot of the cost of each arrow: x² up to 1/3, then (1 − x)²; the two "
+                    "areas shaded green and labelled 1/81 and 8/81.",
+    "ge_weak": "The chain ∫f dα + ∫g dβ = ∫(f(x) + g(y)) dπ ≤ ∫c dπ, line by line; note 'each small interval carries "
+               "the same mass under π as under α (or β)'.",
+    "sl_def": "The square of pairs; the two lines y = 0 and y = 1 drawn as bands shaded in grey by the slack, dark "
+              "where it is zero (scale bar 's = 0 … large'); text 'a shade over the square of pairs'.",
+    "sl_rule": "'for optimal f, g: every optimal π puts mass only where s = 0'; tag 'contact set = {s = 0}' (no "
+               "reveal of the plan yet).",
+    "sl_bells": "The two bells with 'mean 0, sd 1' and 'mean 1, sd 2'; a double arrow 'spread: ±1' under the first "
+                "bell; f and g formulas.",
+    "sl_bells_slack": "Grey heat map of the slack (dark = 0, the same grey scale as sl_def), bells along the axes; "
+                      "the green valley y = 1 + 2x.",
+    "sl_bells_map": "Six orange parcels on the x axis go straight up to the green valley, then across to the y axis, "
+                    "turning blue; their spacing 0.6 becomes 1.2. Text: 'x goes up to the valley, then across to "
+                    "y = 1 + 2x', 'spacing 0.6 becomes 1.2: stretched by 2'.",
+    "sl_bells_bill": "Five lines: 'average of a square = mean² + sd²'; ∫f dα = −(0 + 1) − 2·0 = −1; "
+                     "∫g dβ = (1 + 4) − ½·4 = 3; bill = −1 + 3 = 2; cost: average of (1 + x)² = 1 + 1 = 2.",
+    "lip_theory": "Four other c-transforms (faint blue envelopes) appear next to the first one; text 'candidates: "
+                  "c-transforms, all with the cost's Lipschitz constant, bounded after a shift ⇒ a compact family: "
+                  "a best one exists'; one envelope turns yellow, 'the best one'.",
+    "kr_running": "From here on, the orange block and the blue bars on ONE axis, the transport arrows as arcs along it.",
+    "kr_witness": "The purple tent above the same axis; the piece under two or three arrows coloured green, each with "
+                  "a slope-1 triangle 'drop = distance'; the certificate numbers.",
+    "tv_dual": "Two small purple tests: one jumping freely inside the band [−1, 1], one inside slope-1 cones.",
+    "tv_dirac": "The jumping test (+1 at 1/n, −1 at 0) scores 2 for every n; the slope-1 test differs by only 1/n.",
+    "tv_ex2_num": "Bars at 0, 1, 3 (orange 0.5, 0.3, 0.2; blue 0.2, 0.4, 0.4); TV 0.6; W1 by a plan: arrows 0.1 "
+                  "from 0 to 1 and 0.2 from 0 to 3, cost 0.1 + 0.6 = 0.7.",
+    "tv_ex2_cert": "TV cleared; the purple test −x over the places; averages −0.9 and −1.6, difference 0.7; "
+                   "bounds 0.3 ≤ 0.7 ≤ 0.9.",
+    "sm_cells": "A probe point with dashed segments to the five depots, each labelled 'cost − v_j', the smallest "
+                "yellow; the probe crosses a wall and its choice switches.",
+    "le_fy": "The supporting line of slope y through the point of the graph above x, below the graph.",
+    "gr_2d_start": "Bars: blue outline = wanted share, orange fill = attracted mass.",
+    "qu_rate": "16 cells in a row (d = 1, width 1/16) next to a 4 × 4 grid (d = 2, width 1/4).",
+    "qu_trap": "As before; the tick is yellow.",
+    "gm_model": "As before; the noise z is grey.",
+    "wg_toy": "As before; the formula reads 'smallest 1-Lipschitz function = max_k (f_k − |x − z_k|)'.",
+})
+
 def main():
     out = ["# Lecture 4 film: storyboard", "",
            "Generated by `tools/make_storyboard.py` from `narration.py` (narration) and the picture notes in the "

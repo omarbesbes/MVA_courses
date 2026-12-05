@@ -205,9 +205,15 @@ class S01_Transport(RScene):
 
         # total cost formula
         tot = M(r"\langle C, P\rangle = \sum_{i,j} C_{ij}\,P_{ij}", size=38).move_to([-2.7, -3.0, 0])
+        one = VGroup(tc.frame_cell(0, 0), tp.frame_cell(0, 0))
+        onel = T("one route: 4 × its amount", size=24, color=ACC).move_to([-2.7, -2.2, 0])
         self.say("tp_total")
         self.play(FadeOut(nonneg), FadeOut(uab0), run_time=0.3)
+        self.play(Create(one), FadeIn(onel), run_time=0.6)
+        upto(self, "tp_total", "We write it")
         self.play(Write(tot), run_time=1.2)
+        self.hold(max(self.remaining() - 0.6, 0.3))
+        self.play(FadeOut(one), FadeOut(onel), run_time=0.4)
         self.sync()
 
         # the plan
@@ -565,12 +571,15 @@ class S03_WeakDuality(RScene):
         tick = lambda x, col: Line(P.p(x, 0) + 0.3 * DOWN, P.p(x, 0) + 0.3 * UP, color=col, stroke_width=5)
         t36 = VGroup(tick(D["sh_cheap_bill"], ACC), T("3.6", size=26, color=ACC).move_to(P.p(D["sh_cheap_bill"], 0) + 0.65 * UP))
         t46 = VGroup(tick(D["sh_col_cost"], PLAN), T("4.6", size=26, color=PLAN).move_to(P.p(D["sh_col_cost"], 0) + 0.65 * UP))
+        q44 = VGroup(DashedLine(P.p(4.4, 0) + 0.45 * DOWN, P.p(4.4, 0) + 0.45 * UP, color=MUTED, stroke_width=3),
+                     T("4.4 ?", size=26, color=MUTED).move_to(P.p(4.4, 0) + 0.8 * DOWN))
         self.say("wd_line")
         self.play(FadeOut(wd_ex), run_time=0.5)
         self.play(Create(nl), FadeIn(bl), FadeIn(cl), run_time=0.9)
-        self.hold(max(self.dur("wd_line") * 0.45 - 1.4, 0.3))
+        upto(self, "wd_line", "The cheap bill")
+        self.play(FadeIn(q44), run_time=0.4)
         self.play(FadeIn(t36, shift=0.1 * DOWN), run_time=0.5)
-        self.hold(1.2)
+        upto(self, "wd_line", "The plan we just used")
         self.play(FadeIn(t46, shift=0.1 * DOWN), run_time=0.5)
         self.sync()
 
@@ -582,7 +591,7 @@ class S03_WeakDuality(RScene):
                                fill_opacity=0.25).move_to(P.p(4.4, 0), aligned_edge=LEFT)
         ct = tag("certificate of optimality", ACC, size=26).move_to(2.2 * DOWN)
         self.say("wd_certificate")
-        self.play(FadeIn(t44a), run_time=0.5)
+        self.play(FadeOut(q44), FadeIn(t44a), run_time=0.5)
         self.play(FadeIn(left_zone), run_time=0.6)
         self.hold(1.5)
         self.play(FadeIn(t44b), FadeIn(right_zone), run_time=0.6)
@@ -667,7 +676,7 @@ class S04_StrongDuality(RScene):
         self.sync()
 
         lag = M(r"\min_{P \ge 0}\ \max_{f,\,g}\ \ \langle C, P\rangle + \sum_i f_i\Big(a_i - \sum_j P_{ij}\Big)"
-                r" + \sum_j g_j\Big(b_j - \sum_i P_{ij}\Big)", size=34).move_to(0.6 * UP)
+                r" + \sum_j g_j\Big(b_j - \sum_i P_{ij}\Big)", size=34).move_to(1.5 * UP)
         fit(lag, 13.0)
         lagt = tag("the Lagrangian · f, g: Lagrange multipliers", ACC, size=22).next_to(lag, DOWN, buff=0.3)
         self.say("sd_lagrangian")
@@ -681,10 +690,22 @@ class S04_StrongDuality(RScene):
                 r"\big(C_{ij} - f_i - g_j\big)", size=36).next_to(lagt, DOWN, buff=0.45)
         br = Brace(reg[0][-12:], DOWN, color=COST)
         brl = T("slack", size=24, color=COST).next_to(br, DOWN, buff=0.1)
+        t9 = Table3(None, center=[3.3, -2.75, 0], cw=1.2, ch=0.38, rows=None, cols=None, grid_color=COST)
+        t9e = VGroup(*[M(rf"P_{{{i + 1}{j + 1}}}\cdot s_{{{i + 1}{j + 1}}}", size=24, color=COST).move_to(t9.cell(i, j))
+                       for i in range(3) for j in range(3)])
+        t9l = T("one term per route", size=22, color=COST).next_to(t9, UP, buff=0.12)
+        billt = VGroup(T("the bill:", size=24, color=ACC), T("does not depend on P", size=22, color=ACC)) \
+            .arrange(DOWN, buff=0.1).move_to([-3.4, -2.75, 0])
+        plus = M(r"+", size=40).move_to([0.6, -2.75, 0])
         self.say("sd_regroup")
         self.play(Write(reg), run_time=1.6)
+        upto(self, "sd_regroup", "plus a sum over routes")
+        self.play(FadeIn(billt), FadeIn(plus), FadeIn(t9), FadeIn(t9l), run_time=0.6)
+        self.play(LaggedStart(*[FadeIn(e) for e in t9e], lag_ratio=0.1), run_time=1.0)
+        upto(self, "sd_regroup", "the slack")
         self.play(GrowFromCenter(br), FadeIn(brl), run_time=0.6)
         self.sync()
+        regt = VGroup(t9, t9e, t9l, billt, plus)
 
         sw = M(r"\max_{f,\,g}\ \min_{P \ge 0}\ \ \langle f, a\rangle + \langle g, b\rangle + \sum_{i,j} "
                r"P_{ij}\big(C_{ij} - f_i - g_j\big)", size=34).move_to(0.6 * UP)
@@ -692,7 +713,7 @@ class S04_StrongDuality(RScene):
         easy = M(r"\max\,\min \ \le\ \min\,\max", size=36).next_to(sw, DOWN, buff=0.35)
         easyl = T("whoever chooses second can answer the first choice", size=24, color=MUTED).next_to(easy, DOWN, buff=0.15)
         self.say("sd_swap")
-        self.play(FadeOut(VGroup(lag, lagt, reg, br, brl)), FadeIn(sw), run_time=1.0)
+        self.play(FadeOut(VGroup(lag, lagt, reg, br, brl, regt)), FadeIn(sw), run_time=1.0)
         self.hold(max(self.dur("sd_swap") * 0.45 - 1.0, 0.3))
         self.play(FadeIn(easy), run_time=0.6)
         self.hold(max(self.remaining() - 2.0, 0.3))
@@ -733,8 +754,10 @@ class S04_StrongDuality(RScene):
         swt = tag("for linear programs: equal (the deep part, proved in the book)", ACC, size=24)
         swt.move_to(1.6 * DOWN)
         self.say("sd_deep")
-        self.play(FadeOut(game), FadeIn(ewd), run_time=0.6)
-        self.hold(max(self.dur("sd_deep") * 0.45 - 0.6, 0.3))
+        self.play(FadeOut(game), run_time=0.6)
+        upto(self, "sd_deep", "so this easy direction")
+        self.play(FadeIn(ewd), run_time=0.5)
+        upto(self, "sd_deep", "For linear programs")
         self.play(FadeIn(swt), run_time=0.6)
         self.sync()
 
@@ -884,7 +907,8 @@ class S05_Slackness(RScene):
         unused = [(i, j) for i in range(3) for j in range(3) if P_OPT[i][j] == 0]
         sl = VGroup()
         for i, j in unused:
-            sl.add(T(f"slack {num(slack[i][j])} ✓", size=20, color=ACC).move_to(tc.cell(i, j) + 0.22 * DOWN))
+            sl.add(VGroup(T(f"slack {num(slack[i][j])}", size=20, color=COST), T("✓", size=20, color=ACC))
+                   .arrange(RIGHT, buff=0.1).move_to(tc.cell(i, j) + 0.22 * DOWN))
         self.say("cs_walk_check")
         self.play(FadeOut(calc), *[tc.E[i][j].animate.shift(0.13 * UP).scale(0.85) for i, j in unused],
                   run_time=0.5)
@@ -939,23 +963,26 @@ class S05_Slackness(RScene):
         self.play(FadeOut(tpc), FadeOut(calc2), FadeIn(tsc), run_time=0.6)
         self.hold(max(self.dur("cs_violation") * 0.35 - 0.6, 0.3))
         self.play(FadeIn(red), Create(r21), FadeIn(why), run_time=0.7)
-        self.hold(max(self.remaining() - 1.5, 0.3))
         nt = tag("not admissible: no certificate", BAD, size=22).next_to(why, DOWN, buff=0.25)
+        b46 = T("their bill 4.6 > 4.4, the cheapest cost", size=24, color=ACC).next_to(nt, DOWN, buff=0.25)
+        upto(self, "cs_violation", "These prices are not admissible")
         self.play(FadeIn(nt), run_time=0.4)
+        upto(self, "cs_violation", "Their bill is 4.6")
+        self.play(FadeIn(b46), run_time=0.4)
         self.sync()
 
         # cycle, named route by route
         tpc2 = Table3(SH_COL_P, center=[3.6, 0.6, 0], color=PLAN, title="move ε around a cycle", title_color=ACC)
         cyc = [(1, 0, "+ε"), (0, 0, "−ε"), (0, 2, "+ε"), (2, 2, "−ε"), (2, 1, "+ε"), (1, 1, "−ε")]
-        marks = [T(s_, size=20, color=ACC if s_[0] == "+" else MUTED).move_to(tpc2.cell(i, j) + 0.22 * DOWN + 0.28 * RIGHT)
+        marks = [T(s_, size=20, color=ACC if s_[0] == "+" else PLAN).move_to(tpc2.cell(i, j) + 0.22 * DOWN + 0.28 * RIGHT)
                  for i, j, s_ in cyc]
         pts = [tpc2.cell(i, j) for i, j, _ in cyc] + [tpc2.cell(1, 0)]
         segs = [Line(pts[k], pts[k + 1], color=ACC, stroke_width=3) for k in range(6)]
         rts = [sh.route(i, j, color=ACC, sw=5, opacity=1) if s_[0] == "+" else
                DashedVMobject(sh.route(i, j, color=PLAN, sw=5, opacity=1), num_dashes=12) for i, j, s_ in cyc]
         self.say("cs_cycle")
-        self.play(FadeOut(VGroup(tsc, red, why, nt)), FadeIn(tpc2), run_time=0.6)
-        self.hold(max(self.dur("cs_cycle") * 0.18 - 0.6, 0.3))
+        self.play(FadeOut(VGroup(tsc, red, why, nt, b46)), FadeIn(tpc2), run_time=0.6)
+        upto(self, "cs_cycle", "Add epsilon from warehouse 2")
         step = max((self.remaining() - 2.5) / 6, 0.6)
         for k in range(6):
             t0 = self.renderer.time
@@ -1088,23 +1115,73 @@ class S06_Rates(RScene):
                                       color=ACC if 0.3 + tt.get_value() < 1e-3 else PLAN).next_to(adj[0], RIGHT, buff=0.2))
         v21 = always_redraw(lambda: T(f"= {max(0.1 - tt.get_value(), 0):.2f}", size=26,
                                       color=ACC if 0.1 - tt.get_value() < 1e-3 else PLAN).next_to(adj[1], RIGHT, buff=0.2))
-        curve = VMobject(color=PLAN, stroke_width=3).set_points_as_corners([P.p(t, L) for t, L in zip(ts, Ls)])
-        outer = VGroup(*[d for d, t in zip(dots, ts) if not inmid(t)])
         k1 = T("slope −4", size=24, color=PLAN).move_to(P.p(-0.33, 5.5))
         k2 = T("slope +1", size=24, color=PLAN).move_to(P.p(0.22, 4.62))
         kk = VGroup(*[DashedLine(P.p(t, 4.0), P.p(t, L), color=MUTED, stroke_width=2)
                       for t, L in ((-0.3, 5.0), (0.1, 4.2))])
         kl = VGroup(T("W1 → S1 empty", size=20, color=MUTED).next_to(P.p(-0.3, 4.0), UP, buff=0.12).shift(0.85 * RIGHT),
                     T("W2 → S1 empty", size=20, color=MUTED).next_to(P.p(0.1, 4.0), UP, buff=0.12).shift(0.85 * LEFT + 0.45 * UP))
-        self.say("ra_kinks")
-        self.play(FadeOut(why), FadeOut(adjl), FadeIn(outer), Create(curve), FadeIn(mover), FadeIn(v11), FadeIn(v21),
-                  run_time=1.0)
-        self.play(FadeIn(k1), FadeIn(k2), run_time=0.6)
-        seg = max((self.dur("ra_kinks") - 4.0) / 3, 1.0)
-        self.play(tt.animate.set_value(-0.3), run_time=seg, rate_func=linear)
+        left_pts = [P.p(t, L) for t, L in zip(ts, Ls) if t <= -0.3 + 1e-9]
+        right_pts = [P.p(t, L) for t, L in zip(ts, Ls) if t >= 0.1 - 1e-9]
+        cl = VMobject(color=PLAN, stroke_width=3).set_points_as_corners(left_pts[::-1])
+        cr = VMobject(color=PLAN, stroke_width=3).set_points_as_corners(right_pts)
+        outl = VGroup(*[d for d, t in zip(dots, ts) if t < -0.3 - 1e-9])
+        outr = VGroup(*[d for d, t in zip(dots, ts) if t > 0.1 + 1e-9])
+
+        def reroute(moves, total):
+            """moves: (i, j, sign, cost): yellow = more on that route, dashed green = less."""
+            rts = VGroup(*[sh.route(i, j, color=ACC, sw=5, opacity=1) if sg > 0 else
+                           DashedVMobject(sh.route(i, j, color=PLAN, sw=5, opacity=1), num_dashes=14)
+                           for i, j, sg, c in moves])
+            rows = VGroup(*[T(f"W{i + 1} → S{j + 1}  {'more' if sg > 0 else 'less'}:  {'+' if sg > 0 else '−'}{c}",
+                              size=22, color=ACC if sg > 0 else PLAN) for i, j, sg, c in moves])
+            rows.arrange(DOWN, buff=0.14, aligned_edge=LEFT)
+            tot = T(total, size=24, color=ACC).next_to(rows, DOWN, buff=0.22, aligned_edge=LEFT)
+            grp = VGroup(rows, tot).move_to([-4.6, -2.45, 0])
+            return rts, rows, tot
+
+        rtL, rowsL, totL = reroute([(0, 2, -1, 2), (2, 2, +1, 3), (2, 1, -1, 4), (1, 1, +1, 7)],
+                                   "per unit: −2 + 3 − 4 + 7 = 4")
+        rtR, rowsR, totR = reroute([(0, 1, +1, 8), (1, 1, -1, 7)], "per unit: 8 − 7 = 1")
+
+        # going left
+        K = "ra_kinks"
+        self.say(K)
+        self.play(FadeOut(why), FadeOut(adjl), FadeIn(mover), FadeIn(v11), FadeIn(v21), run_time=0.8)
+        upto(self, K, "At t equal to minus 0.3", lead=0.6)
+        self.play(tt.animate.set_value(-0.3), run_time=1.8, rate_func=linear)
         self.play(Create(kk[0]), FadeIn(kl[0]), run_time=0.5)
-        self.play(tt.animate.set_value(0.1), run_time=seg, rate_func=linear)
+        upto(self, K, "Warehouse 1 sends less")
+        self.play(FadeOut(VGroup(adj, v11, v21)), run_time=0.4)
+        for idx, phrase in enumerate(("Warehouse 1 sends less", "Warehouse 3 sends more", "and less to shop 2",
+                                      "And warehouse 2 sends more")):
+            upto(self, K, phrase, lead=0.1)
+            self.play(Create(rtL[idx]), FadeIn(rowsL[idx]), run_time=0.5)
+        upto(self, K, "Per unit")
+        self.play(FadeIn(totL), run_time=0.5)
+        upto(self, K, "Each unit moved to the left")
+        self.play(FadeIn(outl), Create(cl), tt.animate.set_value(-0.5), run_time=1.6, rate_func=linear)
+        self.play(FadeIn(k1), run_time=0.5)
+        self.sync()
+
+        # going right
+        K = "ra_kinks_right"
+        self.say(K)
+        self.play(FadeOut(VGroup(rtL, rowsL, totL)), tt.animate.set_value(0.0), run_time=0.8)
+        self.play(FadeIn(VGroup(adj, v11, v21)), run_time=0.4)
+        upto(self, K, "At t equal to 0.1", lead=0.6)
+        self.play(tt.animate.set_value(0.1), run_time=1.4, rate_func=linear)
         self.play(Create(kk[1]), FadeIn(kl[1]), run_time=0.5)
+        upto(self, K, "Beyond that")
+        self.play(FadeOut(VGroup(adj, v11, v21)), run_time=0.4)
+        self.play(Create(rtR[0]), FadeIn(rowsR[0]), run_time=0.5)
+        upto(self, K, "and saves 7", lead=0.1)
+        self.play(Create(rtR[1]), FadeIn(rowsR[1]), run_time=0.5)
+        upto(self, K, "so 1 per unit")
+        self.play(FadeIn(totR), run_time=0.5)
+        upto(self, K, "The slope there")
+        self.play(FadeIn(outr), Create(cr), tt.animate.set_value(0.3), run_time=1.4, rate_func=linear)
+        self.play(FadeIn(k2), run_time=0.5)
         self.sync()
 
         cv = tag("convex: the largest of straight lines", ACC, size=24).move_to([2.2, -3.4, 0])
@@ -1113,7 +1190,7 @@ class S06_Rates(RScene):
                        Line(P.p(-0.5, 5.4), P.p(0.2, 4.0), color=ACC, stroke_width=2, stroke_opacity=0.5))
         chord = DashedLine(P.p(-0.48, 5.72), P.p(0.28, 4.38), color=ACC, stroke_width=3)
         self.say("ra_convex")
-        self.play(FadeOut(VGroup(k1, k2, slope, kk, kl, mover, v11, v21, adj)), FadeOut(line), Create(extra),
+        self.play(FadeOut(VGroup(k1, k2, slope, kk, kl, mover, rtR, rowsR, totR)), FadeOut(line), Create(extra),
                   run_time=1.0)
         self.hold(max(self.dur("ra_convex") * 0.55 - 1.0, 0.3))
         self.play(Create(chord), FadeIn(cv), run_time=0.7)
