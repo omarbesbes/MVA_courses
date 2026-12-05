@@ -12,8 +12,10 @@ DINOv2 experiments support each point.
 
 | What | Path |
 |---|---|
-| Report | `report/report.pdf` (source `report/report.tex`, bibliography `report/refs.bib`) |
-| Slides (11 + 3 backup) | `slides/slides.pdf` (source `slides/slides.tex`) |
+| **Report V2** (context, method and limitations in balance) | `report_v2/report.pdf` (source `report_v2/report.tex`) |
+| **Talk V2** (3 + 3 + 4 slides, with backup) | `slides_v2/slides.pdf`, notes in `slides_v2/speaker_notes.md` |
+| Report V1 (focused on the critique) | `report/report.pdf` (source `report/report.tex`, bibliography `report/refs.bib`) |
+| Talk V1 (11 + 3 backup) | `slides/slides.pdf` (source `slides/slides.tex`) |
 | Speaker notes | `slides/speaker_notes.md` |
 | Study guide | `guide/index.html`, to open in a browser; the other pages are linked from it |
 | Study deck 1: the paper, part by part (41 pages) | `decks/paper_deck.pdf` (source `decks/paper_deck.tex`) |
@@ -93,6 +95,8 @@ Seeds are fixed. The figures read the files in `code/results/`, so they can be r
 DINOv2 experiments.
 
 ```
+cd report_v2 && latexmk -pdf report.tex     # report_v2/report.pdf (figures: python figures/fig_v2_*.py)
+cd slides_v2 && latexmk -pdf slides.tex     # slides_v2/slides.pdf (figures: TALK=1 python figures/fig_v2_*.py)
 cd report && latexmk -pdf report.tex        # report/report.pdf
 cd slides && latexmk -pdf slides.tex        # slides/slides.pdf
 cd decks && latexmk -pdf paper_deck.tex     # decks/paper_deck.pdf; likewise contribution_deck.tex
