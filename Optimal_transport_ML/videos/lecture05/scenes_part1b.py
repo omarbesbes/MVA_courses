@@ -938,7 +938,7 @@ class S13_CramerWold(RScene):
         recap(self, "cw_recap", ["SW_p is a distance.", "Symmetry is immediate.",
                                   "Triangle inequality: slice by slice, then Minkowski over directions.",
                                   "Separation: the slices reveal the Fourier transform on every line.",
-                                  "Finitely many fixed directions are not enough."])
+                                  "A fixed, finite set of directions is not enough."])
         self.end()
 
 

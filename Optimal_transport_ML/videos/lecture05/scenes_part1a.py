@@ -551,7 +551,7 @@ class S03_Idea(RScene):
             cur = new
         self.play(FadeIn(avg), run_time=0.5)
         upto(self, "idea_step3", "One direction")
-        self.caption("one direction sees a shadow; many directions together see everything")
+        self.caption("one direction sees a shadow; all directions together see everything")
         self.sync()
 
         strip = cost_strip([(f"one direction: sort n = 256 numbers ≈ {int(D['ml_sort'])} steps", D["ml_sort"], SLICED),

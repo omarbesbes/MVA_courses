@@ -113,7 +113,7 @@ SCENES = [
                       "Both clouds become lists of numbers on a line.",
         "idea_step2": "Step 2: solve transport between the two lists, by sorting them.",
         "idea_step3": "Step 3: repeat for many directions, and average the costs. One direction sees only a shadow "
-                      "of the clouds. Many directions together, as we will prove, see everything.",
+                      "of the clouds. All directions together, as we will prove, see everything.",
         "idea_promise": "The result is cheap: per direction, about d times n operations to project, and n log n to "
                         "sort, instead of n cubed in total. And, as part 2 shows, its error from samples shrinks at "
                         "the same speed in every dimension.",
@@ -143,17 +143,17 @@ SCENES = [
                         "the gap between the orange points, times the gap between the blue points: here 2 times 3 "
                         "times 3, which is 18.",
         "line_conclude": "So a matching with a crossing can always be improved. The best matching has no crossing, "
-                         "and the only matching without crossings is the sorted one. A similar argument works for "
-                         "any power p larger than 1. For p equal to 1, the sorted matching is still a best one, "
-                         "though possibly not the only one.",
-        "line_cdf": "The same rule works for a distribution spread continuously along the line, like a bell curve. "
-                    "The rank of a position s becomes the fraction of the mass to its left, written F of s: the "
-                    "cumulative distribution function. Matching by rank sends the point where F reaches one quarter "
-                    "to the point where G, the same function for the other distribution, reaches one quarter, and so "
-                    "on, for every fraction.",
-        "line_fast": "Sorting n numbers takes about n times log n steps, with the logarithm in base 2. For 256 "
-                     "numbers, that is about 2 thousand comparisons, against 17 million operations for a general "
-                     "transport problem.",
+                         "and the only matching without crossings is the sorted one. A similar argument, from the "
+                         "earlier lectures of the course, works for any power p larger than 1. For p equal to 1, the "
+                         "sorted matching is still a best one, though possibly not the only one.",
+        "line_cdf": "The same rule works for a distribution spread continuously along the line, like a bell curve, "
+                    "as the earlier lectures showed. The rank of a position s becomes the fraction of the mass to "
+                    "its left, written F of s: the cumulative distribution function. Matching by rank sends the "
+                    "point where F reaches one quarter to the point where G, the same function for the other "
+                    "distribution, reaches one quarter, and so on, for every fraction.",
+        "line_fast": "Sorting n numbers takes about n times log n steps, a classical fact of computer science, with "
+                     "the logarithm in base 2. For 256 numbers, that is about 2 thousand comparisons, against 17 "
+                     "million operations for a general transport problem.",
         "line_2d": "Can we sort in the plane? Take two orange points, at (0, 0) and (1, 3), and two blue points, at "
                    "(1, 0) and (0, 3). Sorting both clouds by their first coordinate matches (0, 0) with (0, 3), and "
                    "(1, 3) with (1, 0), at an average cost of 9. But the straight matching costs only 1.",
@@ -434,8 +434,8 @@ SCENES = [
                      "then be built to fool them.",
         "cw_recap": "Recap of chapter 5. SW p is a distance. Symmetry is immediate. The triangle inequality holds "
                     "slice by slice, then over directions by Minkowski's inequality. Separation holds because the "
-                    "slices reveal the Fourier transform on every line through the origin. But finitely many "
-                    "directions are not enough.",
+                    "slices reveal the Fourier transform on every line through the origin. But a fixed, finite set "
+                    "of directions is not enough.",
     }),
     ("S14_Recap1", {
         "r1_intro": "This ends part 1. Here is the story so far.",
@@ -509,8 +509,9 @@ SCENES = [
                     "length of z, and the bound is an equality: SW 2 is W 2 divided by root d.",
     }),
     ("S18_Strict", {
-        "st_q": "Is the projected plan always the best one between the slices? This is part b of exercise 2. "
-                "The answer is no.",
+        "st_q": "Is the projected plan always the best one between the slices? This is part b of exercise 2. The "
+                "answer is no: at 30 degrees, section 6.1 already found it slightly worse, 8.27 against 8.24. Here "
+                "is a clearer case.",
         "st_pair": "Take the pair from chapter 2: orange points at (0, 0) and (1, 3), blue points at (1, 0) and "
                    "(0, 3). The best plan moves (0, 0) to (1, 0), and (1, 3) to (0, 3): two horizontal arrows of "
                    "length 1, at a cost of 1.",
@@ -553,10 +554,11 @@ SCENES = [
         "ga_sw": "So every slice costs the square of sigma minus tau, whatever the direction, and SW 2 is the "
                  "absolute value of sigma minus tau, in every dimension.",
         "ga_w": "The exact distance: scaling every point by tau over sigma turns the first Gaussian into the second. "
-                "Each coordinate moves by tau over sigma minus 1, times itself. Its square averages sigma squared, "
-                "so the squared gap averages the square of sigma minus tau, and this plan costs d times that. And no "
-                "plan costs less, because proposition 1 says that W 2 is at least root d times SW 2. So W 2 is root "
-                "d times the absolute value of sigma minus tau.",
+                "A coordinate x goes to tau over sigma times x, so it moves by x times the quantity tau over sigma "
+                "minus 1. On average, x squared is sigma squared, so the squared move averages the square of tau "
+                "minus sigma, and this plan costs d times that. And no plan costs less, because proposition 1 says "
+                "that W 2 is at least root d times SW 2. So W 2 is root d times the absolute value of sigma minus "
+                "tau.",
         "ga_num": "With sigma equal to 0.5 and tau equal to 1.5, SW 2 is 1 in every dimension, while W 2 is 1.73 in "
                   "dimension 3, and 10 in dimension 100. So the bound of proposition 1, SW 2 at most W 2 over root "
                   "d, is an equality here: for example, 10 over root 100 is 1.",
@@ -681,8 +683,8 @@ SCENES = [
         "ra_sw": "In teal, the sliced distance, SW 2, with 500 random directions. The three curves lie on top of "
                  "each other, and fall to about 0.08 at a thousand points, in every dimension.",
         "ra_slopes": "Their slopes are about minus one half: in this experiment, SW 2 converges like 1 over root n. "
-                     "In dimension 50, the slope of W 2 is only minus 0.03, close to the slope of the rule of "
-                     "chapter 1, minus 1 over 50, that is minus 0.02.",
+                     "In dimension 50, the slope of W 2 is only minus 0.03, roughly the slope of the rule of chapter "
+                     "1, minus 1 over 50, that is minus 0.02, although that rule was stated for bounded regions.",
         "ra_why1": "Why does the dimension not appear? First: the slice of a sample is a sample of the slice. "
                    "Projecting n random points of mu gives n random points of the slice. Here, every slice of the "
                    "round Gaussian is the standard Gaussian on the line, with mean 0 and standard deviation 1, "
@@ -720,9 +722,9 @@ SCENES = [
                    "width, 2 R: that is R over root n. The same bound holds for every direction, so it holds for the "
                    "average over directions: SW 1 between a sample and its true distribution is on average at most R "
                    "over root n. Finally, a detour: SW 1 between the two samples is at most the way from sample 1 to "
-                   "mu, then mu to nu, then nu to sample 2. And SW 1 from mu to nu is at most the same detour "
-                   "through the samples. So the two values differ by at most 2 R over root n, on average. The "
-                   "dimension never appears. This is a theorem of the course book.",
+                   "mu, then mu to nu, then nu to sample 2. And SW 1 from mu to nu is at most the way from mu to "
+                   "sample 1, then to sample 2, then to nu. So the two values differ by at most 2 R over root n, on "
+                   "average. The dimension never appears. This is a theorem of the course book.",
         "ra_slide": "For SW p in general, slide 11 guarantees that the error shrinks like 1 over the 2p-th root of "
                     "n. For p equal to 1, that is 1 over root n, the rate just proved. For p equal to 2, it is the "
                     "fourth root: a worst case, over all distributions in a bounded region. For the Gaussians of our "

@@ -547,7 +547,7 @@ class S19_Gaussians(RScene):
         self.say("ga_w")
         self.play(FadeOut(VGroup(nl.axis, bo, bb, po, pb, lk)), FadeOut(ln), run_time=0.5)
         self.play(LaggedStart(*[GrowArrow(a) for a in sc_arr], lag_ratio=0.1), FadeIn(w1), run_time=1.0)
-        upto(self, "ga_w", "Each coordinate moves")
+        upto(self, "ga_w", "A coordinate x goes")
         self.play(FadeIn(w2), run_time=0.6)
         upto(self, "ga_w", "And no plan")
         self.play(FadeIn(w3), run_time=0.6)
