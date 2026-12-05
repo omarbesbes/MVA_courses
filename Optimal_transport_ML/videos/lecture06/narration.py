@@ -687,8 +687,8 @@ SCENES = [
                       "the bell to its left. The schedule changes the trajectories, not the final map.",
         "smp_recap": "Chapter 7 in short: the score points uphill on the density. Tweedie's formula turns "
                      "denoising into the score, and the score and the velocity give each other. Sampling can "
-                     "follow the flow, or add noise and correct for it with the score. The schedule changes the "
-                     "paths, not the final map.",
+                     "follow the flow, or add random kicks and correct for them with the score. The schedule "
+                     "changes the paths, not the final map.",
     }),
     # ------------------------------------------------------------------ chapter 8: optimal or not
     ("S27_WhyCare", {

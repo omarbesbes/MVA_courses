@@ -350,7 +350,7 @@ PICTURES = {
     "smp_sched": "Formulas 'straight: t, 1 - t' and 'cosine: sin, cos of an angle 0 -> 90°'; the two schedules' curves.",
     "smp_sched2": "Two diagrams: straight and cosine schedules' trajectories (schedules.npz) for 30% at -2, 70% at +1.",
     "smp_sched3": "Both diagrams: the lowest 30% of the noise bell shaded yellow, boundary -0.524 [sch_boundary] marked, trajectories starting below it in yellow; same landing points.",
-    "smp_recap": "Chapter 7 recap box: 'score: uphill on the density' / 'Tweedie: denoising <-> score <-> velocity' / 'flow, or noise + score correction' / 'schedule: paths change, final map does not'.",
+    "smp_recap": "Chapter 7 recap box: 'score: uphill on the density' / 'Tweedie: denoising <-> score <-> velocity' / 'flow, or random kicks + score correction' / 'schedule: paths change, final map does not'.",
     # S27
     "opt_title": "Section header '8 When is the flow map optimal?'; two questions: 'cheapest motion? no' / 'optimal map?'.",
     "opt_care": "Three icons: 'least motion of the noise', 'optimal pairs: straight, one step', 'what the regression computes'.",

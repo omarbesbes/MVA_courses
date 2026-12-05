@@ -995,7 +995,7 @@ class S26_Sampling(Beat):
         # ---- smp_recap: the chapter in four lines
         rec = boxed(VGroup(T("score: uphill on the density", 30, SCORE),
                            T("Tweedie: denoising ↔ score ↔ velocity", 30),
-                           T("flow, or noise + score correction", 30, FLOW),
+                           T("flow, or random kicks + score correction", 30, FLOW),
                            T("schedule: paths change, final map does not", 30))
                     .arrange(DOWN, buff=0.32), color=ACC, buff=0.4)
         fit(rec, 12.0).move_to(0.2 * DOWN)
