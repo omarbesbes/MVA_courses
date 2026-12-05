@@ -13,33 +13,33 @@ HERE = Path(__file__).resolve().parent.parent
 
 # one line per scene, as it reads in the README
 TITLES = {
-    "S00_Intro": "Introduction: how to check that a plan is the cheapest",
-    "S01_Transport": "The transport problem, recalled (the shipping example: 4.4)",
-    "S02_Prices": "A shipping company's prices: the dual problem",
-    "S03_WeakDuality": "Weak duality: a bill never exceeds a cost",
-    "S04_StrongDuality": "Strong duality, and where the dual comes from",
-    "S05_Slackness": "Complementary slackness; improving a plan around a cycle",
-    "S06_Rates": "What prices mean: shifts and marginal costs",
-    "S07_General": "Duality for distributions (the running example: 1/9)",
-    "S08_Slack": "The slack landscape; two bells",
-    "S09_CTransform": "c-transforms: the best answer to a price list",
-    "S10_SemiDual": "One potential is enough: the semi-dual",
-    "S11_Algebra": "Rules of c-transforms (exercise 3)",
-    "S12_Alternate": "Alternating best answers can stall",
-    "S13_Lipschitz": "c-transforms are as regular as the cost",
+    "S00_Intro": "Introduction: transport along many lines",
+    "S01_Loss": "Transport as a loss for generative models",
+    "S02_Cost": "The price of exact transport; the curse of dimensionality",
+    "S03_Idea": "Two ways out: smoothing, or slicing",
+    "S04_Line": "On the line, transport is a sort",
+    "S05_Project": "Directions and coordinates",
+    "S06_Slice": "The slice of a distribution; two rules",
+    "S07_Radon": "Gaussians, densities and the Radon transform",
+    "S08_Define": "The sliced Wasserstein distance",
+    "S09_Cross": "An example: the cross (SW₂² ≈ 0.36, W₂² = 2)",
+    "S10_Sphere": "Why directions of length 1; four first computations",
+    "S11_Metric": "SW is a distance: the triangle inequality",
+    "S12_Separation": "Zero means equal: the Fourier transform",
+    "S13_CramerWold": "A few fixed directions are not enough",
     "S14_Recap1": "Summary of part 1",
-    "S15_Intro2": "Introduction to part 2: what duality gives",
-    "S16_Brenier": "Brenier's theorem: the optimal plan is a gradient map",
-    "S17_Simplify": "Rewriting the dual for the squared distance",
-    "S18_Legendre": "The Legendre transform",
-    "S19_BrenierProof": "Why Brenier's theorem holds; a counterexample",
-    "S20_SemiDiscrete": "Transport onto finitely many points: Laguerre cells",
-    "S21_Gradient": "Finding the prices by gradient ascent",
-    "S22_Quantization": "Quantization and Lloyd's algorithm",
-    "S23_KR": "The W1 distance and its dual (Kantorovich–Rubinstein)",
-    "S24_TV": "W1 against total variation (exercises 1 and 2)",
-    "S25_Generative": "Generative models: why Jensen–Shannon fails",
-    "S26_WGAN": "Wasserstein GANs: the critic is a potential",
+    "S15_Intro2": "Introduction to part 2",
+    "S16_Projected": "Projecting a plan (exercise 2a)",
+    "S17_Bound": "SW₂ ≤ W₂/√d, and when it is an equality",
+    "S18_Strict": "The projected plan is not always best (exercise 2b); the other way round",
+    "S19_Gaussians": "Gaussians: exercises 1 and 3",
+    "S20_MonteCarlo": "Computing SW with random directions",
+    "S21_Directions": "Drawing a uniform direction",
+    "S22_Error": "Computing time and Monte Carlo error",
+    "S23_Rates": "A rate that does not depend on the dimension",
+    "S24_Signal": "The catch: shifts are diluted by √d",
+    "S25_Colour": "Colour transfer and the sliced flow",
+    "S26_Generative": "Generative models and max-sliced",
     "S27_Summary": "Summary of the lecture",
 }
 
@@ -63,7 +63,7 @@ def scene_sections():
                 chapters[c.group(1)] = c.group(2)
                 h = re.search(r'header=\("([\d.]+)"', c.group(3))
                 nums.append(h.group(1) if h else c.group(1))
-            nums += re.findall(r'(?:section|new_head|swap_header)\((?:head, )?"([\d.]+)"', body)
+            nums += re.findall(r'(?:section|new_head|swap_header)\((?:self, )?(?:head, )?"([\d.]+)"', body)
             per_scene[m.group(1)] = nums
     out = {}
     for s, nums in per_scene.items():
