@@ -18,7 +18,7 @@ DINOv2 experiments support each point.
 | Study guide | `guide/index.html`, to open in a browser; the other pages are linked from it |
 | Study deck 1: the paper, part by part (41 pages) | `decks/paper_deck.pdf` (source `decks/paper_deck.tex`) |
 | Study deck 2: the project's contribution (34 pages) | `decks/contribution_deck.pdf` (source `decks/contribution_deck.tex`) |
-| Video: the project explained from the ground up (narrated, 45 min, subtitles) | `video/box_or_simplex.mp4` (sources and how to render: `video/README.md`) |
+| Video: the project explained from the ground up (narrated, 52 min, subtitles) | `video/box_or_simplex.mp4` (sources and how to render: `video/README.md`) |
 
 Pages of the guide (all in `guide/`):
 
