@@ -13,8 +13,16 @@ def c4_clouds(P, r=0.1):
     return dots(P, C4_MU, SRC, r=r), dots(P, C4_NU, TGT, r=r)
 
 
-def c4_match(P, color=PLAN, sw=4):
-    return VGroup(*[link(P, C4_MU[i], C4_NU[int(C4_PERM[i])], color=color, sw=sw) for i in range(4)])
+def c4_match(P, color=PLAN, sw=4, angle=-0.7, shrink=0.13):
+    """The best matching of the 4 + 4 clouds. Slightly bent arrows: two straight ones would run through
+    other dots (x_2 lies on the segment from x_1 to y_1) and read as two arrows leaving one dot."""
+    out = VGroup()
+    for i in range(4):
+        s, e = P.p(*C4_MU[i]), P.p(*C4_NU[int(C4_PERM[i])])
+        d = (e - s) / np.linalg.norm(e - s)
+        out.add(CurvedArrow(s + d * shrink, e - d * shrink, angle=angle, color=color, stroke_width=sw,
+                            tip_length=0.18))
+    return out
 
 
 # ================================================================== S00
@@ -54,7 +62,7 @@ class S00_Intro(RScene):
         self.play(LaggedStart(*[FadeIn(d, scale=0.5) for d in mu], lag_ratio=0.15),
                   LaggedStart(*[FadeIn(d, scale=0.5) for d in nu], lag_ratio=0.15), run_time=1.2)
         self.hold(1.0)
-        self.play(LaggedStart(*[GrowArrow(a) for a in arrows], lag_ratio=0.2), run_time=1.4)
+        self.play(LaggedStart(*[Create(a) for a in arrows], lag_ratio=0.2), run_time=1.4)
         self.play(FadeIn(lab), run_time=0.6)
         self.sync()
 
@@ -152,7 +160,7 @@ class S01_Loss(RScene):
         f1n = T("y_σ(i): the blue partner of x_i", size=24, color=MUTED)
         fit(f1n, 6.0).next_to(f1, DOWN, buff=0.25)
         self.say("why_plan")
-        self.play(LaggedStart(*[GrowArrow(a) for a in arrows], lag_ratio=0.3), run_time=1.6)
+        self.play(LaggedStart(*[Create(a) for a in arrows], lag_ratio=0.3), run_time=1.6)
         upto(self, "why_plan", "a matching")
         self.caption("equal weights: a best plan is a matching", color=PLAN)
         upto(self, "why_plan", "Its cost")
@@ -505,10 +513,10 @@ class S03_Idea(RScene):
         self.sync()
 
         pm, pn = np.array(D["c4_proj_mu"]), np.array(D["c4_proj_nu"])
-        nl2 = NumberLine1(-0.5, 6.5, 0.6, 6.6, y=0.2, ticks=range(0, 7))
-        o2 = nl2.dots(pm, SRC)
-        b2 = nl2.dots(pn, TGT, side=-1)
-        m2 = nl2.match(np.sort(pm), np.sort(pn))
+        nl2 = NumberLine1(-0.5, 6.5, 0.4, 6.8, y=0.2, ticks=range(0, 7), label_ticks=False)
+        o2 = nl2.dots(pm, SRC, off=0.5, r=0.08)
+        b2 = nl2.dots(pn, TGT, side=-1, off=0.5, r=0.08)
+        m2 = nl2.match(np.sort(pm), np.sort(pn), off=0.5)
         s2 = T("2 · sort and match", size=30, color=PLAN, weight=BOLD).move_to([3.4, 1.6, 0])
         cost1 = T(f"slice cost at {DEG}°: {num(D['c4_slice_cost'])}", size=26, color=SLICED).move_to([3.6, -1.2, 0])
         self.say("idea_step2")
@@ -602,7 +610,12 @@ class S04_Line(RScene):
         self.sync()
 
         sq = [(y - x) ** 2 for x, y in zip(LX, LY)]
-        sql = VGroup(*[outlined(T(num(s), size=22, color=PLAN)).next_to(a, RIGHT, buff=0.06) for s, a in zip(sq, m)])
+        sql = VGroup()
+        for s_, a in zip(sq, m):   # each squared gap beside its arrow, on the upper side, off the axis
+            d = a.get_end() - a.get_start()
+            nrm = np.array([-d[1], d[0], 0]) / np.linalg.norm(d)
+            nrm = nrm if nrm[1] > 0 else -nrm
+            sql.add(outlined(T(num(s_), size=22, color=PLAN)).move_to(a.get_center() + 0.32 * nrm))
         fw = M(r"W_2^2 = \tfrac{1 + 1 + 1 + 9}{4} = " + num(D["line_w2sq"]), size=40, color=ACC)
         fw.move_to([0, -0.6, 0])
         self.say("line_cost")
@@ -622,9 +635,9 @@ class S04_Line(RScene):
         bax = plot_axes(BP, yticks=[(3, "3"), (29, "29")], size=20)
         bxl = T("the 24 matchings, sorted by cost", size=20, color=MUTED).next_to(BP.p(12, 0), DOWN, buff=0.15)
         byl = T("average cost", size=20, color=MUTED).next_to(BP.p(0, 30), UP, buff=0.1).align_to(BP.p(0, 30), LEFT)
-        g1 = outlined(T(f"sorted: {num(D['line_min'])}", size=22, color=GOOD)).next_to(bars[0], UP, buff=0.1)
-        g2 = outlined(T(f"reversed: {num(D['line_max'])}", size=22, color=BAD)).next_to(bars[-1], LEFT, buff=0.1)
-        g2.align_to(bars[-1], UP)
+        g1 = outlined(T(f"sorted: {num(D['line_min'])}", size=22, color=GOOD)).next_to(bars[0], UP, buff=0.55)
+        g1.align_to(bars[0], LEFT)
+        g2 = outlined(T(f"reversed: {num(D['line_max'])}", size=22, color=BAD)).next_to(bars[-1], UP, buff=0.1)
         self.say("line_check")
         self.play(FadeOut(ranks_o), FadeOut(ranks_b), FadeOut(qu), fw.animate.scale(0.75).move_to([5.0, 3.35, 0]),
                   run_time=0.6)
@@ -772,11 +785,8 @@ class S04_Line(RScene):
                        for p, d in zip(A2, da2)])
         lb2 = VGroup(*[T(f"({int(p[0])}, {int(p[1])})".replace("-", "−"), size=22, color=TGT).next_to(d, UP if p[1] == 1 else DOWN, buff=0.12)
                        for p, d in zip(B2, db2)])
-        bad2 = VGroup(link(P2, A2[0], B2[1 - 0 - 1 + 1 - 1]), link(P2, A2[1], B2[0]))
+        # sorted by second coordinate: orange (0, 0) with blue (-3, 0); orange (-3, 1) with blue (0, 1)
         bad2 = VGroup(link(P2, A2[0], B2[1], color=BAD), link(P2, A2[1], B2[0], color=BAD))
-        bad2 = VGroup(link(P2, A2[0], B2[1 if False else 1], color=BAD))
-        # sorted by second coordinate: orange (0,0) [y=0] with blue (-3,0) [y=0]; orange (-3,1) with blue (0,1)
-        bad2 = VGroup(link(P2, A2[0], B2[1] * 0 + np.array([-3, 0]), color=BAD), link(P2, A2[1], np.array([0, 1]), color=BAD))
         turn = T("a quarter turn later", size=24, color=MUTED).move_to([2.6, 0.5, 0])
         bt2 = T("sorted by second coordinate: average 9", size=24, color=BAD).move_to([2.6, -2.9, 0])
         every = T("in the plane, sorting along an axis cannot give the best matching", size=26, color=ACC)
@@ -983,9 +993,9 @@ class S06_Slice(RScene):
         mx = Cross(stroke_color=WHITE_PT, stroke_width=4, scale_factor=0.13).move_to(P.p(*mean))
         ml = T("mean (1, 4/3)", size=22, color=WHITE_PT).next_to(mx, LEFT, buff=0.15)
         fm, dm = feet(P, [mean], TH_DEG, WHITE_PT)
-        chk = VGroup(M(r"\langle \theta, (1, \tfrac43) \rangle = \tfrac35 + \tfrac45 \cdot \tfrac43 = \tfrac53", size=32),
-                     M(r"\tfrac{0 + 2 + 3}{3} = \tfrac53 \ \checkmark", size=32, color=GOOD))
-        chk.arrange(DOWN, buff=0.25, aligned_edge=LEFT).move_to([3.3, -2.4, 0])
+        chk = VGroup(M(r"\langle \theta, (1, \tfrac43) \rangle = \frac35 + \frac45 \cdot \frac43 = \frac53", size=32),
+                     M(r"\text{slice: } \frac{0 + 2 + 3}{3} = \frac53 \ \checkmark", size=32, color=GOOD))
+        chk.arrange(DOWN, buff=0.2, aligned_edge=LEFT).move_to([3.3, -2.6, 0])
         self.say("sl_mean_ex")
         self.play(FadeIn(mx), FadeIn(ml), run_time=0.6)
         upto(self, "sl_mean_ex", "Its coordinate")

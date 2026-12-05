@@ -69,6 +69,7 @@ def recap_box(lines, title="Recap", size=26, width=11.5):
     items = bullets(lines, size=size, buff=0.26)
     for it in items:
         fit(it, width)
+    items.arrange(DOWN, buff=0.26, aligned_edge=LEFT)   # fit scales about the centre: re-align the bullets
     body = VGroup(head, items).arrange(DOWN, buff=0.35, aligned_edge=LEFT)
     frame = SurroundingRectangle(body, buff=0.4, corner_radius=0.15, color=DIM, stroke_width=1.5)
     g = VGroup(frame, head)
@@ -196,7 +197,7 @@ class NumberLine1:
 
     x0..x1 data range shown between scene x = left..right at scene height y."""
 
-    def __init__(self, x0, x1, left, right, y=0.0, ticks=(), size=22, label_ticks=True, color=DIM):
+    def __init__(self, x0, x1, left, right, y=0.0, ticks=(), size=22, label_ticks=True, color=DIM, label_buff=0.14):
         self.P = Plane(x0, x1, -1, 1, left, right, y - 1, y + 1)
         self.y = y
         self.line = Line(self.P.p(x0, 0), self.P.p(x1, 0), color=color, stroke_width=2)
@@ -206,7 +207,7 @@ class NumberLine1:
             pt = self.P.p(v, 0)
             self.ticks.add(Line(pt + 0.07 * UP, pt + 0.07 * DOWN, color=color, stroke_width=2))
             if label_ticks:
-                self.ticks.add(outlined(T(lab, size=size, color=MUTED).next_to(pt, DOWN, buff=0.14)))
+                self.ticks.add(outlined(T(lab, size=size, color=MUTED).next_to(pt, DOWN, buff=label_buff)))
         self.axis = VGroup(self.line, self.ticks)
 
     def x(self, v):

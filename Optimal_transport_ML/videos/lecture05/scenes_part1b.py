@@ -40,7 +40,7 @@ class S08_Define(RScene):
         head = chapter_card(self, 4, "The sliced Wasserstein distance", "sw_title", header=("4.1", "The definition"))
         P = Plane(-0.5, 6.0, -1.5, 4.0, -6.6, -0.8, -2.6, 2.3)
         mu, nu = dots(P, C4_MU, SRC), dots(P, C4_NU, TGT)
-        nl = NumberLine1(-2, 7, 0.4, 6.6, y=1.0, ticks=range(-2, 8))
+        nl = NumberLine1(-2, 7, 0.4, 6.6, y=1.0, ticks=range(-2, 8), label_buff=0.5)
         ang = ValueTracker(30.0)
 
         def line_grp():
@@ -129,13 +129,17 @@ class S08_Define(RScene):
         rng = np.random.default_rng(11)
         rd = VGroup(*[Dot(C.get_center() + 1.6 * np.array([np.cos(a), np.sin(a), 0]), radius=0.07, color=DIR)
                       for a in rng.uniform(0, 2 * np.pi, 24)])
-        ut = para(["in the plane: φ uniform", "between 0° and 360°"], size=26, color=DIR).move_to([-3.2, -3.0, 0])
+        ut = para(["in the plane: φ uniform", "between 0° and 360°"], size=26, color=DIR).move_to([-3.2, -2.85, 0])
+        ua = para(["average over φ =", "area under the graph ÷ 360°"], size=24, color=ACC).move_to([3.0, -1.2, 0])
         self.say("sw_uniform")
         self.play(FadeOut(fl), FadeOut(fd), f.animate.scale(0.8).to_edge(UP, buff=1.2), run_time=0.6)
         self.play(Create(C), run_time=0.6)
         self.play(LaggedStart(*[FadeIn(d, scale=0.3) for d in rd], lag_ratio=0.08), run_time=1.6)
         self.play(FadeIn(ut), run_time=0.5)
+        upto(self, "sw_uniform", "For a quantity")
+        self.play(FadeIn(ua), run_time=0.6)
         self.sync()
+        self.play(FadeOut(ua), run_time=0.4)
 
         S = Circle(radius=1.6, color=DIR, stroke_width=3).move_to([3.0, -0.6, 0])
         eq = Ellipse(width=3.2, height=0.8, color=DIR, stroke_width=2, stroke_opacity=0.6).move_to(S)
@@ -186,6 +190,8 @@ class S09_Cross(RScene):
                      T("(1, 0)", size=20, color=SRC).next_to(mu[1], DOWN, buff=0.12),
                      T("(0, −1)", size=20, color=TGT).next_to(nu[0], RIGHT, buff=0.12),
                      T("(0, 1)", size=20, color=TGT).next_to(nu[1], RIGHT, buff=0.12))
+        for l_ in lab:   # keep the labels legible when direction lines and arrows cross them later
+            outlined(l_).set_z_index(5)
         halves = T("each point: weight ½", size=22, color=MUTED).next_to(P.p(0, -1.6), DOWN, buff=0.1)
         self.say("cr_setup")
         self.play(FadeIn(head), Create(ax), run_time=0.6)
@@ -292,11 +298,13 @@ class S09_Cross(RScene):
         area = Polygon(PPC.p(0, 0), *[PPC.p(x, abs(np.sin(2 * np.radians(x)))) for x in xs], PPC.p(90, 0),
                        stroke_width=0, fill_color=ACC, fill_opacity=0.35)
         ht = para(["|sin 2φ|: one hump per 90°,", "same average as the sine over 0–180°:",
-                   "area 2, width π (radians)  →  2/π ≈ 0.64"], size=22, color=ACC)
+                   "area 2 (calculus), width π  →  2/π ≈ 0.64"], size=22, color=ACC)
         ht.move_to([2.6, 0.2, 0])
         lvl = DashedLine(PPC.p(0, D["cross_sw2sq"]), PPC.p(360, D["cross_sw2sq"]), color=SLICED, stroke_width=3)
-        lvt = outlined(T(f"SW₂² = 1 − 0.64 ≈ {num(D['cross_sw2sq'])}", size=22, color=SLICED))
-        lvt.next_to(PPC.p(360, D["cross_sw2sq"]), UP, buff=0.08).align_to(PPC.p(360, 0), RIGHT)
+        lvt = outlined(T(f"SW₂² ≈ {num(D['cross_sw2sq'])}", size=22, color=SLICED))
+        lvt.next_to(PPC.p(225, D["cross_sw2sq"]), UP, buff=0.08)     # in a valley of the profile, clear of it
+        lv2 = T(f"SW₂² = 1 − 0.64 ≈ {num(D['cross_sw2sq'])}", size=22, color=SLICED)
+        lv2.next_to(ht, DOWN, buff=0.15, aligned_edge=LEFT)
         bars = value_bars([("W₂² = 2", D["cross_w2sq"], COST), (f"SW₂² = {num(D['cross_sw2sq'])}", D["cross_sw2sq"], SLICED)],
                           x0=4.2, y0=-2.9, scale=0.9, width=0.6, gap=0.9)
         self.say("cr_average")
@@ -308,7 +316,7 @@ class S09_Cross(RScene):
         upto(self, "cr_average", "In radians")
         self.play(FadeIn(ht[2]), run_time=0.5)
         upto(self, "cr_average", "So SW 2 squared")
-        self.play(Create(lvl), FadeIn(lvt), run_time=0.8)
+        self.play(Create(lvl), FadeIn(lvt), FadeIn(lv2), run_time=0.8)
         upto(self, "cr_average", "Compare with")
         self.play(*[GrowFromEdge(b[0], DOWN) for b in bars], *[FadeIn(b[1]) for b in bars], run_time=0.8)
         self.sync()
@@ -328,7 +336,7 @@ class S09_Cross(RScene):
         t100 = T("at 100°: (−1, 0) → (0, 1)", size=24, color=PLAN).move_to([2.4, 0.8, 0])
         ot = T("an average over different matchings, not the cost of one plan", size=24, color=ACC).move_to([2.0, 0.1, 0])
         self.say("cr_own")
-        self.play(FadeOut(VGroup(hump, area, ht)), run_time=0.5)
+        self.play(FadeOut(VGroup(hump, area, ht, lv2)), run_time=0.5)
         self.play(Create(ln10), GrowArrow(a10), FadeIn(t10), run_time=0.9)
         upto(self, "cr_own", "At 100 degrees")
         self.play(ReplacementTransform(ln10, ln100), ReplacementTransform(a10, a100), FadeIn(t100), run_time=0.9)
@@ -373,8 +381,10 @@ class S10_Sphere(RScene):
             b.move_to(BP.p(r, 0), aligned_edge=DOWN)
             bars.add(VGroup(b, T(f"r = {r}: × {r * r}", size=20, color=BAD).next_to(b, UP, buff=0.08)))
         inf = T("∞", size=60, color=BAD).move_to(BP.p(4.9, 13))
-        circ = Circle(radius=P.sx(1.0), color=DIR, stroke_width=3).move_to(o)
-        one = para(["one vector per direction:", "the circle of radius 1"], size=24, color=DIR).move_to([-4.0, -3.0, 0])
+        circ = Circle(radius=1.1, color=DIR, stroke_width=3).move_to([-3.8, -0.3, 0])
+        th1 = arrow_vec(circ.get_center(), circ.get_center() + 1.1 * np.array([*unit(35), 0]), color=DIR, sw=4)
+        thl = T("θ", size=22, color=DIR).next_to(th1.get_end(), UR, buff=0.05)
+        one = para(["one vector per direction:", "the circle of radius 1"], size=24, color=DIR).move_to([-3.8, -2.3, 0])
         nov = T("whole space: infinite volume, no uniform choice", size=22, color=MUTED).move_to([3.3, 2.6, 0])
         self.say("sp_diverge")
         self.play(FadeOut(rows), FadeOut(ct), run_time=0.5)
@@ -384,17 +394,18 @@ class S10_Sphere(RScene):
         upto(self, "sp_diverge", "And the whole space")
         self.play(FadeIn(nov), run_time=0.5)
         upto(self, "sp_diverge", "Keeping one vector")
-        self.play(FadeOut(arrs[:2]), FadeOut(labs[1:]), Create(circ), FadeIn(one), run_time=0.9)
+        self.play(FadeOut(arrs), FadeOut(labs), run_time=0.4)
+        self.play(Create(circ), GrowArrow(th1), FadeIn(thl), FadeIn(one), run_time=0.9)
         self.sync()
 
         # four computations
         h2 = self.section("4.4", "Four first computations")
         c1 = T("1 · Dimension 1", size=30, color=ACC, weight=BOLD).move_to([-3.6, 2.3, 0])
-        nl1 = NumberLine1(-3.5, 3.5, -6.4, -0.8, y=0.8, ticks=range(-3, 4))
+        nl1 = NumberLine1(-3.5, 3.5, -6.4, -0.8, y=0.8, ticks=range(-3, 4), label_buff=0.5)
         a, b = [0.0, 1.0, 2.5], [0.5, 2.0, 3.0]
         g1 = VGroup(nl1.axis, nl1.dots(a, SRC), nl1.dots(b, TGT, side=-1),
                     T("direction +1", size=22, color=DIR).next_to(nl1.line, UP, buff=0.65))
-        nl1b = NumberLine1(-3.5, 3.5, -6.4, -0.8, y=-1.4, ticks=range(-3, 4))
+        nl1b = NumberLine1(-3.5, 3.5, -6.4, -0.8, y=-1.4, ticks=range(-3, 4), label_buff=0.5)
         g2 = VGroup(nl1b.axis, nl1b.dots([-v for v in a], SRC), nl1b.dots([-v for v in b], TGT, side=-1),
                     T("direction −1: a mirror image, same cost", size=22, color=DIR).next_to(nl1b.line, UP, buff=0.65))
         res1 = T("on the line: SW = W", size=28, color=SLICED).move_to([-3.6, -2.9, 0])
@@ -432,7 +443,7 @@ class S10_Sphere(RScene):
         R = Plane(-1.4, 1.4, -1.4, 1.4, -6.4, -3.6, -1.2, 1.6)
         circ2 = Circle(radius=R.sx(1), color=DIR, stroke_width=2).move_to(R.p(0, 0))
         zz = arrow_vec(R.p(0, 0), R.p(1, 0), color=WHITE_PT, sw=4)
-        zt = T("z = (1, 0)", size=22, color=WHITE_PT).next_to(R.p(1, 0), DOWN, buff=0.15)
+        zt = T("z = (1, 0)", size=22, color=WHITE_PT).next_to(circ2, DOWN, buff=0.15)
         CP2 = profile_plane(-2.8, 1.4, -1.0, 1.0, ymax=1.0)
         cax = profile_axes(CP2, yticks=[0, 0.5, 1], ylabel="cos² φ", size=20)
         cc = CP2.curve(np.linspace(0, 360, 181), np.cos(np.radians(np.linspace(0, 360, 181))) ** 2, color=SLICED, sw=3)
@@ -522,7 +533,7 @@ class S10_Sphere(RScene):
         self.play(FadeIn(hists[1]), run_time=0.8)
         self.sync()
 
-        recap(self, "sw_recap", ["SW_p: average the slice costs W_p^p over uniform directions, then the p-th root.",
+        recap(self, "sw_recap", ["SW_p: the p-th root of the average slice cost over uniform directions.",
                                   "Directions have length 1: longer vectors only rescale.",
                                   "The cross: SW₂² = 1 − 2/π ≈ 0.36, against W₂² = 2.",
                                   "A translation by z: SW₂ = |z| / √d."])
@@ -734,7 +745,7 @@ class S12_Separation(RScene):
                                  stroke_width=7 if k % 2 == 0 else 2, stroke_opacity=0.7))
         fa = arrow_vec(sq.get_center(), sq.get_center() + 1.2 * np.array([fdir[0], fdir[1], 0]), color=WHITE_PT, sw=5)
         fl = T("frequency vector", size=22, color=WHITE_PT).next_to(sq, UP, buff=0.15)
-        fw = M(r"\text{value at } x = \cos\!\big(2\pi \langle \text{freq. vector}, x \rangle\big)", size=26)
+        fw = M(r"\text{value at } x = \cos\!\big(2\pi \langle \text{freq. vector}, x \rangle\big)", size=30)
         fw.next_to(sq, DOWN, buff=0.3)
         self.say("se_fourier")
         self.clear_all(keep=(head,))
@@ -838,12 +849,12 @@ class S12_Separation(RScene):
 class S13_CramerWold(RScene):
     def construct(self):
         head = self.section("5.4", "A few directions are not enough")
-        P = Plane(-0.5, 1.5, -0.5, 1.5, -6.4, -3.4, -1.2, 1.8)
+        P = Plane(-0.5, 1.5, -0.5, 1.5, -6.4, -3.4, -0.6, 2.4)     # high enough to leave room for the profile
         A, B = np.array(D["diag_a"]), np.array(D["diag_b"])
         sq = Polygon(P.p(0, 0), P.p(1, 0), P.p(1, 1), P.p(0, 1), color=DIM, stroke_width=1.5)
         da, db = dots(P, A, SRC, r=0.12), dots(P, B, TGT, r=0.12)
-        la = VGroup(T("(0, 0)", size=20, color=SRC).next_to(da[0], DL, buff=0.05),
-                    T("(1, 1)", size=20, color=SRC).next_to(da[1], UR, buff=0.05))
+        la = VGroup(T("(0, 0)", size=20, color=SRC).next_to(da[0], LEFT, buff=0.1),     # off the diagonal
+                    T("(1, 1)", size=20, color=SRC).next_to(da[1], RIGHT, buff=0.1))
         lb = VGroup(T("(1, 0)", size=20, color=TGT).next_to(db[0], DR, buff=0.05),
                     T("(0, 1)", size=20, color=TGT).next_to(db[1], UL, buff=0.05))
         self.say("cw_trap")
@@ -938,13 +949,17 @@ class S14_Recap1(RScene):
         self.say("r1_intro")
         self.play(FadeIn(title, shift=0.1 * DOWN), run_time=0.8)
         self.sync()
-        lines = bullets(["Exact transport: about n³ operations; from samples, error ≈ 1 over the d-th root of n.",
-                         "On a line, transport is a sort.",
-                         "Slicing projects a distribution onto a direction; all slices = the Radon transform.",
-                         "SW averages the slice costs over uniform directions; cross: SW₂² ≈ 0.36 against W₂² = 2.",
-                         "SW is a genuine distance, thanks to the Fourier transform."], size=26, buff=0.45)
-        fit(lines, 12.6)
-        lines.move_to([0, -0.2, 0])
+        items = [["Exact transport: about n³ operations;", "from samples, error ≈ 1 over the d-th root of n."],
+                 ["On a line, transport is a sort."],
+                 ["Slicing projects a distribution onto a direction;", "all the slices together: the Radon transform."],
+                 ["SW averages the slice costs over uniform directions;", "the cross: SW₂² ≈ 0.36 against W₂² = 2."],
+                 ["SW is a genuine distance, thanks to the Fourier transform."]]
+        lines = VGroup()
+        for it in items:   # bullet dot level with the first line of each item
+            txt = para(it, size=28, buff=0.12)
+            dot = Dot(radius=0.05, color=ACC).next_to(txt[0], LEFT, buff=0.22)
+            lines.add(VGroup(dot, txt))
+        lines.arrange(DOWN, buff=0.38, aligned_edge=LEFT).move_to([0, -0.4, 0])
         for key, ln in zip(["r1_why", "r1_line", "r1_slice", "r1_def", "r1_metric"], lines):
             self.say(key)
             self.play(FadeIn(ln, shift=0.1 * UP), run_time=0.7)

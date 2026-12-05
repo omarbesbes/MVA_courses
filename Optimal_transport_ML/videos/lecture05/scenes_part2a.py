@@ -13,8 +13,15 @@ def c4_plane():
     return Plane(-0.5, 6.0, -0.5, 3.5, -6.6, -1.0, -1.3, 2.1)
 
 
-def c4_arrows(P, color=PLAN, sw=4):
-    return VGroup(*[link(P, C4_MU[i], C4_NU[int(C4_PERM[i])], color=color, sw=sw) for i in range(4)])
+def c4_arrows(P, color=PLAN, sw=4, angle=-0.7, shrink=0.13):
+    """The best matching of the 4 + 4 clouds, slightly bent so no arrow runs through another dot."""
+    out = VGroup()
+    for i in range(4):
+        s, e = P.p(*C4_MU[i]), P.p(*C4_NU[int(C4_PERM[i])])
+        d = (e - s) / np.linalg.norm(e - s)
+        out.add(CurvedArrow(s + d * shrink, e - d * shrink, angle=angle, color=color, stroke_width=sw,
+                            tip_length=0.18))
+    return out
 
 
 def mono(text, size=22, color=INK):
@@ -49,7 +56,7 @@ class S15_Intro2(RScene):
         ln = dir_line(P, TH30)
         fs, ds = feet(P, C4_MU, TH30, SRC)
         ar = theta_arrow(P, TH30, length=1.2)
-        al = T("θ, length 1", size=22, color=DIR).next_to(ar.get_end(), UP, buff=0.1)
+        al = T("θ, length 1", size=22, color=DIR).next_to(ar, DOWN, buff=0.2).shift(0.4 * RIGHT)   # below the line, clear of the feet
         nl = NumberLine1(-0.5, 4.0, 0.6, 6.4, y=0.4, ticks=range(0, 5))
         pr = np.array(D["c4_proj_mu"])
         sl = nl.bars(pr, [0.25] * 4, SRC, scale=2.0)
@@ -135,7 +142,7 @@ class S16_Projected(RScene):
         self.play(FadeIn(ex), run_time=0.5)
         upto(self, "cp_plan", "Here are")
         self.play(FadeIn(mu), FadeIn(nu), run_time=0.6)
-        self.play(LaggedStart(*[GrowArrow(a) for a in arr], lag_ratio=0.2), FadeIn(ct), run_time=1.0)
+        self.play(LaggedStart(*[Create(a) for a in arr], lag_ratio=0.2), FadeIn(ct), run_time=1.0)
         self.sync()
 
         ln = dir_line(P, TH30)
@@ -144,9 +151,9 @@ class S16_Projected(RScene):
         pa, pb = np.array(D["c4_proj_mu"]), np.array(D["c4_proj_nu"])
         perm = [int(i) for i in C4_PERM]
         nl = NumberLine1(-0.5, 6.5, -6.2, 2.6, y=-2.0, ticks=range(0, 7), label_ticks=False)
-        nlt = VGroup(*[T(str(k), size=20, color=MUTED).next_to(nl.x(k), DOWN, buff=0.45) for k in (0, 2, 4, 6)])
+        nlt = VGroup(*[T(str(k), size=20, color=MUTED).next_to(nl.x(k), DOWN, buff=0.6) for k in (0, 2, 4, 6)])
         da_, db_ = nl.dots(pa, SRC), nl.dots(pb, TGT, side=-1)
-        pj = nl.match(pa, pb[perm])
+        pj = nl.match(pa, pb[perm], off=0.57)     # steeper arrows: from the tops of the orange marks to below the blue
         tl = T("θ at 30°", size=24, color=DIR).move_to([3.4, 0.4, 0])
         pt = T("projected arrows: from ⟨θ, x⟩ to ⟨θ, y⟩, same mass", size=24, color=PLAN).move_to([3.0, -0.4, 0])
         fit(pt, 7.4)
@@ -175,7 +182,7 @@ class S16_Projected(RScene):
         nl2 = NumberLine1(-0.5, 6.5, -6.2, 2.6, y=-3.25, ticks=range(0, 7), label_ticks=False)
         sa, sb = np.sort(pa), np.sort(pb)
         g2 = VGroup(nl2.axis, nl2.bars(pa, [0.25] * 4, SRC, scale=1.6), nl2.bars(pb, [0.25] * 4, TGT, side=-1, scale=1.6),
-                    nl2.match(sa, sb, color=SLICED))
+                    nl2.match(sa, sb, color=SLICED, off=0.57))
         c1 = T(f"projected arrows: {num(D['c4_proj_plan_cost'])}", size=24, color=PLAN).next_to(nl.line, RIGHT, buff=0.3)
         c2 = T(f"sorted matching: {num(D['c4_slice_cost'])}", size=24, color=SLICED).next_to(nl2.line, RIGHT, buff=0.3)
         ub = T("any plan ≥ the best plan", size=26, color=ACC).move_to([3.4, 0.4, 0])
@@ -399,8 +406,8 @@ class S18_Strict(RScene):
         self.play(FadeIn(rc), run_time=0.5)
         self.sync()
 
-        PP = profile_plane(-2.4, 6.2, -2.8, -0.9, ymax=1.0)
-        pax = profile_axes(PP)
+        PP = profile_plane(-1.5, 6.2, -2.8, -0.9, ymax=1.0)     # clear of the 'first axis' label on the left
+        pax = profile_axes(PP, ylabel=None)                    # the legend above names both curves
         xs = np.linspace(0, 360, 721)
         sc = e2_cost(xs)
         pc = np.cos(np.radians(xs)) ** 2
@@ -615,12 +622,12 @@ class S19_Gaussians(RScene):
 
         th = unit(TH30)
         sa_, sb_ = M3 @ th, N3 @ th
-        nl3 = NumberLine1(-0.5, 6.5, 0.3, 6.6, y=-1.5, ticks=[0, 3, 6], label_ticks=False)
-        d3a, d3b = nl3.dots(sa_, SRC), nl3.dots(sb_, TGT, side=-1)
-        m3 = nl3.match(np.sort(sa_), np.sort(sb_))
-        ma = Line(nl3.x(sa_.mean()) + 0.55 * UP, nl3.x(sa_.mean()) + 0.15 * UP, color=SRC, stroke_width=5)
-        mb = Line(nl3.x(sb_.mean()) + 0.55 * DOWN, nl3.x(sb_.mean()) + 0.15 * DOWN, color=TGT, stroke_width=5)
-        lt3 = T("slices at 30°; ticks: the means", size=20, color=MUTED).next_to(nl3.line, DOWN, buff=0.6)
+        nl3 = NumberLine1(-0.5, 6.5, 0.3, 6.6, y=-1.15, ticks=[0, 3, 6], label_ticks=False)
+        d3a, d3b = nl3.dots(sa_, SRC, off=0.6, r=0.08), nl3.dots(sb_, TGT, side=-1, off=0.6, r=0.08)
+        m3 = nl3.match(np.sort(sa_), np.sort(sb_), off=0.6)
+        ma = Line(nl3.x(sa_.mean()) + 0.3 * UP, nl3.x(sa_.mean()), color=SRC, stroke_width=6)
+        mb = Line(nl3.x(sb_.mean()) + 0.3 * DOWN, nl3.x(sb_.mean()), color=TGT, stroke_width=6)
+        lt3 = T("slices at 30°; ticks: the means", size=20, color=MUTED).next_to(nl3.line, DOWN, buff=0.85)
         gp = para(["gap = (difference of means) + (centred gap)", "cross term: centred gaps average to 0"], size=22)
         gp.move_to([3.4, -3.0, 0])
         self.say("ga_ex3_line")
@@ -661,7 +668,7 @@ class S19_Gaussians(RScene):
                                                                                                             buff=0.3)
         t2 = T(f"W₂²: {num(D['ex3_w2sq'] - D['ex3_w2sq_c'], 0)} + {num(D['ex3_w2sq_c'])}", size=24, color=COST).next_to(
             b2, RIGHT, buff=0.3)
-        dv = T("mean part divided by d = 2", size=24, color=ACC).move_to([0, -1.5, 0])
+        dv = T("mean part divided by d = 2", size=24, color=ACC).next_to(b1, UP, buff=0.25).align_to(b1, RIGHT)
         self.say("ga_ex3_lesson")
         self.play(nm.animate.move_to([0, -0.4, 0]), run_time=0.4)
         self.play(GrowFromEdge(b1, DOWN), GrowFromEdge(b2, DOWN), FadeIn(t1), FadeIn(t2), run_time=1.0)
@@ -730,8 +737,8 @@ class S20_MonteCarlo(RScene):
         cur.set_stroke(opacity=0.8)
         terms = D["mc3_terms"]
         pts = VGroup(*[Dot(PP.p(a, v), radius=0.1, color=DIR) for a, v in zip((0, 30, 60), terms)])
-        vls = VGroup(*[outlined(T(num(v), size=22, color=DIR)).next_to(PP.p(a, v), RIGHT, buff=0.15)
-                       for a, v in zip((0, 30, 60), terms)])
+        vls = VGroup(*[outlined(T(num(v), size=22, color=DIR)).next_to(PP.p(a, v), side, buff=0.15)
+                       for a, v, side in zip((0, 30, 60), terms, (UR, LEFT, RIGHT))])   # apart from each other
         avg = T(f"average: {num(D['mc3_value'])}", size=26, color=DIR).move_to([5.0, 0.4, 0])
         ex = T(f"exact: {num(D['cross_sw2sq'])}", size=26, color=SLICED).next_to(avg, DOWN, buff=0.3)
         lvl = DashedLine(PP.p(0, D["cross_sw2sq"]), PP.p(360, D["cross_sw2sq"]), color=SLICED, stroke_width=2)
@@ -809,10 +816,11 @@ class S21_Directions(RScene):
         self.play(Create(unitc), Transform(cl, normed), FadeIn(e4), run_time=1.2)
         self.sync()
 
-        pp = M(r"x = r\,\theta: \quad \text{Gaussian density} = (\text{radius part}) \times (\text{direction part})",
-               size=30)
+        pp = VGroup(M(r"x = r\,\theta:", size=34),
+                    M(r"\text{Gaussian density} = (\text{radius part}) \times (\text{direction part})", size=34))
+        pp.arrange(DOWN, buff=0.2, aligned_edge=LEFT)
         fit(pp, 7.4)
-        pp.move_to([3.0, -2.6, 0])
+        pp.move_to([3.0, -2.5, 0])
         self.say("di_proof")
         self.play(FadeIn(pp), run_time=0.8)
         self.sync()
