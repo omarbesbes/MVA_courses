@@ -23,8 +23,8 @@ SCENES = [
         "intro_static": "Think of a pile of sand that must be moved into another pile. So far, the course was "
                         "mostly about where each grain ends up, not about how it travels there.",
         "intro_motion": "This lecture makes the motion itself the main object, and asks two questions.",
-        "intro_q1": "First: what is the cheapest way to move one pile onto the other, as a motion in time? "
-                    "The answer is a beautiful theorem, due to Benamou and Brenier.",
+        "intro_q1": "First: what is the cheapest way to move one pile onto the other, seen as motion through "
+                    "time? The answer is a beautiful theorem, due to Benamou and Brenier.",
         "intro_q2": "Second: modern generative models, such as flow matching and diffusion models, create new "
                     "images by moving random points, called noise, onto a cloud of example images, each image "
                     "being one point. How do they choose the motion? And is it the cheapest one?",
@@ -119,7 +119,7 @@ SCENES = [
     }),
     # ------------------------------------------------------------------ chapter 2: moving mass
     ("S04_Velocity", {
-        "vel_title": "Chapter 2: moving mass. To describe a motion, we use a velocity field.",
+        "vel_title": "Chapter 2: moving mass. To describe motion, we use a velocity field.",
         "vel_field": "A velocity field gives an arrow at every place and every time. The arrow at place x and "
                      "time t, written v t of x, says how fast, and in which direction, the mass there moves at "
                      "that moment.",
@@ -206,7 +206,9 @@ SCENES = [
                          "the arrow pointing where f increases fastest, with a length equal to that steepest "
                          "slope. On a line, it is just the derivative.",
         "many_grad_probe": "In the plane, the probe form reads: the rate of change of the average of phi equals "
-                           "the average of the gradient of phi, dot the velocity.",
+                           "the average of the dot product of the gradient of phi with the velocity. The dot "
+                           "product of two arrows multiplies their parts across, multiplies their parts up, and "
+                           "adds.",
         "many_gradient": "Now the answer, from the course book. Among all velocity fields that produce a given "
                          "motion of the density, the one with the least energy is a gradient field: at each time,"
                          " the gradient of some function. And conversely, a gradient field that does the job is "
@@ -218,6 +220,9 @@ SCENES = [
                     "Pythagoras their energies add up. Any other field costs more.",
         "many_trap": "Remember: a motion of the density does not fix the velocity, except on a line. When someone "
                      "says the velocity, ask which one.",
+        "many_recap": "Chapter 2 in short: a velocity field moves the particles, and the density then obeys the "
+                      "continuity equation: mass is conserved. Many fields move the same densities. Among them, "
+                      "the gradient field has the least energy.",
     }),
     # ------------------------------------------------------------------ chapter 3: the cheapest motion
     ("S07_OneParticle", {
@@ -257,7 +262,7 @@ SCENES = [
                       "built from the optimal map.",
     }),
     ("S09_Proof", {
-        "pf_two": "Why is it true? Two inequalities.",
+        "pf_two": "Why is it true? It comes from two inequalities.",
         "pf_ge1": "First, no motion does better than W two squared. Take any motion. Each particle starts at "
                   "some point X zero, and ends at some point X one.",
         "pf_ge2": "By the one-particle fact, its action is at least the squared distance from X zero to X one. "
@@ -278,8 +283,8 @@ SCENES = [
                      "Gaussians only: at each time, a bell whose centre mu and width sigma change with time.",
         "gp_particle": "On a line, particles keep their order, so each one keeps its place in the bell: the "
                        "particle that starts z widths from the centre stays z widths from the centre, at mu plus "
-                       "sigma times z. Its velocity is the rate of change of mu, plus the rate of change of "
-                       "sigma, times z.",
+                       "sigma times z. Its velocity is the rate of change of mu, plus z times the rate of change "
+                       "of sigma.",
         "gp_energy": "Average the squared velocity over the particles. Since z is drawn from the standard "
                      "Gaussian, its average is 0, and the average of its square is 1. So the energy is the square"
                      " of the rate of change of mu, plus the square of the rate of change of sigma.",
@@ -300,15 +305,17 @@ SCENES = [
                         "always costs more: the square of the average is smaller than the average of the squares.",
         "gp_mixture": "And the mixture, which fades out and in? It is not Gaussian, so it has no point in this "
                       "plane. But on a line, the velocity is fixed by the densities, so its action can be "
-                      "computed numerically: 46.07. About 2.7 times W two squared.",
+                      "computed numerically: 46.07. About 2.7 times W two squared. And its length, 5.76, is "
+                      "longer than W two, which is 4.12.",
         "gp_mix_why": "Why so expensive? Early on, mass must appear in the wide tails of alpha one, where alpha "
                       "zero has almost nothing. Bringing it there in time needs huge velocities.",
         "gp_recap": "Chapter 3 in short: W two squared is the least action, reached by straight lines at constant"
                     " speed, along the optimal map. Now define the length of a motion by adding up, over time, "
-                    "the square root of its energy. Replay any motion through the same densities, at a constant "
-                    "pace: its length does not change, and its action becomes exactly its length squared. That "
-                    "action is at least W two squared, so no motion is shorter than W two, and McCann's "
-                    "interpolation reaches it: that is why it is the shortest path.",
+                    "the square root of its energy. Replay any motion through the same densities at a constant "
+                    "pace, so that its energy is the same at every instant: its length does not change, and its "
+                    "action becomes exactly its length squared. That action is at least W two squared, so no "
+                    "motion is shorter than W two, and McCann's interpolation reaches it: that is why it is the "
+                    "shortest path.",
     }),
     # ------------------------------------------------------------------ chapter 4: computing it
     ("S11_Convex", {
@@ -323,15 +330,17 @@ SCENES = [
                     "segment.",
         "cvx_fail2": "The constraint is a problem too: the continuity equation multiplies the unknown rho by the "
                      "unknown v, and that is not linear.",
-        "cvx_momentum": "The fix, due to Benamou and Brenier: use as unknown the momentum, m equals rho times v. "
-                        "It is the flux we met with the continuity equation. In physics, momentum is mass times "
-                        "velocity.",
+        "cvx_momentum": "The fix, due to Benamou and Brenier: take as the unknown the momentum, m equals rho "
+                        "times v. It is the flux we met with the continuity equation. In physics, momentum is "
+                        "mass times velocity.",
         "cvx_linear": "The continuity equation becomes: partial t of rho, plus the divergence of m, equals 0. "
                       "This constraint is linear, and linear constraints keep a problem convex.",
         "cvx_energy": "And the energy, rho times the square of v, becomes m squared over rho. This is convex. "
                       "Why? For each number k, the expression 2 k m, minus k squared times rho, is a flat plane "
-                      "over the unknowns. At each point, m squared over rho is the largest of these planes. And "
-                      "the upper edge of a family of planes is always a bowl.",
+                      "over the unknowns. At each point, m squared over rho is the largest of these planes: m "
+                      "squared over rho, minus the plane, equals the square of m minus k rho, divided by rho, "
+                      "which is never negative, and is 0 for the best k. And the upper edge of a family of planes"
+                      " is always a bowl.",
         "cvx_check": "A check with numbers. At density 1 and momentum 2, m squared over rho is 4. At density 3 "
                      "and momentum 0, it is 0. Halfway, at 2 and 1, it is one half: below the average of 4 and "
                      "0, which is 2.",
@@ -374,8 +383,8 @@ SCENES = [
         "dual_why1": "Let's turn the rule into a formula. Follow a particle. The price it carries changes at the "
                      "rate: the change of p in time, plus the gradient of p, dot the velocity.",
         "dual_why2": "That dot product is at most the squared velocity, plus one quarter of the squared gradient."
-                     " The reason is that a square is never negative: expand the square of the velocity minus "
-                     "half the gradient.",
+                     " The reason is that a square is never negative: expand the square of the quantity: velocity"
+                     " minus half the gradient.",
         "dual_hj": "So the rule holds for every motion as soon as: the change of p in time, plus one quarter of "
                    "its squared gradient, is never positive. This is a Hamilton-Jacobi inequality. Equality in "
                    "the square needs the velocity to be exactly half the gradient of the price.",
@@ -384,15 +393,17 @@ SCENES = [
                     "gradient.",
         "dual_example": "On the running example, an optimal price can be written down exactly: the square of the "
                         "quantity x plus 4, divided by the quantity 1 plus t, then minus 16. Half its gradient is"
-                        " x plus 4, divided by 1 plus t: exactly McCann's velocity. The average final price is "
-                        "18, the average starting price is 1, so the gain is 17: W two squared again.",
-        "dual_kanto": "In Lecture 4, W two squared was the largest total of two averages: the average of a price "
-                      "f under alpha zero, plus the average of a price g under alpha one, under the rule: f of x,"
-                      " plus g of y, is at most the squared distance from x to y. The best such prices are the "
-                      "Kantorovich potentials. Take for g the price at time 1, and for f minus the price at time "
-                      "0, since the gain subtracts the starting price. A straight trip from x to y shows that "
-                      "they obey the rule; and for the best prices, they are exactly Kantorovich potentials. "
-                      "Static and dynamic transport meet once more.",
+                        " the quantity x plus 4, divided by the quantity 1 plus t: that is McCann's velocity from"
+                        " chapter 2, written over one denominator. The average final price is 18, the average "
+                        "starting price is 1, so the gain is 17: W two squared again.",
+        "dual_kanto": "In Lecture 4, W two squared was also a largest gain. Take a price f for the start and a "
+                      "price g for the end, with the rule: f of x, plus g of y, is at most the squared distance "
+                      "from x to y. Then the average of f under alpha zero, plus the average of g under alpha "
+                      "one, is at most W two squared, and the best prices reach it: they are the Kantorovich "
+                      "potentials. Take for g the price at time 1, and for f minus the price at time 0, since the"
+                      " gain subtracts the starting price. A straight trip from x to y shows that they obey the "
+                      "rule; and for the best prices, they are exactly Kantorovich potentials. Static and dynamic"
+                      " transport meet once more.",
     }),
     ("S14_Recap1", {
         "rec1_a": "Let's recap part 1. A distribution in motion has two descriptions: particles following a "
@@ -467,6 +478,9 @@ SCENES = [
                  "of X times the conditional expectation. Inside a slice, h of X is constant, so we may average "
                  "Y first.",
         "ce_p3num": "With h of 0 equal to 1, and h of 1 equal to 2: both averages equal 5.",
+        "ce_recap": "Chapter 5 in short: a generative model moves noise onto the data, and many motions do it. "
+                    "Our tool for what follows: the conditional expectation, the average of Y on each slice of X,"
+                    " the best guess of Y from X.",
     }),
     # ------------------------------------------------------------------ chapter 6: flow matching
     ("S18_FMIdea", {
@@ -519,10 +533,10 @@ SCENES = [
         "ta_bayes": "Seeing the point at x, how likely is plus 1? The two points are equally likely, so Bayes' "
                     "rule says: compare the heights of the two bells at x. The chance of plus 1 is the height of "
                     "its bell, divided by the sum of the two heights.",
-        "ta_tanh": "The expected destination is then: plus 1 times that chance, plus minus 1 times the other "
-                   "chance. It is a smooth step from minus 1 to plus 1, a function called the hyperbolic tangent,"
-                   " taken here at x times t, divided by the square of the quantity 1 minus t. The field follows "
-                   "from the second form: the expected destination, minus x, divided by 1 minus t.",
+        "ta_tanh": "The expected destination is then: the chance of plus 1, minus the chance of minus 1. It is a "
+                   "smooth step from minus 1 to plus 1, a function called the hyperbolic tangent, taken here at x"
+                   " times t, divided by the square of the quantity 1 minus t. The field follows from the second "
+                   "form: the expected destination, minus x, divided by 1 minus t.",
         "ta_early": "At time one half and place 0.2, the field is 0.36: a gentle drift. At time 0.9 and place "
                     "0.5, it is 5: the particle has decided, and rushes to plus 1.",
         "ta_t0": "At time 0, the position is pure noise and says nothing about the destination. The expected "
@@ -561,8 +575,9 @@ SCENES = [
         "cc_q": "The flow lands on the data. But is it the cheapest motion? Back to the running example, from "
                 "the standard Gaussian to the bell with mean 4 and width 2, with independent pairs.",
         "cc_re": "Then the point at time t is again Gaussian, with mean 4 t. Since noise and data are drawn "
-                 "independently, their variances add: the square of 1 minus t, plus 4 times the square of t. And "
-                 "the field turns out to be a straight-line function of x: exercise 4 of the sheet computes it.",
+                 "independently, their variances add: the square of the quantity 1 minus t, plus 4 times the "
+                 "square of t. And the field turns out to be a straight-line function of x: exercise 4 of the "
+                 "sheet computes it.",
         "cc_map": "On a line, the trajectories keep their order, so the flow map keeps the order: it is 4 plus "
                   "2 x. That is the optimal map!",
         "cc_paths": "But the trajectories are not McCann's straight lines. At time one half, the width is 1.12, "
@@ -586,9 +601,13 @@ SCENES = [
         "cc_meaning": "So the flow never costs more than the pairs it was trained on, neither its action nor its "
                       "map: averaging untangles the crossings. But its flow map can cost more than W two squared,"
                       " as we will see.",
-        "cc_atoms": "For the two points: W two squared is 0.40, the flow map costs 0.40 too, the action, computed"
-                    " numerically, is 0.98, and the pairs cost 2. The loss floor is the gap, 2 minus 0.98: 1.02. "
-                    "Optimal destinations, along curved trajectories.",
+        "cc_atoms": "For the two points: W two squared is 0.40, and the flow map also costs 0.40. The action, "
+                    "computed numerically, is 0.98, and the pairs cost 2. The loss floor is the gap, 2 minus "
+                    "0.98: 1.02. Optimal destinations, along curved trajectories.",
+        "cc_recap": "Chapter 6 in short: flow matching averages the velocities of straight trips from noise to "
+                    "data. The averaged field moves the right densities, its trajectories never cross, and a "
+                    "network learns it by least squares. It never costs more than its training pairs, but it can "
+                    "cost more than W two squared.",
     }),
     # ------------------------------------------------------------------ chapter 7: diffusion models
     ("S23_Score", {
@@ -601,8 +620,8 @@ SCENES = [
                   "It equals the gradient of the density, divided by the density: an arrow pointing towards "
                   "higher density.",
         "sc_gauss": "For a Gaussian with mean mu and width sigma, the logarithm of the density is an upside-down "
-                    "parabola centred at mu. So the score at x is mu minus x, divided by sigma squared. It points"
-                    " back to the centre, and grows with the distance.",
+                    "parabola centred at mu. So the score at x is mu minus x, all divided by sigma squared. It "
+                    "points back to the centre, and grows with the distance.",
         "sc_twobumps": "For two well-separated bumps, the score points towards the bump on its side, and changes "
                        "sign in the valley between them.",
     }),
@@ -616,11 +635,12 @@ SCENES = [
         "tw_example": "An example: clean values minus 1 and plus 1, equally likely, and noise of width one half, "
                       "so sigma squared is one quarter. At y equal to 0.3, the score of the noisy density is "
                       "2.13. So the best guess is 0.3, plus one quarter of 2.13: 0.83.",
-        "tw_check": "And a direct computation with Bayes' rule gives the hyperbolic tangent of y over sigma "
-                    "squared: here 0.3 over one quarter, that is, 1.2. Its hyperbolic tangent is 0.83 as well.",
+        "tw_check": "And a direct computation with Bayes' rule gives the hyperbolic tangent, the smooth step we "
+                    "met with the two points, of y over sigma squared: here 0.3 over one quarter, that is, 1.2. "
+                    "Its hyperbolic tangent is 0.83 as well.",
         "tw_why": "Why does it hold? The noisy density is a weighted sum of bells: one bell centred at each "
-                  "possible clean value s, weighted by its probability. The slope of the bell centred at s is "
-                  "s minus y, over sigma squared, times the bell.",
+                  "possible clean value s, weighted by its probability. The slope of the bell centred at s is s "
+                  "minus y, all over sigma squared, times the bell.",
         "tw_why2": "Add up the weighted slopes, and divide by the density. Each weighted bell, divided by the "
                    "density, is the chance of its clean value given y: that is Bayes' rule. So we get the "
                    "difference, denoiser minus y, divided by sigma squared. That is the score.",
@@ -665,6 +685,10 @@ SCENES = [
         "smp_sched3": "But they land in the same places. On a line, both flows keep the order, so both send the "
                       "lowest 30% of the noise to minus 2: everything below minus 0.524, the point with 30% of "
                       "the bell to its left. The schedule changes the trajectories, not the final map.",
+        "smp_recap": "Chapter 7 in short: the score points uphill on the density. Tweedie's formula turns "
+                     "denoising into the score, and the score and the velocity give each other. Sampling can "
+                     "follow the flow, or add random kicks and correct for them with the score. The schedule "
+                     "changes the paths, not the final map.",
     }),
     # ------------------------------------------------------------------ chapter 8: optimal or not
     ("S27_WhyCare", {
@@ -712,7 +736,8 @@ SCENES = [
                     "shows, the flow map is optimal for any Gaussian target. So let us start from a cloud that "
                     "is not round.",
         "ga_ex": "Our start is twice as wide as it is tall: variances 4 across and 1 up. Our target, centred at "
-                 "the same point, is an ellipse tilted by 45 degrees, with variances 3 and 1 along its axes.",
+                 "the same point, is an ellipse tilted by 45 degrees, with variances 3 and 1 along its axes. In "
+                 "the usual coordinates, its numbers are 2 across, 2 up, and 1 together.",
         "ga_field": "With independent pairs, the flow-matching field is linear, and the course book computes its "
                     "flow map exactly.",
         "ga_test": "The verdict: the flow map is optimal exactly when the two ellipses share their axes. "
@@ -780,8 +805,8 @@ SCENES = [
                     "reach each point at time 1, with weights given by Bayes' rule.",
         "at_early": "Early on, the weights are almost equal, and every particle heads for the mean of the three "
                     "points. Near the end, the weights become all or nothing, and each particle lands on one point.",
-        "at_cells": "So the noise plane is cut into three cells: the noise samples that land on each point. "
-                    "In green, the borders of the flow's cells.",
+        "at_cells": "So the plane of the noise is cut into three cells: the noise points that land on each data "
+                    "point. In green, the borders of the flow's cells.",
         "at_ot": "The optimal map also cuts the plane into three cells, with straight borders: each cell is the "
                  "set of noise points sent to one data point. These are the Laguerre cells of Lecture 4. Here, "
                  "dashed.",
@@ -790,6 +815,9 @@ SCENES = [
         "at_moral": "Here the target is not Gaussian, and a round Gaussian start no longer guarantees optimality:"
                     " this example shows it. Flow matching and diffusion models build good transport maps, but in"
                     " general not the optimal one.",
+        "at_recap": "Chapter 8 in short: the flow map is optimal on a line, and for Gaussians whose covariances "
+                    "commute. In general it is not: the tilted ellipse and the three points show it. Better "
+                    "couplings straighten the paths, but straight does not mean optimal.",
     }),
     # ------------------------------------------------------------------ chapter 9: going further
     ("S33_Schrodinger", {
@@ -860,6 +888,8 @@ TTS_FIX = {
     "Douglas-Rachford": "Douglas Rashford",
     "Schrödinger": "Shrohdinger",
     "Laguerre": "Lagair",
+    "barycenter": "barry-center",
+    "barycenters": "barry-centers",
     "Wasserstein": "Vasser-stine",
     "Poisson": "Pwasson",
     "Euler": "Oiler",

@@ -77,6 +77,13 @@ with np.errstate(all="ignore"):
     LM = np.where(np.abs(r0 - r1) > 1e-300, (r0 - r1) / (np.log(r0) - np.log(r1)), r0)
 act_mix = np.trapezoid(np.where(LM > 0, (F0 - F1) ** 2 / LM, 0), x)
 put("path_mixture_action", act_mix, ".4f")
+# its length: int sqrt(energy(t)) dt (the energy blows up at both ends, the square root stays integrable)
+mix_energy = lambda tt: np.trapezoid((F0 - F1) ** 2 / ((1 - tt) * r0 + tt * r1), x)
+len_mix = integrate.quad(lambda tt: math.sqrt(mix_energy(tt)), 0, 1, limit=200,
+                         points=[1e-6, 1e-4, 1e-2, 0.5, 0.99, 0.9999])[0]
+put("path_mixture_length", len_mix, ".4f")
+assert abs(integrate.quad(mix_energy, 0, 1, limit=200, points=[1e-6, 1e-4, 1e-2, 0.5, 0.99, 0.9999])[0]
+           - act_mix) < 1e-3
 for tt in [0.05, 0.5, 0.95]:
     e = np.trapezoid((F0 - F1) ** 2 / ((1 - tt) * r0 + tt * r1), x)
     put(f"mix_energy_{tt}", e, ".2f")
@@ -334,7 +341,7 @@ def post_mean(lam, y):
 
 
 q = NORM.ppf((np.arange(16) + 0.5) / 16)
-lam = np.r_[np.linspace(0, 3, 301), np.geomspace(3, 400, 400)[1:]]
+lam = np.r_[np.linspace(0, 3, 301), np.geomspace(3, 5000, 700)[1:]]  # t / (1 - t) at t = 0.999 is 999
 Y = rk4(lambda l, y: post_mean(l, y), q, lam)          # schedule-free variables: y = x / b, lambda = a / b
 land = Y[-1] / lam[-1]
 paths_s = {}

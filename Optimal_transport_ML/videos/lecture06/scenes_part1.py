@@ -868,7 +868,7 @@ class S05_Continuity(RScene):
         # in the plane: a small square
         self.say("cont_2d")
         self.play(FadeOut(VGroup(bax, dens, area, ain, aout, lin, lout, la, lb, bal, n_in, n_out, n_rate, n_in_l,
-                                 n_out_l, rd)), eq.animate.move_to([3.3, -2.6, 0]).set_opacity(0.4), run_time=0.6)
+                                 n_out_l, rd)), eq.animate.move_to([3.3, -2.6, 0]).fade(0.6), run_time=0.6)
         sq = Square(side_length=2.0, color=INK, stroke_width=3).move_to([-3.2, 0.2, 0])
         c = sq.get_center()
         fl = VGroup(Arrow(c + 2.2 * LEFT, c + 1.0 * LEFT, buff=0, color=FLOW, stroke_width=5),
@@ -1103,8 +1103,12 @@ class S06_ManyVelocities(RScene):
         gp = M(r"\frac{d}{dt}\,\mathbb{E}\big[\varphi(X_t)\big] = \mathbb{E}\big[\nabla\varphi(X_t)\cdot v_t(X_t)\big]",
                size=34).move_to([3.4, -2.2, 0])
         fit(gp, 6.6)
+        dp = VGroup(T("dot product:", size=24, color=MUTED), M(r"a \cdot b = a_1 b_1 + a_2 b_2", size=32)) \
+            .arrange(RIGHT, buff=0.2).move_to([3.4, -3.15, 0])
         self.say("many_grad_probe")
         self.play(FadeIn(gp, shift=0.1 * UP), run_time=0.8)
+        self.hold(max(0.55 * self.dur("many_grad_probe") - 0.8, 0.3))
+        self.play(FadeIn(dp), run_time=0.6)
         self.sync()
 
         box = boxed(VGroup(T("least energy", size=30, color=ACC),
@@ -1112,7 +1116,7 @@ class S06_ManyVelocities(RScene):
         box.move_to([0, 1.2, 0])
         cb = T("course book", size=22, color=MUTED).next_to(box, DOWN, buff=0.15)
         self.say("many_gradient")
-        self.play(FadeOut(VGroup(contours, garr, gl)), gp.animate.move_to([0, -2.6, 0]), run_time=0.6)
+        self.play(FadeOut(VGroup(contours, garr, gl, dp)), gp.animate.move_to([0, -2.6, 0]), run_time=0.6)
         self.hold(max(self.dur("many_gradient") - 4.5, 0.5))
         self.play(FadeIn(box), FadeIn(cb), run_time=0.8)
         self.sync()
@@ -1150,6 +1154,15 @@ class S06_ManyVelocities(RScene):
         trap = tag("a motion of the density does not fix v (except on a line)", BAD, size=24).move_to([0, -3.2, 0])
         self.say("many_trap")
         self.play(FadeIn(trap), run_time=0.6)
+        self.sync()
+
+        rec = bullets(["a velocity field moves the particles",
+                       "density: continuity equation, mass conserved",
+                       "many fields move the same densities",
+                       "the gradient field has the least energy"], size=28)
+        rec.move_to(0.2 * DOWN)
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
+        self.reveal("many_recap", list(rec))
         self.end()
 
 
@@ -1317,7 +1330,7 @@ class S08_Theorem(RScene):
                          for zz in NORM_Q])
         mn = T("minimiser: McCann", size=28, color=OPT).next_to(thm, DOWN, buff=0.45)
         self.say("bb_minimiser")
-        self.play(curves.animate.set_opacity(0.25), run_time=0.4)
+        self.play(curves.animate.set_stroke(opacity=0.25), run_time=0.4)
         self.play(LaggedStart(*[Create(l) for l in lines], lag_ratio=0.08), FadeIn(mn), run_time=1.6)
         self.sync()
 
@@ -1495,7 +1508,7 @@ class S10_Paths(RScene):
         for r, (_, v, _) in zip(chart, rows):          # whole numbers without decimals
             if abs(v - round(v)) < 1e-9:
                 r[2].become(T(f"{v:.0f}", size=24, color=r[2].get_color()).move_to(r[2], aligned_edge=LEFT))
-        fit(chart, 5.4).move_to([3.9, -1.5, 0])
+        fit(chart, 5.4).move_to([3.5, -1.5, 0])
         ctitle = T("action", size=26, color=MUTED).next_to(chart, UP, buff=0.3)
         mover = Dot(G.p(0, 1), color=ACC, radius=0.09)
 
@@ -1562,8 +1575,13 @@ class S10_Paths(RScene):
         self.say("gp_mixture")
         self.play(FadeOut(unev), run_time=0.3)
         self.play(FadeIn(nomix), run_time=0.6)
-        self.hold(max(self.remaining() - 2.5, 0.3))
+        mlen = T(f"its length {D['path_mixture_length']:.2f} > W₂ = {D['path_straight_length']:.2f}", size=24,
+                 color=BAD).move_to(tlab.get_center())
+        fit(mlen, 6.0)
+        self.hold(max(self.remaining() - 7.5, 0.3))
         show_row(4)
+        self.hold(max(self.remaining() - 3.5, 0.3))
+        self.play(FadeOut(ticks), FadeOut(tlab), FadeIn(mlen), run_time=0.6)
         self.sync()
 
         # energy of the mixture against time
@@ -1581,7 +1599,7 @@ class S10_Paths(RScene):
         mlab = T("McCann: 17 at every time", size=24, color=OPT).next_to(E.p(0.5, 0), UP, buff=0.08)
         top = T(f"{D['mix_energy_0.05']:.0f} at t = 0.05", size=24, color=BAD).next_to(E.p(0.05, D["mix_energy_0.05"]), RIGHT, buff=0.25)
         self.say("gp_mix_why")
-        self.play(FadeOut(VGroup(gax, p0, p1, l0, l1, c_str, c_bent, c_cor, c_clk, ticks, tlab, nomix, en2, en2n)),
+        self.play(FadeOut(VGroup(gax, p0, p1, l0, l1, c_str, c_bent, c_cor, c_clk, mlen, nomix, en2, en2n)),
                   FadeOut(mover), run_time=0.5)
         self.play(FadeIn(eax), Create(mline), FadeIn(mlab), run_time=0.7)
         self.play(Create(ecurve), run_time=1.5)
@@ -1714,11 +1732,17 @@ class S11_Convex(RScene):
         env = J.curve(ms, ms ** 2, color=FLOW, sw=5)
         jl = M(r"\frac{m^2}{\rho} = \max_k \big(2km - k^2 \rho\big)", size=36).next_to(J.p(0, 4.8), UP, buff=0.25)
         jsl = T("slice at ρ = 1: each plane is a line", size=24, color=MUTED).next_to(J.p(0, -2.0), DOWN, buff=0.2)
+        jid = M(r"\frac{m^2}{\rho} - \big(2km - k^2\rho\big) = \frac{(m - k\rho)^2}{\rho} \ge 0", size=30)
+        jid.move_to([-3.2, -3.15, 0])
+        fit(jid, 6.2)
         self.say("cvx_energy")
+        t0 = self.renderer.time
         self.play(FadeIn(en3), run_time=0.7)
         self.hold(2.5)
         self.play(LaggedStart(*[Create(p) for p in planes], lag_ratio=0.1), FadeIn(jsl), run_time=1.5)
         self.play(FadeIn(jl), run_time=0.6)
+        self.hold(max(t0 + 0.55 * self.dur("cvx_energy") - self.renderer.time, 0.3))
+        self.play(FadeIn(jid), run_time=0.6)
         self.hold(max(self.remaining() - 2.5, 0.3))
         self.play(Create(env), run_time=1.0)
         self.sync()
@@ -1739,7 +1763,7 @@ class S11_Convex(RScene):
                       DashedLine(K.p(0.5, D['J_21']), K.p(0.5, 2.0), color=MUTED, stroke_width=2))
         ktit = T("(density, momentum) along a segment", size=24, color=MUTED).next_to(K.p(0.5, 4.6), UP, buff=0.1)
         self.say("cvx_check")
-        self.play(FadeOut(VGroup(planes, env, jl, jsl)), run_time=0.5)
+        self.play(FadeOut(VGroup(planes, env, jl, jsl, jid)), run_time=0.5)
         self.play(FadeIn(kax), FadeIn(ktit), FadeIn(kl[0]), FadeIn(kv[0]), run_time=0.6)
         self.hold(1.5)
         self.play(FadeIn(kl[1]), FadeIn(kv[1]), Create(kch), run_time=0.6)

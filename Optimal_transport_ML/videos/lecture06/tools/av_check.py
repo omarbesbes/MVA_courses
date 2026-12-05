@@ -50,7 +50,7 @@ print(f"film {duration(a.film):.1f} s, sum of scenes {offset:.1f} s")
 print("silences over 4 s:", [(round(s, 1), round(d, 1)) for s, d in silences if d > 4] or "none")
 summary = log[log.rfind("Summary:"):]
 print("integrated loudness:", re.findall(r"I:\s+(-?[\d.]+) LUFS", summary), "LUFS (target -16);",
-      "true peak:", re.findall(r"Peak:\s+(-?[\d.]+) dBFS", summary), "dBFS (loudnorm aims at -1.5; up to about -1 is fine)")
+      "true peak:", re.findall(r"Peak:\s+(-?[\d.]+) dBFS", summary), "dBFS (loudnorm aims at -2.5; up to about -1 is fine)")
 print(subprocess.run(["ffprobe", "-v", "error", "-show_entries",
                       "stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate:stream_tags=language",
                       "-of", "compact", a.film], capture_output=True, text=True).stdout)
