@@ -72,7 +72,9 @@ for v in "${VIDEOS[@]}"; do
   LABELS+="[a$i]"
   i=$((i + 1))
 done
-FILTER+="${LABELS}concat=n=${#VIDEOS[@]}:v=0:a=1,loudnorm=I=-16:TP=-2.5:LRA=11[a]"
+# loudness to -16 LUFS, then a limiter at -2 dBFS: the AAC encoder can push a sharp transient
+# about 1.5 dB above the level it is given, past 0 dBFS (true peak)
+FILTER+="${LABELS}concat=n=${#VIDEOS[@]}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11,alimiter=limit=0.79:level=disabled:latency=true[a]"
 SRT_IDX=$i
 # one video encode for the whole film: flat colours and text compress very well with -tune animation
 ffmpeg -v error -y -f concat -safe 0 -i "$LIST" "${INPUTS[@]}" -i "${OUT%.mp4}.srt" \

@@ -3,6 +3,8 @@ Every number on screen comes from data/l5.json or data/*.npz (data/compute.py), 
 
 from l5lib import *
 from scipy.stats import norm as _norm
+from scipy.optimize import linear_sum_assignment
+from PIL import Image as _PIL
 
 CR = load_npz("cross_profile.npz")
 CR_PHI, CR_COST = np.degrees(CR["phi"]), CR["cost"]
@@ -17,6 +19,26 @@ def colour_dots(P, cols, r=0.035, pos=None):
     """Colours as points of a (red, blue) plot, each drawn in its own colour."""
     pos = cols if pos is None else pos
     return VGroup(*[Dot(P.p(p[0], p[2]), radius=r, color=rgb_hex(c)) for p, c in zip(pos, cols)])
+
+
+def png_pixels(name):
+    """The pixels of a drawn picture, as values in [0, 1]: each PNG is its 128 x 80 picture enlarged 4 times."""
+    return np.asarray(_PIL.open(DATA / name))[::4, ::4].astype(float) / 255
+
+
+def sw_dirs(dim, k=2000, seed=0):
+    th = np.random.default_rng(seed).standard_normal((k, dim))
+    return th / np.linalg.norm(th, axis=1, keepdims=True)
+
+
+def sw2sq_clouds(a, b, th, chunk=250):
+    """Monte Carlo SW2 squared between two clouds of equal size, over the directions th."""
+    a, b = a.reshape(-1, th.shape[1]), b.reshape(-1, th.shape[1])
+    tot = 0.0
+    for i in range(0, len(th), chunk):
+        t = th[i:i + chunk].T
+        tot += float(((np.sort(a @ t, 0) - np.sort(b @ t, 0)) ** 2).mean(0).sum())
+    return tot / len(th)
 
 
 def image(name, height):
@@ -64,6 +86,8 @@ class S22_Error(RScene):
         strip = cost_strip([(f"sliced: about {sci(fast)}", fast, SLICED),
                             (f"exact plan: about {sci(D['cost_exact'])}", D["cost_exact"], COST)],
                            left=-6.0, width=7.0, y0=-1.8)
+        rt_ = D["cost_exact"] / fast
+        claim(self, "er_cost_ex: exact plan / sliced", round(rt_), abs(rt_ - D["cost_ratio"]) < 1 and abs(rt_ / 6e4 - 1) < 0.1)
         ratio = T(f"about {int(round(D['cost_ratio'], -4)):,} times fewer; no n² table in memory".replace(",", " "),
                   size=26, color=ACC).move_to([0, -3.2, 0])
         self.say("er_cost_ex")
@@ -93,12 +117,17 @@ class S22_Error(RScene):
         rng = np.random.default_rng(21)
         angs = rng.uniform(0, 360, 30)
         vals = 1 - np.abs(np.sin(2 * np.radians(angs)))
+        avg_curve, avg30 = float(CR_COST.mean()), float(vals.mean())      # CR_PHI: a uniform grid of angles
+        claim(self, "er_unbiased: dots on the curve; average of the curve; average of the 30 dots",
+              (round(avg_curve, 4), round(avg30, 3)),
+              np.allclose(np.interp(angs, CR_PHI, CR_COST), vals, atol=1e-3) and abs(avg_curve - D["cross_sw2sq"]) < 1e-3
+              and abs(avg30 - avg_curve) < 2 * CR_COST.std() / np.sqrt(30))
         dts = VGroup(*[Dot(PP.p(a, v), radius=0.07, color=DIR) for a, v in zip(angs, vals)])
         kk = ValueTracker(1)
         ro = always_redraw(lambda: T(f"average of the first {int(kk.get_value())}: "
                                      f"{num(vals[:int(kk.get_value())].mean())}", size=24, color=DIR)
                            .move_to([4.6, -0.6, 0]))
-        ub = T("right on average: unbiased", size=26, color=ACC).move_to([4.6, -1.6, 0])
+        ub = T("right on average: unbiased", size=26, color=ACC).move_to([4.6, -2.4, 0])
         self.say("er_unbiased")
         self.clear_all(keep=(head,))
         self.play(FadeIn(pax), Create(cur), run_time=0.9)
@@ -122,6 +151,11 @@ class S22_Error(RScene):
             hb.add(r)
         hax = plot_axes(HP, xticks=[0, 0.5, 1], size=20, xlabel="slice cost", xlab_pos="below")
         m, sd = D["cross_sw2sq"], D["cross_sd"]
+        claim(self, "er_var / er_cross: mean, standard deviation, variance of the drawn slice costs; error at K = 100",
+              (round(float(CR_COST.mean()), 4), round(float(CR_COST.std()), 4), round(float(CR_COST.var()), 4),
+               D["mc_K100_rms"]),
+              abs(CR_COST.mean() - m) < 1e-3 and abs(CR_COST.std() - sd) < 1e-3 and abs(CR_COST.var() - D["cross_var"]) < 1e-3
+              and abs(D["mc_K100_rms"] - sd / 10) < 5e-4)
         mline = DashedLine(HP.p(m, 0), HP.p(m, 3.5), color=ACC, stroke_width=3)
         sdl = DoubleArrow(HP.p(m - sd, 3.0), HP.p(m + sd, 3.0), buff=0, color=ACC, stroke_width=3, tip_length=0.15)
         mt = T(f"mean {num(m)}", size=22, color=ACC).next_to(HP.p(m, 3.5), UP, buff=0.1)
@@ -139,14 +173,14 @@ class S22_Error(RScene):
         self.play(FadeIn(te), run_time=0.7)
         self.sync()
 
-        cx = para([f"the cross: variance {num(D['cross_var'], 3)}, standard deviation {num(sd)}",
+        cx = para([f"the cross: variance {num(D['cross_var'], 3)},", f"standard deviation {num(sd)}",
                    f"K = 100:  {num(sd)} / 10 ≈ {num(D['mc_K100_rms'], 3)}"], size=26, color=ACC)
-        fit(cx, 6.4)
-        cx.move_to([3.6, -2.2, 0])
+        cx.next_to([1.3, -1.4, 0], DR, buff=0)     # right of the histogram, below the formula
+        cx[1].align_to(cx[0], LEFT)
         self.say("er_cross")
-        self.play(FadeIn(cx[0]), run_time=0.6)
+        self.play(FadeIn(cx[:2]), run_time=0.6)
         upto(self, "er_cross", "With 100 directions")
-        self.play(FadeIn(cx[1]), run_time=0.6)
+        self.play(FadeIn(cx[2]), run_time=0.6)
         self.sync()
 
         Ks = np.array(D["mc_K"])
@@ -154,16 +188,21 @@ class S22_Error(RScene):
         lax = log_axes(LP, [0, 1, 2, 3], [-4, -3, -2, -1, 0], xlabel="number of directions K",
                        ylabel="error (root mean square)")
         sq = log_curve(LP, Ks, D["mc_sqrt"], SLICED, sw=4)
+        me_, ms_ = np.array(D["mc_err"]), np.array(D["mc_sqrt"])
+        slope_ = float(np.polyfit(np.log(Ks), np.log(me_), 1)[0])
+        claim(self, "er_plot: largest gap between the dots and the line (relative); fitted slope of the dots",
+              (round(float(np.abs(me_ / ms_ - 1).max()), 3), round(slope_, 3)),
+              np.abs(me_ / ms_ - 1).max() < 0.05 and abs(slope_ + 0.5) < 0.02, baseline="slope -1 for variance / K")
         sqt = T("standard deviation / √K", size=22, color=SLICED).next_to(lp(LP, 1024, D["mc_sqrt"][-1]), RIGHT,
                                                                            buff=0.15)
         pts = VGroup(*[Dot(lp(LP, k, e), radius=0.07, color=WHITE_PT) for k, e in zip(Ks, D["mc_err"])])
-        ptt = T("measured over 4000 runs", size=22, color=WHITE_PT).move_to([4.4, 1.6, 0])
+        ptt = T("measured over 4000 runs", size=22, color=WHITE_PT).move_to([4.4, 2.3, 0])
         a0, a1 = lp(LP, 10, 0.3), lp(LP, 100, 0.3)
         b1 = lp(LP, 100, 0.3 / np.sqrt(10))
         tri = VGroup(Line(a0, a1, color=MUTED, stroke_width=2), Line(a1, b1, color=MUTED, stroke_width=2),
                      Line(a0, b1, color=MUTED, stroke_width=2))
         trt = T("slope −½", size=22, color=MUTED).next_to(Line(a0, b1).get_center(), DL, buff=0.05)
-        tens = T("error ÷ 10  ⇔  100 × more directions", size=24, color=ACC).move_to([4.4, 0.8, 0])
+        tens = para(["error ÷ 10", "⇔ 100 × more directions"], size=24, color=ACC).move_to([4.6, 1.4, 0])
         nod = T("no dimension in the rule", size=24, color=ACC).next_to(tens, DOWN, buff=0.3)
         self.say("er_plot")
         self.clear_all(keep=(head,))
@@ -177,15 +216,20 @@ class S22_Error(RScene):
         self.sync()
 
         sl = log_curve(LP, Ks, D["mc_slide"], BAD, sw=3)
+        e_, v_ = D["mc_err"][-1], D["mc_slide"][-1]
+        claim(self, "er_slide: K = 1024, measured error against variance / K", (e_, v_),
+              0.005 < e_ < 0.02 and 5e-5 < v_ < 2e-4 and e_ > 50 * v_)
         sl.set_stroke(opacity=0.9)
         slt = T("variance / K  (slide 12)", size=22, color=BAD).next_to(lp(LP, 1024, D["mc_slide"][-1]), RIGHT, buff=0.15)
         hi = Circle(radius=0.2, color=ACC, stroke_width=3).move_to(lp(LP, 1024, D["mc_err"][-1]))
         hit = T(f"K = 1024:  {num(D['mc_err'][-1], 4)} against {num(D['mc_slide'][-1], 5)}", size=24, color=ACC)
-        hit.move_to([3.6, -1.4, 0])
-        cb = T("bound on the average squared error, not on the error", size=22, color=BAD).next_to(hit, DOWN, buff=0.3)
+        fit(hit, 4.8)
+        hit.move_to([4.2, 1.8, 0])
+        cb = para(["it is the average squared", "error, not the error"], size=22, color=BAD).next_to(hit, DOWN,
+                                                                                                        buff=0.3)
         self.say("er_slide")
         self.play(FadeOut(VGroup(tens, nod, ptt)), Create(sl), FadeIn(slt), run_time=0.9)
-        upto(self, "er_slide", "That is the bound")
+        upto(self, "er_slide", "The variance over K is")
         self.play(FadeIn(cb), run_time=0.5)
         upto(self, "er_slide", "On the cross, the measured")
         self.play(Create(hi), FadeIn(hit), run_time=0.6)
@@ -198,6 +242,10 @@ class S22_Error(RScene):
         tl = DashedLine(RP.p(0, true_), RP.p(3.1, true_), color=SLICED, stroke_width=3)
         tlt = T(f"true SW₂ ≈ {num(true_)}", size=22, color=SLICED).next_to(RP.p(3.1, true_), RIGHT, buff=0.15)
         rd = D["mc_root_mean"]
+        esq = float(np.sqrt(CR_COST).mean())       # root of each slice cost, then average, over the drawn profile
+        claim(self, "er_root: root-then-average (exact, measured at K = 1); true SW2; last dot",
+              (round(esq, 4), round(rd[0], 4), round(true_, 4), round(rd[-1], 4)),
+              abs(esq - rd[0]) < 0.01 and esq < true_ - 0.05 and abs(rd[-1] - true_) < 0.005)
         rdots = VGroup(*[Dot(RP.p(np.log10(k), v), radius=0.07, color=SLICED) for k, v in zip(Ks, rd)])
         rdt = T("average the squares, root at the end", size=22, color=SLICED).move_to([3.0, 2.6, 0])
         bad = DashedLine(RP.p(0, rd[0]), RP.p(3.1, rd[0]), color=BAD, stroke_width=3)
@@ -211,7 +259,7 @@ class S22_Error(RScene):
         self.play(Create(bad), FadeIn(bdt), run_time=0.8)
         self.sync()
 
-        recap(self, "mc_recap", ["Draw K directions as normalised Gaussian vectors; project, sort and average.",
+        recap(self, "mc_recap", ["K directions from normalised Gaussian vectors; project, sort, average.",
                                   "Computing time: about K d n + K n log n operations.",
                                   "The estimate is unbiased.",
                                   "Typical error: standard deviation of the slice costs / √K."],
@@ -239,7 +287,7 @@ class S23_Rates(RScene):
         self.play(FadeIn(tz), run_time=0.6)
         self.sync()
 
-        LP = log_plane(1, 3, -1.4, 1.1, -5.2, 2.6, -2.8, 2.2)
+        LP = log_plane(1, 3, -1.4, 1.1, -5.2, 2.6, -2.8, 1.5)
         lax = log_axes(LP, [1, 2, 3], [-1, 0, 1], xlabel="number of points n", ylabel="computed distance")
         lb = T("lower is better", size=22, color=MUTED).move_to([4.8, -2.6, 0])
         ns = D["rate_n"]
@@ -261,12 +309,21 @@ class S23_Rates(RScene):
         for i, ph in enumerate(["In dimension 2", "In dimension 10", "and in dimension 50"]):
             upto(self, "ra_w", ph)
             self.play(Create(wc[i]), FadeIn(wl[i]), run_time=0.8)
+        Wd = {d_: np.array(D[f"rate_w2_d{d_}"]) for d_ in (2, 10, 50)}
+        claim(self, "ra_w: W2 at n = 1000 in d = 2, 10, 50; fall factor from n = 10",
+              ([round(float(v[-1]), 2) for v in Wd.values()], [round(float(v[0] / v[-1]), 2) for v in Wd.values()]),
+              Wd[2][0] / Wd[2][-1] > 4 and Wd[50][0] / Wd[50][-1] < 1.3)
         upto(self, "ra_w", "This is the curse")
-        curse = T("the curse of dimensionality", size=24, color=COST).move_to([0.0, 1.6, 0])
+        curse = T("the curse of dimensionality", size=24, color=COST).move_to([0.6, 2.3, 0])
         self.play(FadeIn(curse), run_time=0.5)
         self.sync()
 
         sc = VGroup(*[log_curve(LP, ns, D[f"rate_sw2_d{d_}"], SLICED, sw=4) for d_ in (2, 10, 50)])
+        Sa, Wa = np.array([D[f"rate_sw2_d{d_}"] for d_ in (2, 10, 50)]), np.array(list(Wd.values()))
+        claim(self, "ra_sw: largest ratio between the three SW curves at any n; SW at n = 1000",
+              (round(float((Sa.max(0) / Sa.min(0)).max()), 3), [round(float(v), 3) for v in Sa[:, -1]]),
+              (Sa.max(0) / Sa.min(0)).max() < 1.3 and np.all(np.abs(Sa[:, -1] - 0.08) < 0.01),
+              baseline=f"W curves: smallest ratio {round(float((Wa.max(0) / Wa.min(0)).min()), 1)}")
         sl = T(f"SW₂, d = 2, 10, 50: {num(D['rate_sw2_d50'][-1])}", size=22, color=SLICED)
         sl.next_to(lp(LP, 1000, D["rate_sw2_d50"][-1]), RIGHT, buff=0.15)
         sk = T("500 random directions", size=22, color=SLICED).move_to([-1.3, -2.4, 0])
@@ -276,10 +333,16 @@ class S23_Rates(RScene):
         self.play(FadeIn(sl), run_time=0.5)
         self.sync()
 
+        nsa = np.array(ns)
+        slope2 = lambda y: float(np.log(y[-1] / y[2]) / np.log(nsa[-1] / nsa[2]))     # n = 50 to 1000, as compute.py
+        ss_, w50 = [slope2(v) for v in Sa], slope2(Wd[50])
+        claim(self, "ra_slopes: SW slopes in d = 2, 10, 50; W slope in d = 50", ([round(v, 3) for v in ss_], round(w50, 3)),
+              nsa[2] == 50 and all(-0.55 < v < -0.4 for v in ss_) and abs(ss_[1] - D["rate_slope_sw_d10"]) < 1e-6
+              and abs(w50 - D["rate_slope_w_d50"]) < 1e-6 and -0.06 < w50 < 0)
         sp = para([f"SW₂: slope ≈ {num(D['rate_slope_sw_d10'])}  (about −½)",
                    f"W₂, d = 50: slope ≈ {num(D['rate_slope_w_d50'])}  (chapter 1 rule: −1/50 = −0.02)"], size=24)
-        fit(sp, 8.0)
-        sp.move_to([-1.0, 2.9, 0]).align_to(LP.p(1, 0), LEFT)
+        fit(sp, 8.6)
+        sp.move_to([1.6, 2.35, 0])
         sp[0].set_color(SLICED)
         sp[1].set_color(COST)
         self.say("ra_slopes")
@@ -299,7 +362,7 @@ class S23_Rates(RScene):
         nl = NumberLine1(-3.2, 3.2, 0.4, 6.4, y=-1.2, ticks=[-2, 0, 2])
         pr = g @ unit(deg)
         sd_ = nl.dots(pr, SRC, r=0.06)
-        bl = bell(nl, 0, 1, MUTED, scale=2.4, fill=0.15)
+        bl = bell(nl, 0, 1, MUTED, scale=2.4)
         w1 = T("slice of a sample = sample of the slice", size=26, color=ACC).move_to([3.4, 2.0, 0])
         w2 = T("every slice: the standard Gaussian, whatever d", size=22, color=MUTED).move_to([3.4, 1.4, 0])
         self.say("ra_why1")
@@ -353,6 +416,7 @@ class S23_Rates(RScene):
         b2 = M(r"\text{variance: } F(1 - F) \ \to\ \frac{F(1 - F)}{n}", size=30).next_to(b1, DOWN, buff=0.3)
         b3 = M(r"\text{typical error} = \sqrt{\frac{F(1 - F)}{n}} \le \frac{1}{2\sqrt n}", size=30, color=ACC)
         b3.next_to(b2, DOWN, buff=0.3)
+        claim(self, "ra_why3: 1 / (2 root n) at n = 100", D["binom_err"], abs(D["binom_err"] - 1 / (2 * np.sqrt(D["binom_n"]))) < 1e-9)
         b4 = T(f"n = {D['binom_n']}:  at most {num(D['binom_err'])}", size=26, color=ACC).next_to(b3, DOWN, buff=0.3)
         lbl = T("true F (white), sample of 20 points (orange)", size=20, color=MUTED).next_to(CP.p(0.25, 1), UP,
                                                                                          buff=0.15)
@@ -376,18 +440,24 @@ class S23_Rates(RScene):
                       DashedLine(CP.p(R, 0), CP.p(R, 1), color=MUTED, stroke_width=2))
         rl = VGroup(T("−R", size=22, color=MUTED).next_to(CP.p(-R, 0), DOWN, buff=0.45),
                     T("R", size=22, color=MUTED).next_to(CP.p(R, 0), DOWN, buff=0.45))
-        c1 = T("ball of radius R: slices live in [−R, R]", size=24).move_to([3.9, 1.6, 0])
-        c2 = T("average error ≤ 1/(2√n) at every s", size=24).next_to(c1, DOWN, buff=0.3)
-        c3 = T("× width 2R  →  ≤ R/√n per sample", size=24, color=ACC).next_to(c2, DOWN, buff=0.3)
-        c4 = T("two samples: ≤ 2R/√n.  No d.", size=26, color=ACC, weight=BOLD).next_to(c3, DOWN, buff=0.3)
+        c0 = para(["one sample against its own truth:", "W₁ = area between F and F_n"], size=22)
+        c1 = T("ball of radius R: slices live in [−R, R]", size=22)
+        c2 = T("average gap size ≤ 1/(2√n) at every s", size=22)
+        c3 = T("× width 2R  →  ≤ R/√n per sample", size=22, color=ACC)
+        c4 = para(["detour through the true distributions:", "two samples ≤ 2R/√n.  No d."], size=22, color=ACC)
+        cc = VGroup(c0, c1, c2, c3, c4).arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to([4.0, 0.6, 0])
         self.say("ra_why4")
-        self.play(FadeOut(VGroup(b1, b2, b3, b4, gap, sl0, ec, lbl)), run_time=0.5)
-        self.play(Create(ends), FadeIn(rl), FadeIn(c1), run_time=0.7)
-        upto(self, "ra_why4", "The average error is")
+        self.play(FadeOut(VGroup(b1, b2, b3, b4, gap, sl0, lbl)), run_time=0.5)
+        self.play(FadeIn(c0), run_time=0.6)
+        upto(self, "ra_why4", "At each s")
         self.play(FadeIn(band), FadeIn(c2), run_time=0.7)
-        upto(self, "ra_why4", "Integrating over")
+        self.sync()
+
+        self.say("ra_why5")
+        self.play(Create(ends), FadeIn(rl), FadeIn(c1), run_time=0.7)
+        upto(self, "ra_why5", "Inside, the area")
         self.play(FadeIn(c3), run_time=0.6)
-        upto(self, "ra_why4", "so at most 2 R")
+        upto(self, "ra_why5", "Finally, a detour")
         self.play(FadeIn(c4), run_time=0.6)
         self.sync()
 
@@ -420,6 +490,8 @@ class S24_Signal(RScene):
         BP = Plane(0, 3, 0, 0.8, -4.6, 2.6, -2.8, 0.9)
         bax = plot_axes(BP, yticks=[0, 0.2, 0.4, 0.6, 0.8], size=20, ylabel="SW₂")
         dims, meas, true_ = D["sig_dims"], D["sig_measured"], D["sig_true"]
+        claim(self, "sg_exp: true = 1 / root d; measured", ([round(v, 3) for v in true_], [round(v, 3) for v in meas]),
+              np.allclose(true_, 1 / np.sqrt(dims), atol=1e-4) and abs(meas[0] - true_[0]) < 0.03 and meas[2] > true_[2] + 0.02)
         bars = VGroup()
         for i, (d_, mv, tv) in enumerate(zip(dims, meas, true_)):
             x = 0.5 + i
@@ -444,11 +516,13 @@ class S24_Signal(RScene):
         nz = float(np.mean(D["sig_noise"]))
         band = Rectangle(width=BP.sx(3), height=BP.sy(nz), stroke_width=0, fill_color=MUTED, fill_opacity=0.25)
         band.move_to(BP.p(0, 0), aligned_edge=DL)
-        bt = T(f"noise: two samples of the same distribution, about {num(nz)}", size=22, color=MUTED)
-        bt.move_to([4.0, -0.6, 0])
-        fit(bt, 5.6)
-        sq = M(r"0.14^2 + 0.11^2 \approx 0.18^2", size=32, color=ACC).move_to([4.6, -1.5, 0])
-        dl = T("d = 50: barely above the noise", size=22, color=BAD).next_to(sq, DOWN, buff=0.3)
+        bt = para(["noise: two samples of the", f"same distribution, about {num(nz)}"], size=22, color=MUTED)
+        bt.move_to([4.6, -0.5, 0])
+        pred = np.sqrt(np.array(true_) ** 2 + nz ** 2)
+        claim(self, "sg_noise: root of (true squared + noise squared), d = 2, 10, 50", [round(float(v), 3) for v in pred],
+              np.abs(pred - np.array(meas)).max() < 0.02 and meas[2] < 2 * nz, baseline=f"noise {round(nz, 3)}")
+        sq = M(rf"{num(true_[2])}^2 + {num(nz)}^2 \approx {num(meas[2])}^2", size=32, color=ACC).move_to([4.6, -1.5, 0])
+        dl = T("d = 50: barely above the noise", size=22, color=BAD).next_to(sq, DOWN, buff=0.22)
         self.say("sg_noise")
         self.play(FadeIn(band), FadeIn(bt), run_time=0.7)
         upto(self, "sg_noise", "Roughly")
@@ -471,7 +545,7 @@ class S24_Signal(RScene):
 
         recap(self, "ra_recap", ["From samples, the error of SW does not depend on the dimension.",
                                   "1/√n for SW₁; at worst n^(−1/(2p)) for SW_p.",
-                                  "The slice of a sample is a sample of the slice; on the line, samples are accurate.",
+                                  "Slice of a sample = sample of the slice; on the line, samples are accurate.",
                                   "W suffers from the curse of dimensionality.",
                                   "But differences living in few directions are diluted by √d."],
               title="Recap of chapter 8")
@@ -483,7 +557,7 @@ class S25_Colour(RScene):
     def construct(self):
         head = chapter_card(self, 9, "Slicing at work", "uw_title", header=("9.1", "Colour transfer"))
         tl = Line([-5.6, 0, 0], [5.6, 0, 0], color=DIM, stroke_width=3)
-        evs = [(-4.0, "2006–07", "colour transfer by projections", "Pitié and co-authors"),
+        evs = [(-4.0, "2005–07", "colour transfer by projections", "Pitié and co-authors"),
                (0.0, "2011", "the sliced distance", "Rabin and co-authors"),
                (4.0, "2013", "a thesis on sliced transport", "Bonnotte")]
         marks = VGroup()
@@ -499,15 +573,19 @@ class S25_Colour(RScene):
         self.sync()
 
         cz = load_npz("colour.npz")
+        pix = {k: png_pixels(f"ct_{k}.png") for k in ("day", "dusk", "it1", "it30")}
+        claim(self, "uw_pixels: pixels in the day picture", pix["day"].shape[0] * pix["day"].shape[1],
+              pix["day"].shape[:2] == (80, 128) and pix["day"].shape[0] * pix["day"].shape[1] == D["ct_pixels"])
         day = image("ct_day.png", 2.6).move_to([-4.3, 1.1, 0])
         dl = T("day", size=22, color=MUTED).next_to(day, DOWN, buff=0.12)
         CP = Plane(0, 1, 0, 1, 0.6, 5.4, -2.9, 1.9)
         cax = plot_axes(CP, xticks=[0, 1], yticks=[0, 1], size=20, xlabel="red", ylabel="blue")
         dd = colour_dots(CP, cz["day"])
-        px = T(f"about {int(round(D['ct_pixels'], -3)):,} pixels: a cloud of colours".replace(",", " "), size=24)
-        px.move_to([-4.3, -1.3, 0])
-        cs = T("each pixel: (red, green, blue), a point of the colour cube", size=22, color=MUTED).move_to([-3.0, -2.2, 0])
-        fit(cs, 7.4)
+        px = para([f"about {int(round(D['ct_pixels'], -3)):,} pixels:".replace(",", " "), "a cloud of colours"],
+                  size=24, align=ORIGIN)
+        px.move_to([-4.3, -1.15, 0])
+        cs = para(["each pixel: (red, green, blue),", "a point of the colour cube"], size=22, color=MUTED, align=ORIGIN)
+        cs.move_to([-4.3, -2.45, 0])
         sh = T("(drawn: red and blue values)", size=20, color=MUTED).next_to(CP.p(0.5, 1), UP, buff=0.45)
         self.say("uw_pixels")
         self.clear_all(keep=(head,))
@@ -522,8 +600,8 @@ class S25_Colour(RScene):
         dusk = image("ct_dusk.png", 2.6).move_to([-4.3, 1.1, 0])
         ul = T("dusk", size=22, color=MUTED).next_to(dusk, DOWN, buff=0.12)
         ud = colour_dots(CP, cz["dusk"], r=0.03)
-        ph = T("photo of 10⁶ pixels: exact transport ≈ 10¹⁸ operations", size=22, color=COST).move_to([-3.0, -3.0, 0])
-        fit(ph, 6.6)
+        ph = para(["photo of 10⁶ pixels:", "exact transport ≈ 10¹⁸ operations"], size=22, color=COST)
+        ph.move_to([-4.3, -1.2, 0])     # where the pixel count stood
         self.say("uw_goal")
         self.play(FadeOut(px), day.animate.scale(0.6).move_to([-5.4, 2.1, 0]), FadeOut(dl), run_time=0.6)
         dusk.scale(0.6).move_to([-3.2, 2.1, 0])
@@ -538,13 +616,14 @@ class S25_Colour(RScene):
         cen = np.array([0.5, 0.5, 0.5])
         ln = Line(CP.p(*(cen[[0, 2]] - 0.7 * u3[[0, 2]])), CP.p(*(cen[[0, 2]] + 0.7 * u3[[0, 2]])), color=DIR,
                   stroke_width=4)
-        rng = np.random.default_rng(2)
-        idx = rng.choice(500, 10, replace=False)
-        pa = (cz["day"][idx] - cen) @ u3
-        pb = (cz["dusk"][idx] - cen) @ u3
-        nl = NumberLine1(-0.6, 0.6, -6.4, -0.8, y=-1.6, ticks=[], label_ticks=False)
-        sa, sb = nl.dots(pa, rgb_hex([0.9, 0.7, 0.3]), r=0.07), nl.dots(pb, rgb_hex([0.5, 0.3, 0.7]), side=-1, r=0.07)
-        mt = nl.match(np.sort(pa), np.sort(pb))
+        qs = np.linspace(0.08, 0.92, 6)       # six pixels of each picture, at evenly spaced ranks along the direction
+        pa = np.quantile((cz["day"] - cen) @ u3, qs)
+        pb = np.quantile((cz["dusk"] - cen) @ u3, qs)
+        lo, hi = min(pa.min(), pb.min()) - 0.05, max(pa.max(), pb.max()) + 0.05
+        nl = NumberLine1(lo, hi, -6.4, -0.8, y=-1.6, ticks=[], label_ticks=False)
+        sa = nl.dots(pa, rgb_hex([0.9, 0.7, 0.3]), r=0.07, off=0.45)
+        sb = nl.dots(pb, rgb_hex([0.5, 0.3, 0.7]), side=-1, r=0.07, off=0.45)
+        mt = nl.match(pa, pb, off=0.45)
         it1 = colour_dots(CP, cz["it1"], pos=cz["it1"])
         st = para(["three directions at right angles;", "along each: sort both, give each day pixel",
                    "the value of the dusk pixel of the same rank"], size=22).move_to([-3.6, 0.2, 0])
@@ -567,19 +646,49 @@ class S25_Colour(RScene):
         i30 = image("ct_it30.png", 2.9).move_to([3.4, 0.6, 0])
         l1 = T("after 1 round", size=24, color=MUTED).next_to(i1, DOWN, buff=0.15)
         l30 = T(f"after {D['ct_iters']} rounds", size=24, color=MUTED).next_to(i30, DOWN, buff=0.15)
-        swt = T(f"SW between the colour clouds: {num(D['ct_sw_start'])} → below 0.001", size=26, color=SLICED)
+        th3 = sw_dirs(3)
+        sw0, sw1, sw30 = (float(np.sqrt(sw2sq_clouds(pix[k], pix["dusk"], th3))) for k in ("day", "it1", "it30"))
+        claim(self, "uw_result: SW2 to the dusk colours, from the drawn pictures: day, 1 round, 30 rounds",
+              (round(sw0, 3), round(sw1, 3), round(sw30, 5)),
+              sw30 < 0.001 < sw1 < sw0 and abs(sw0 - D["ct_sw_start"]) < 0.01)
+        swt = T(f"SW between the colour clouds: {num(sw0)} → below 0.001", size=26, color=SLICED)
         swt.move_to([0, -2.6, 0])
         self.say("uw_result")
         self.clear_all(keep=(head,))
         self.play(FadeIn(i1), FadeIn(l1), run_time=0.7)
         upto(self, "uw_result", "After 30 rounds")
         self.play(FadeIn(i30), FadeIn(l30), run_time=0.7)
-        upto(self, "uw_result", "the sliced distance")
+        upto(self, "uw_result", "SW 2 between")
         self.play(FadeIn(swt), run_time=0.6)
         self.sync()
 
         zb = Rectangle(width=2.9, height=0.55, color=ACC, stroke_width=4).move_to(i30.get_top() + 0.33 * DOWN)
-        pct_d, pct_g = D["ct_dusk_purple"], D["ct_day_green"]
+        dark = lambda im: (im[..., 2] > im[..., 0]) & (im[..., 1] < 0.3)      # dark purple: bluer than red, little green
+        pct_d = float(dark(pix["dusk"]).mean())
+        pct_g = float(((pix["day"][..., 1] > pix["day"][..., 2]) & (pix["day"][..., 0] < 0.8)).mean())
+        rows = pix["it30"].shape[0]
+        r0 = int(round((i30.get_top()[1] - zb.get_top()[1]) / i30.height * rows))
+        r1 = int(round((i30.get_top()[1] - zb.get_bottom()[1]) / i30.height * rows))
+        cols = pix["it30"].shape[1]                              # and the columns the box covers
+        c0 = int(round((zb.get_left()[0] - i30.get_left()[0]) / i30.width * cols))
+        c1 = int(round((zb.get_right()[0] - i30.get_left()[0]) / i30.width * cols))
+        band30 = float(dark(pix["it30"][r0:r1, c0:c1]).mean())
+        band0 = float(dark(pix["day"][r0:r1, c0:c1]).mean())
+        claim(self, "uw_prop: dusk dark purple; day green hills; dark purple inside the box after 30 rounds",
+              (round(pct_d, 3), round(pct_g, 3), (r0, r1, c0, c1), round(band30, 3)),
+              pct_d > pct_g and abs(pct_d - D["ct_dusk_purple"]) < 0.005 and abs(pct_g - D["ct_day_green"]) < 0.005
+              and band30 > 0.2, baseline=f"the same area of the day picture: {round(band0, 3)}")
+        bri_d, bri_30 = pix["day"].sum(2).ravel(), pix["it30"].sum(2).ravel()
+        rk = lambda v: np.argsort(np.argsort(v))
+        rho = float(np.corrcoef(rk(bri_d), rk(bri_30))[0, 1])           # rank correlation of brightness
+        hills = ((pix["day"][..., 1] > pix["day"][..., 2]) & (pix["day"][..., 0] < 0.8)).ravel()
+        hills_dark = float(dark(pix["it30"]).ravel()[hills].mean())
+        darkest = float(hills[np.argsort(bri_d)[:hills.sum()]].mean())
+        claim(self, "uw_prop: dark went to dark: rank correlation of brightness, day -> 30 rounds; hill pixels now dark "
+              "purple; hills among the darkest day pixels", (round(rho, 3), round(hills_dark, 3), round(darkest, 3)),
+              rho > 0.9 and hills_dark > 0.9 and darkest > 0.95, baseline="rank correlation 0 for an unrelated picture")
+        zt = T(f"in the box: {int(round(100 * band30))} % dark purple  (day picture: {int(round(100 * band0))} %)",
+               size=20, color=ACC).next_to(i30, UP, buff=0.12)
         SB = Plane(0, 1, 0, 1, -6.0, -0.6, -3.1, -1.6)
         bd = Rectangle(width=SB.sx(pct_d), height=0.4, stroke_width=0, fill_color="#4B2E6B", fill_opacity=1)
         bd.move_to(SB.p(0, 0.8), aligned_edge=LEFT)
@@ -587,11 +696,11 @@ class S25_Colour(RScene):
         bg.move_to(SB.p(0, 0.15), aligned_edge=LEFT)
         td = T(f"dusk: dark purple {int(round(100 * pct_d))} %", size=22).next_to(bd, RIGHT, buff=0.15)
         tg = T(f"day: green hills, the darkest, {int(round(100 * pct_g))} %", size=22).next_to(bg, RIGHT, buff=0.15)
-        kp = T("transport keeps proportions", size=26, color=ACC).move_to([0, 2.7, 0])
-        rest = T("the extra purple → the next darkest: the top of the sky", size=22, color=ACC).move_to([3.2, -2.9, 0])
-        fit(rest, 6.6)
+        kp = T("transport keeps proportions", size=26, color=ACC).move_to([0, 2.95, 0])
+        rest = para(["the extra purple → the next darkest:", "the top of the sky"], size=22, color=ACC)
+        rest.move_to([3.9, -1.95, 0])      # beside the dusk bar, clear of the day label
         self.say("uw_prop")
-        self.play(FadeOut(swt), Create(zb), run_time=0.6)
+        self.play(FadeOut(swt), Create(zb), FadeIn(zt), run_time=0.6)
         upto(self, "uw_prop", "Transport keeps")
         self.play(FadeIn(kp), run_time=0.5)
         upto(self, "uw_prop", "The dusk picture is 43")
@@ -622,9 +731,8 @@ class S25_Colour(RScene):
         fl.move_to([3.2, 0.8, 0])
         ht = T("h: a small step size", size=22, color=MUTED).next_to(fl, DOWN, buff=0.25)
         pt = T("partner: same rank in the other cloud, along θ", size=22, color=TGT).next_to(ht, DOWN, buff=0.25)
-        gr = T("the fastest way down for SW₂²: the gradient (next section)", size=22, color=ACC).next_to(pt, DOWN,
-                                                                                                    buff=0.35)
-        fit(gr, 6.6)
+        gr = para(["the fastest way down for SW₂²:", "the gradient (next section)"], size=22, color=ACC)
+        gr.next_to(pt, DOWN, buff=0.35)
         self.say("uw_flow")
         self.clear_all()
         self.play(FadeIn(h2), FadeIn(xd), Create(lnf), run_time=0.6)
@@ -637,6 +745,17 @@ class S25_Colour(RScene):
 
         fz = load_npz("flow.npz")
         traj, tgt = fz["traj"], fz["target"]
+        dist = np.linalg.norm(traj[-1][:, None] - tgt[None], axis=2)
+        reach = dist.argmin(1)                                   # the ring point each orange point ends on
+        Cm = ((traj[0][:, None] - tgt[None]) ** 2).sum(2)
+        r_, best = linear_sum_assignment(Cm)
+        c_found, c_best = float(Cm[np.arange(len(tgt)), reach].mean()), float(Cm[r_, best].mean())
+        extra, differ = 100 * (c_found / c_best - 1), int((reach != best).sum())
+        claim(self, "uw_flow_end: last frame to the ring (largest distance); extra cost %; partners that differ",
+              (float(dist.min(1).max()), round(extra, 3), differ),
+              dist.min(1).max() < 1e-3 and len(set(reach.tolist())) == len(tgt) and 0 < extra < 1 and differ > len(tgt) / 2
+              and differ == D["flow_differ"] and abs(extra - D["flow_extra_pct"]) < 1e-3,
+              baseline=f"a random matching: {round(100 * (float(Cm.mean()) / c_best - 1))} % extra")
         GP = Plane(-2.3, 2.1, -1.4, 1.4, -5.6, 1.6, -3.0, 1.8)
         td_ = dots(GP, tgt, TGT, r=0.07)
         fr = ValueTracker(0)
@@ -665,8 +784,7 @@ class S25_Colour(RScene):
         trl = always_redraw(trails)
         info = para([f"{D['flow_m']} orange points: a blob", f"{D['flow_m']} blue points: a ring",
                      f"{D['flow_K']} directions per step"], size=24).move_to([4.6, 0.8, 0])
-        bend = T("paths bend: the sorted matchings change", size=22, color=PLAN).move_to([4.2, -1.0, 0])
-        fit(bend, 5.0)
+        bend = para(["paths bend: the sorted", "matchings change"], size=22, color=PLAN).move_to([4.6, -1.0, 0])
         self.say("uw_flow_demo")
         self.clear_all(keep=(h2,))
         self.play(FadeIn(td_), FadeIn(info), run_time=0.6)
@@ -676,14 +794,14 @@ class S25_Colour(RScene):
         self.play(FadeIn(bend), run_time=0.5)
         self.sync()
 
-        e1 = T(f"after {D['flow_steps']} steps: every orange point on a ring point", size=22).move_to([4.2, -1.8, 0])
-        fit(e1, 5.0)
-        e2 = T(f"cost: {num(D['flow_extra_pct'])} % above the best matching", size=22, color=SLICED)
-        e2.next_to(e1, DOWN, buff=0.2)
-        e3 = T(f"{D['flow_differ']} of {D['flow_m']} partners differ", size=22, color=BAD).next_to(e2, DOWN, buff=0.2)
+        e1 = para([f"after {D['flow_steps']} steps: every orange", "point sits on a ring point"], size=22)
+        e1.move_to([4.6, 0.9, 0])
+        e2 = para([f"cost: {num(extra)} % above", "the best matching"], size=22, color=SLICED)
+        e2.next_to(e1, DOWN, buff=0.3)
+        e3 = T(f"{differ} of {len(tgt)} partners differ", size=22, color=BAD).next_to(e2, DOWN, buff=0.2)
         e4 = T("reaches the target, not the best plan", size=24, color=ACC, weight=BOLD).move_to([0, 2.6, 0])
         self.say("uw_flow_end")
-        self.play(FadeOut(bend), FadeIn(e1), run_time=0.5)
+        self.play(FadeOut(bend), FadeOut(info), FadeIn(e1), run_time=0.5)
         upto(self, "uw_flow_end", "The matching it found")
         self.play(FadeIn(e2), run_time=0.5)
         upto(self, "uw_flow_end", "yet 38")
@@ -721,15 +839,15 @@ class S26_Generative(RScene):
         g0, d0 = 0.8, 3.4
         gp = Dot(nl.x(g0) + 0.32 * UP, radius=0.11, color=SRC)
         dp = Dot(nl.x(d0) + 0.32 * DOWN, radius=0.11, color=TGT)
-        gl = T("generated point", size=20, color=SRC).next_to(gp, UP, buff=0.15)
+        gl = T("generated point", size=20, color=SRC).next_to(gp, LEFT, buff=0.15)     # clear of the brace above
         dl = T("data point of the same rank", size=20, color=TGT).next_to(dp, DOWN, buff=0.15)
         brace = BraceBetweenPoints(nl.x(g0), nl.x(d0), direction=UP, color=MUTED).shift(0.6 * UP)
         gpt = T("gap", size=22, color=MUTED).next_to(brace, UP, buff=0.1)
         pull = Arrow(nl.x(g0) + 0.32 * UP, nl.x(g0 + 1.3) + 0.32 * UP, buff=0, color=PLAN, stroke_width=6,
                      tip_length=0.2)
-        dg = T("derivative of gap² = 2 × gap", size=26, color=ACC).move_to([4.2, -1.4, 0])
-        tg = T("small move: same order → the true gradient", size=22, color=MUTED).next_to(dg, DOWN, buff=0.3)
-        cr = T("chain rule → the parameters", size=22, color=MUTED).next_to(tg, DOWN, buff=0.2)
+        dg = para(["gap shrinks by h:", "gap² drops by ≈ 2 × gap × h"], size=24, color=ACC).move_to([4.2, -1.55, 0])
+        tg = para(["small move: same order", "→ the true gradient"], size=22, color=MUTED).next_to(dg, DOWN, buff=0.3)
+        cr = T("back-propagation → the parameters", size=22, color=MUTED).next_to(tg, DOWN, buff=0.2)
         self.say("gm_grad")
         self.play(steps.animate.shift(0.2 * UP), FadeIn(nl.axis), FadeIn(gp), FadeIn(dp), FadeIn(gl), FadeIn(dl),
                   run_time=0.7)
@@ -739,7 +857,7 @@ class S26_Generative(RScene):
         self.play(GrowArrow(pull), run_time=0.6)
         upto(self, "gm_grad", "A small move")
         self.play(FadeIn(tg), run_time=0.5)
-        upto(self, "gm_grad", "The chain rule")
+        upto(self, "gm_grad", "The computer then")
         self.play(FadeIn(cr), run_time=0.5)
         self.sync()
 
@@ -756,7 +874,14 @@ class S26_Generative(RScene):
         LPp = Plane(0, 200, 0, 5, -5.2, 1.4, -3.3, -1.2)
         lax = plot_axes(LPp, xticks=[0, 100, 200], yticks=[0, 5], size=20, xlabel="step", ylabel="sliced loss")
         lc = LPp.curve(np.arange(len(gz["loss"])), np.minimum(gz["loss"], 5), color=SLICED, sw=3)
-        lt = T(f"{num(D['gen_loss0'], 1)} → about {num(D['gen_loss_end'])}", size=24, color=SLICED).move_to([4.2, -2.0, 0])
+        L_ = gz["loss"]
+        th2 = sw_dirs(2)
+        s0_, s200_ = sw2sq_clouds(gz["x0"], gz["data"], th2), sw2sq_clouds(gz["x200"], gz["data"], th2)
+        claim(self, "gm_toy: drawn loss at step 0, mean of the last 20; SW2 squared to the data at steps 0 and 200",
+              (round(float(L_[0]), 2), round(float(L_[-20:].mean()), 4), round(s0_, 3), round(s200_, 4)),
+              len(L_) == 201 and abs(L_[0] - D["gen_loss0"]) < 1e-6 and abs(L_[-20:].mean() - D["gen_loss_end"]) < 1e-6
+              and L_[-20:].mean() < 0.01 * L_[0] and s200_ < 0.01 * s0_)
+        lt = T(f"{num(float(L_[0]), 1)} → about {num(float(L_[-20:].mean()))}", size=24, color=SLICED).move_to([4.2, -2.0, 0])
         gt = para([f"generator: 6 numbers", f"data: {D['gen_n']} points", f"{D['gen_K']} directions per step"],
                   size=22).move_to([4.6, -2.4, 0])
         self.say("gm_toy")
@@ -794,12 +919,16 @@ class S26_Generative(RScene):
         pax = profile_axes(PP)
         cur = PP.curve(CR_PHI[::4], CR_COST[::4], color=SLICED, sw=4)
         lvl = DashedLine(PP.p(0, D["cross_sw2sq"]), PP.p(360, D["cross_sw2sq"]), color=SLICED, stroke_width=2)
+        claim(self, "gm_max: largest slice cost of the drawn profile; its angle; mean <= max <= W2 squared",
+              (round(float(CR_COST.max()), 4), float(CR_PHI[CR_COST.argmax()])),
+              abs(CR_COST.max() - D["cross_max"]) < 1e-6 and abs(np.interp(180, CR_PHI, CR_COST) - D["cross_max"]) < 1e-6
+              and CR_COST.mean() <= CR_COST.max() <= D["cross_w2sq"])
         mx = Dot(PP.p(0, D["cross_max"]), radius=0.12, color=ACC)
         mx2 = Dot(PP.p(180, D["cross_max"]), radius=0.12, color=ACC)
-        mt = T("max-sliced: the largest slice cost", size=24, color=ACC).move_to([4.6, 1.4, 0])
-        ch = M(r"SW \le \text{MaxSW} \le W", size=36).move_to([4.6, 0.3, 0])
-        cv = T(f"squares, on the cross: {num(D['cross_sw2sq'])} ≤ {num(D['cross_max'], 0)} ≤ 2", size=24,
-               color=ACC).next_to(ch, DOWN, buff=0.3)
+        mt = para(["max-sliced:", "the largest slice cost"], size=24, color=ACC).move_to([4.7, 1.5, 0])
+        ch = M(r"SW \le \text{MaxSW} \le W", size=36).move_to([4.7, 0.3, 0])
+        cv = para(["squares, on the cross:", f"{num(D['cross_sw2sq'])} ≤ {num(D['cross_max'], 0)} ≤ 2"], size=24,
+                  color=ACC).next_to(ch, DOWN, buff=0.3)
         tr = T("translation: MaxSW = W", size=24, color=MUTED).next_to(cv, DOWN, buff=0.3)
         self.say("gm_max")
         self.clear_all(keep=(h2,))
@@ -843,15 +972,18 @@ class S27_Summary(RScene):
         self.say("su_intro")
         self.play(FadeIn(title, shift=0.1 * DOWN), run_time=0.8)
         self.sync()
-        lines = bullets(["Exact transport: about n³; error from samples ≈ n to the power −1/d.",
-                         "On the line, transport is a sort.",
-                         "SW_p: average of the slice costs W_p^p over uniform directions, then the p-th root; a distance.",
-                         "SW_p^p ≤ c(d, p) W_p^p;  SW₂ ≤ W₂ / √d, equality for translations.",
-                         "Computing: K d n + K n log n;  error: standard deviation / √K.",
-                         "From samples: no dimension in the error; shifts diluted by √d."], size=26, buff=0.4)
-        for ln in lines:
-            fit(ln, 12.6)
-        lines.move_to([0, -0.3, 0])
+        items = [["Exact transport: about n³ operations;", "error from samples ≈ n to the power −1/d."],
+                 ["On the line, transport is a sort."],
+                 ["SW_p: the p-th root of the average slice cost W_p^p", "over uniform directions; a distance."],
+                 ["SW_p^p ≤ c(d, p) W_p^p;  SW₂ ≤ W₂ / √d,", "with equality for translations."],
+                 ["Computing: K d n + K n log n;  error: standard deviation / √K."],
+                 ["From samples: no dimension in the error; shifts diluted by √d."]]
+        lines = VGroup()
+        for it in items:   # bullet dot level with the first line of each item
+            txt = para(it, size=27, buff=0.1)
+            dot = Dot(radius=0.05, color=ACC).next_to(txt[0], LEFT, buff=0.22)
+            lines.add(VGroup(dot, txt))
+        lines.arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to([0, -0.45, 0])
         for key, ln in zip(["su_why", "su_line", "su_def", "su_compare", "su_compute", "su_stats"], lines):
             self.say(key)
             self.play(FadeIn(ln, shift=0.1 * UP), run_time=0.7)

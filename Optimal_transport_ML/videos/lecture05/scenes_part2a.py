@@ -1,6 +1,8 @@
 """Part 2 of the Lecture 5 film, scenes S15 to S21: comparing SW with W, the exercise sheet, Monte Carlo.
 Every number on screen comes from data/l5.json or data/*.npz (data/compute.py), through l5lib."""
 
+import itertools
+
 from l5lib import *
 
 CR = load_npz("cross_profile.npz")
@@ -13,8 +15,15 @@ def c4_plane():
     return Plane(-0.5, 6.0, -0.5, 3.5, -6.6, -1.0, -1.3, 2.1)
 
 
-def c4_arrows(P, color=PLAN, sw=4):
-    return VGroup(*[link(P, C4_MU[i], C4_NU[int(C4_PERM[i])], color=color, sw=sw) for i in range(4)])
+def c4_arrows(P, color=PLAN, sw=4, angle=-0.7, shrink=0.13):
+    """The best matching of the 4 + 4 clouds, slightly bent so no arrow runs through another dot."""
+    out = VGroup()
+    for i in range(4):
+        s, e = P.p(*C4_MU[i]), P.p(*C4_NU[int(C4_PERM[i])])
+        d = (e - s) / np.linalg.norm(e - s)
+        out.add(CurvedArrow(s + d * shrink, e - d * shrink, angle=angle, color=color, stroke_width=sw,
+                            tip_length=0.18))
+    return out
 
 
 def mono(text, size=22, color=INK):
@@ -49,7 +58,7 @@ class S15_Intro2(RScene):
         ln = dir_line(P, TH30)
         fs, ds = feet(P, C4_MU, TH30, SRC)
         ar = theta_arrow(P, TH30, length=1.2)
-        al = T("θ, length 1", size=22, color=DIR).next_to(ar.get_end(), UP, buff=0.1)
+        al = T("θ, length 1", size=22, color=DIR).next_to(ar, DOWN, buff=0.2).shift(0.4 * RIGHT)   # below the line, clear of the feet
         nl = NumberLine1(-0.5, 4.0, 0.6, 6.4, y=0.4, ticks=range(0, 5))
         pr = np.array(D["c4_proj_mu"])
         sl = nl.bars(pr, [0.25] * 4, SRC, scale=2.0)
@@ -135,7 +144,7 @@ class S16_Projected(RScene):
         self.play(FadeIn(ex), run_time=0.5)
         upto(self, "cp_plan", "Here are")
         self.play(FadeIn(mu), FadeIn(nu), run_time=0.6)
-        self.play(LaggedStart(*[GrowArrow(a) for a in arr], lag_ratio=0.2), FadeIn(ct), run_time=1.0)
+        self.play(LaggedStart(*[Create(a) for a in arr], lag_ratio=0.2), FadeIn(ct), run_time=1.0)
         self.sync()
 
         ln = dir_line(P, TH30)
@@ -143,10 +152,16 @@ class S16_Projected(RScene):
         fb, db = feet(P, C4_NU, TH30, TGT)
         pa, pb = np.array(D["c4_proj_mu"]), np.array(D["c4_proj_nu"])
         perm = [int(i) for i in C4_PERM]
+        proj_cost = float(np.mean((pb[perm] - pa) ** 2))
+        sort_cost = slice_costs_sorted(pa, pb)
+        claim(self, "cp_bound: the drawn projected arrows cost 8.27, the sorted matching of the same slices 8.24",
+              (round(proj_cost, 3), round(sort_cost, 3)), np.allclose(pa, C4_MU @ unit(30), atol=1e-5)
+              and abs(proj_cost - D["c4_proj_plan_cost"]) < 1e-4 and abs(sort_cost - D["c4_slice_cost"]) < 1e-4
+              and sort_cost <= proj_cost)
         nl = NumberLine1(-0.5, 6.5, -6.2, 2.6, y=-2.0, ticks=range(0, 7), label_ticks=False)
-        nlt = VGroup(*[T(str(k), size=20, color=MUTED).next_to(nl.x(k), DOWN, buff=0.45) for k in (0, 2, 4, 6)])
+        nlt = VGroup(*[T(str(k), size=20, color=MUTED).next_to(nl.x(k), DOWN, buff=0.6) for k in (0, 2, 4, 6)])
         da_, db_ = nl.dots(pa, SRC), nl.dots(pb, TGT, side=-1)
-        pj = nl.match(pa, pb[perm])
+        pj = nl.match(pa, pb[perm], off=0.57)     # steeper arrows: from the tops of the orange marks to below the blue
         tl = T("θ at 30°", size=24, color=DIR).move_to([3.4, 0.4, 0])
         pt = T("projected arrows: from ⟨θ, x⟩ to ⟨θ, y⟩, same mass", size=24, color=PLAN).move_to([3.0, -0.4, 0])
         fit(pt, 7.4)
@@ -175,7 +190,7 @@ class S16_Projected(RScene):
         nl2 = NumberLine1(-0.5, 6.5, -6.2, 2.6, y=-3.25, ticks=range(0, 7), label_ticks=False)
         sa, sb = np.sort(pa), np.sort(pb)
         g2 = VGroup(nl2.axis, nl2.bars(pa, [0.25] * 4, SRC, scale=1.6), nl2.bars(pb, [0.25] * 4, TGT, side=-1, scale=1.6),
-                    nl2.match(sa, sb, color=SLICED))
+                    nl2.match(sa, sb, color=SLICED, off=0.57))
         c1 = T(f"projected arrows: {num(D['c4_proj_plan_cost'])}", size=24, color=PLAN).next_to(nl.line, RIGHT, buff=0.3)
         c2 = T(f"sorted matching: {num(D['c4_slice_cost'])}", size=24, color=SLICED).next_to(nl2.line, RIGHT, buff=0.3)
         ub = T("any plan ≥ the best plan", size=26, color=ACC).move_to([3.4, 0.4, 0])
@@ -265,6 +280,12 @@ class S17_Bound(RScene):
 
         h2 = new_section(self, head, "6.3", "Checks and the equality case")
         k2, k10 = D["kappa_d2"], D["kappa_d10"]
+        ph = np.linspace(0, 2 * np.pi, 7200, endpoint=False)
+        c21, c22 = float(np.mean(np.abs(np.cos(ph)))), float(np.mean(np.cos(ph) ** 2))
+        claim(self, "bd_c_values: over uniform directions of the plane, mean |cos| = 2/pi, mean cos^2 = 1/2; "
+              "in d = 10, mean of a squared coordinate = 0.1", (round(c21, 4), round(c22, 4), round(D["kappa_d10_mc"][1], 4)),
+              abs(c21 - k2[0]) < 1e-3 and abs(c22 - k2[1]) < 1e-3 and abs(k10[1] - 0.1) < 1e-6
+              and abs(D["kappa_d10_mc"][1] - 0.1) < 0.005)
         rows = [("d = 2, p = 1", f"2/π ≈ {num(k2[0])}"), ("d = 2, p = 2", f"½ = {num(k2[1])}"),
                 ("d = 10, p = 2", f"{num(k10[1], 1)}")]
         tab = VGroup()
@@ -286,6 +307,9 @@ class S17_Bound(RScene):
         self.sync()
 
         chk = T(f"the cross:  {num(D['cross_check_lhs'])} ≤ ½ · 2 = {num(D['cross_check_rhs'], 0)}", size=32)
+        claim(self, "bd_check: the cross, SW2 squared 0.36 <= c(2, 2) W2 squared = 1/2 x 2",
+              round(float(CR_COST[CR_PHI < 360].mean()), 3), CR_COST[CR_PHI < 360].mean() <= 0.5 * D["cross_w2sq"]
+              and D["cross_check_rhs"] == 0.5 * D["cross_w2sq"])
         tick = T("✓", size=40, color=GOOD).next_to(chk, RIGHT, buff=0.3)
         cg = VGroup(chk, tick).move_to([0, -2.2, 0])
         self.say("bd_check")
@@ -381,6 +405,19 @@ class S18_Strict(RScene):
         C0 = np.array([-1.6, 0.6, 0])
         R0 = 1.4
         a0 = D["e2_angle"]
+        E2A, E2B = np.array(D["e2_a"]), np.array(D["e2_b"])
+        phs = np.linspace(0, 360, 7200, endpoint=False)
+        sorted_c = np.array([slice_costs_sorted(E2A @ unit(p), E2B @ unit(p)) for p in phs])
+        plan_c = np.array([np.mean(((E2B - E2A) @ unit(p)) ** 2) for p in phs])     # (0,0)->(1,0), (1,3)->(0,3)
+        best = np.isclose(sorted_c, plan_c, atol=1e-9)
+        claim(self, "st_frac: for the drawn pair, the projected plan is best on about 80 % of directions, "
+              "from 18 to 162 degrees and the opposite ones", (round(float(best.mean()), 3),
+              round(float(phs[best & (phs < 90)].min()), 1)), abs(best.mean() - D["e2_frac_opt"]) < 0.005
+              and abs(phs[best & (phs < 90)].min() - a0) < 0.1 and int(round(100 * best.mean())) == 80)
+        claim(self, "st_profile: the drawn slice cost is min(cos^2, 9 sin^2), the projected plan cos^2; SW2 squared 0.36 < 1/2",
+              round(float(sorted_c.mean()), 3), np.allclose(sorted_c, e2_cost(phs), atol=1e-9)
+              and np.allclose(plan_c, np.cos(np.radians(phs)) ** 2, atol=1e-9)
+              and abs(sorted_c.mean() - D["e2_sw2sq"]) < 1e-3 and sorted_c.mean() < D["e2_bound"])
         arcs = VGroup()
         for lo, hi, col in ((a0, 180 - a0, GOOD), (180 - a0, 180 + a0, BAD), (180 + a0, 360 - a0, GOOD),
                             (-a0, a0, BAD)):
@@ -399,8 +436,8 @@ class S18_Strict(RScene):
         self.play(FadeIn(rc), run_time=0.5)
         self.sync()
 
-        PP = profile_plane(-2.4, 6.2, -2.8, -0.9, ymax=1.0)
-        pax = profile_axes(PP)
+        PP = profile_plane(-1.5, 6.2, -2.8, -0.9, ymax=1.0)     # clear of the 'first axis' label on the left
+        pax = profile_axes(PP, ylabel=None)                    # the legend above names both curves
         xs = np.linspace(0, 360, 721)
         sc = e2_cost(xs)
         pc = np.cos(np.radians(xs)) ** 2
@@ -442,6 +479,8 @@ class S18_Strict(RScene):
 
         m1 = T("d = 10: power 1/11", size=28).move_to([0, -0.9, 0])
         m2 = M(r"SW_p = 10^{-6} \ \Rightarrow\ W_p^p \le \text{about } 0.28 \times \text{constant}", size=34)
+        claim(self, "st_reverse_meaning: in dimension 10, (one millionth) to the power 1/11 is about 0.28",
+              round((1e-6) ** (1 / 11), 4), abs((1e-6) ** (1 / 11) - D["rev_example"]) < 1e-4 and num(D["rev_example"]) == "0.28")
         m2.next_to(m1, DOWN, buff=0.3)
         m3 = T("bounded region: a sequence approaches a limit in SW exactly when it does in W", size=24, color=GOOD)
         m4 = T("but the values are not proportional", size=24, color=BAD)
@@ -475,6 +514,10 @@ class S19_Gaussians(RScene):
     def construct(self):
         head = self.section("6.6", "Gaussians: exercises 1 and 3")
         sg, ta = D["ex1_sigma"], D["ex1_tau"]
+        claim(self, "ga: for the drawn Gaussians (spreads 0.5 and 1.5), SW2 = |sigma - tau| = 1, W2 = root d (1.73, 10)",
+              (abs(sg - ta), round(np.sqrt(3) * abs(sg - ta), 3), np.sqrt(100) * abs(sg - ta)),
+              abs(sg - ta) == D["ex1_sw2"] and abs(np.sqrt(3) * abs(sg - ta) - D["ex1_w2_d3"]) < 1e-5
+              and np.sqrt(100) * abs(sg - ta) == D["ex1_w2_d100"])
         G = Plane(-3, 3, -3, 3, -6.6, -1.8, -2.6, 2.2)
         oc = ellipse_contours(G, (0, 0), sg, sg, color=SRC)
         bc = ellipse_contours(G, (0, 0), ta, ta, color=TGT)
@@ -540,7 +583,7 @@ class S19_Gaussians(RScene):
         self.say("ga_w")
         self.play(FadeOut(VGroup(nl.axis, bo, bb, po, pb, lk)), FadeOut(ln), run_time=0.5)
         self.play(LaggedStart(*[GrowArrow(a) for a in sc_arr], lag_ratio=0.1), FadeIn(w1), run_time=1.0)
-        upto(self, "ga_w", "Each coordinate moves")
+        upto(self, "ga_w", "A coordinate x goes")
         self.play(FadeIn(w2), run_time=0.6)
         upto(self, "ga_w", "And no plan")
         self.play(FadeIn(w3), run_time=0.6)
@@ -578,6 +621,18 @@ class S19_Gaussians(RScene):
         H = Plane(-1.5, 6.5, -1.6, 3.5, -6.6, 0.0, -2.0, 2.4)
         M3, N3 = np.array(D["ex3_mu"]), np.array(D["ex3_nu"])
         U, V = np.array(D["ex3_u"]), np.array(D["ex3_v"])
+        phs3 = np.linspace(0, 360, 7200, endpoint=False)
+        sw_c = float(np.mean([slice_costs_sorted((M3 - U) @ unit(p), (N3 - V) @ unit(p)) for p in phs3]))
+        sw_t = float(np.mean([slice_costs_sorted(M3 @ unit(p), N3 @ unit(p)) for p in phs3]))
+        w_t = min(np.mean(np.sum((M3 - N3[list(q)]) ** 2, axis=1)) for q in itertools.permutations(range(3)))
+        w_c = min(np.mean(np.sum((M3 - U - (N3 - V)[list(q)]) ** 2, axis=1)) for q in itertools.permutations(range(3)))
+        claim(self, "ga_ex3_num: for the drawn clouds, SW2 squared = |u - v|^2 / 2 + centred part = 8 + 0.20 = 8.20; "
+              "W2 squared = 16 + 0.67", (round(sw_t, 3), round(float(np.sum((U - V) ** 2) / 2), 3), round(sw_c, 3),
+              round(float(w_t), 3), round(float(w_c), 3)),
+              np.allclose(U, M3.mean(axis=0)) and np.allclose(V, N3.mean(axis=0))
+              and abs(np.sum((U - V) ** 2) / 2 - D["ex3_mean_term"]) < 1e-9 and abs(sw_c - D["ex3_sw2sq_c"]) < 1e-3
+              and abs(sw_t - D["ex3_sw2sq"]) < 1e-3 and abs(w_t - D["ex3_w2sq"]) < 1e-6 and abs(w_c - D["ex3_w2sq_c"]) < 1e-6
+              and abs(w_t - np.sum((U - V) ** 2) - w_c) < 1e-6)
         dm, dn = dots(H, M3, SRC), dots(H, N3, TGT)
 
         def cross_mark(p, c):
@@ -615,12 +670,12 @@ class S19_Gaussians(RScene):
 
         th = unit(TH30)
         sa_, sb_ = M3 @ th, N3 @ th
-        nl3 = NumberLine1(-0.5, 6.5, 0.3, 6.6, y=-1.5, ticks=[0, 3, 6], label_ticks=False)
-        d3a, d3b = nl3.dots(sa_, SRC), nl3.dots(sb_, TGT, side=-1)
-        m3 = nl3.match(np.sort(sa_), np.sort(sb_))
-        ma = Line(nl3.x(sa_.mean()) + 0.55 * UP, nl3.x(sa_.mean()) + 0.15 * UP, color=SRC, stroke_width=5)
-        mb = Line(nl3.x(sb_.mean()) + 0.55 * DOWN, nl3.x(sb_.mean()) + 0.15 * DOWN, color=TGT, stroke_width=5)
-        lt3 = T("slices at 30°; ticks: the means", size=20, color=MUTED).next_to(nl3.line, DOWN, buff=0.6)
+        nl3 = NumberLine1(-0.5, 6.5, 0.3, 6.6, y=-1.15, ticks=[0, 3, 6], label_ticks=False)
+        d3a, d3b = nl3.dots(sa_, SRC, off=0.6, r=0.08), nl3.dots(sb_, TGT, side=-1, off=0.6, r=0.08)
+        m3 = nl3.match(np.sort(sa_), np.sort(sb_), off=0.6)
+        ma = Line(nl3.x(sa_.mean()) + 0.3 * UP, nl3.x(sa_.mean()), color=SRC, stroke_width=6)
+        mb = Line(nl3.x(sb_.mean()) + 0.3 * DOWN, nl3.x(sb_.mean()), color=TGT, stroke_width=6)
+        lt3 = T("slices at 30°; ticks: the means", size=20, color=MUTED).next_to(nl3.line, DOWN, buff=0.85)
         gp = para(["gap = (difference of means) + (centred gap)", "cross term: centred gaps average to 0"], size=22)
         gp.move_to([3.4, -3.0, 0])
         self.say("ga_ex3_line")
@@ -661,7 +716,7 @@ class S19_Gaussians(RScene):
                                                                                                             buff=0.3)
         t2 = T(f"W₂²: {num(D['ex3_w2sq'] - D['ex3_w2sq_c'], 0)} + {num(D['ex3_w2sq_c'])}", size=24, color=COST).next_to(
             b2, RIGHT, buff=0.3)
-        dv = T("mean part divided by d = 2", size=24, color=ACC).move_to([0, -1.5, 0])
+        dv = T("mean part divided by d = 2", size=24, color=ACC).next_to(b1, UP, buff=0.25).align_to(b1, RIGHT)
         self.say("ga_ex3_lesson")
         self.play(nm.animate.move_to([0, -0.4, 0]), run_time=0.4)
         self.play(GrowFromEdge(b1, DOWN), GrowFromEdge(b2, DOWN), FadeIn(t1), FadeIn(t2), run_time=1.0)
@@ -729,9 +784,13 @@ class S20_MonteCarlo(RScene):
         cur = PP.curve(CR_PHI[::4], CR_COST[::4], color=SLICED, sw=3)
         cur.set_stroke(opacity=0.8)
         terms = D["mc3_terms"]
+        on_curve = [float(np.interp(a, CR_PHI, CR_COST)) for a in (0, 30, 60)]
+        claim(self, "mc_cross: the drawn profile at 0, 30, 60 degrees gives 1, 0.13, 0.13, average 0.42 (exact 0.36)",
+              ([round(v, 3) for v in on_curve], round(float(np.mean(on_curve)), 3)), np.allclose(on_curve, terms, atol=1e-3)
+              and abs(np.mean(on_curve) - D["mc3_value"]) < 1e-3)
         pts = VGroup(*[Dot(PP.p(a, v), radius=0.1, color=DIR) for a, v in zip((0, 30, 60), terms)])
-        vls = VGroup(*[outlined(T(num(v), size=22, color=DIR)).next_to(PP.p(a, v), RIGHT, buff=0.15)
-                       for a, v in zip((0, 30, 60), terms)])
+        vls = VGroup(*[outlined(T(num(v), size=22, color=DIR)).next_to(PP.p(a, v), side, buff=0.15)
+                       for a, v, side in zip((0, 30, 60), terms, (RIGHT, LEFT, RIGHT))])   # apart from each other
         avg = T(f"average: {num(D['mc3_value'])}", size=26, color=DIR).move_to([5.0, 0.4, 0])
         ex = T(f"exact: {num(D['cross_sw2sq'])}", size=26, color=SLICED).next_to(avg, DOWN, buff=0.3)
         lvl = DashedLine(PP.p(0, D["cross_sw2sq"]), PP.p(360, D["cross_sw2sq"]), color=SLICED, stroke_width=2)
@@ -809,10 +868,11 @@ class S21_Directions(RScene):
         self.play(Create(unitc), Transform(cl, normed), FadeIn(e4), run_time=1.2)
         self.sync()
 
-        pp = M(r"x = r\,\theta: \quad \text{Gaussian density} = (\text{radius part}) \times (\text{direction part})",
-               size=30)
+        pp = VGroup(M(r"x = r\,\theta:", size=34),
+                    M(r"\text{Gaussian density} = (\text{radius part}) \times (\text{direction part})", size=34))
+        pp.arrange(DOWN, buff=0.2, aligned_edge=LEFT)
         fit(pp, 7.4)
-        pp.move_to([3.0, -2.6, 0])
+        pp.move_to([3.0, -2.5, 0])
         self.say("di_proof")
         self.play(FadeIn(pp), run_time=0.8)
         self.sync()
@@ -849,6 +909,11 @@ class S21_Directions(RScene):
                         ylabel="frequency (uniform = 1)")
         ul = DashedLine(HP.p(0, 1), HP.p(90, 1), color=DIR, stroke_width=3)
         nt = T(f"within 5° of 45°: {num(D['cube_q45'])} against {num(D['unif_q45'])}", size=24, color=ACC)
+        inwin = (bins[:-1] >= 40 - 1e-9) & (bins[1:] <= 50 + 1e-9)
+        share = float(np.sum(hc[inwin] * np.diff(bins)[inwin]) / 90.0)
+        claim(self, "di_cube_num: the red bars within 5 degrees of 45 hold 0.16 of the directions, uniform 0.11",
+              round(share, 3), abs(share - D["cube_q45"]) < 0.01 and share > 1.3 * D["unif_q45"],
+              baseline=round(10 / 90, 3))
         nt.next_to(HP.p(45, 1.8), UP, buff=0.8)
         self.say("di_cube_num")
         self.play(FadeOut(w1), FadeOut(w2), run_time=0.4)
@@ -867,24 +932,37 @@ class S21_Directions(RScene):
             e = Ellipse(width=3.6 * abs(np.cos(np.radians(lon))) + 0.05, height=3.6, color=DIM, stroke_width=1.5)
             grid.add(e.move_to(S))
         rng2 = np.random.default_rng(3)
-        la_ = rng2.uniform(-90, 90, 120)
-        lo_ = rng2.uniform(0, 360, 120)
+        n_s = 150                                     # uniform latitude (one per equal band, placed at random in it)
+        la_ = -90 + 180 * (np.arange(n_s) + rng2.uniform(0, 1, n_s)) / n_s
+        lo_ = rng2.uniform(0, 180, n_s)               # uniform longitude, on the visible half of the sphere
+        front = np.cos(np.radians(la_)) * np.sin(np.radians(lo_)) > 0          # the points drawn (front side)
+        polar = float(np.mean(np.abs(la_[front]) > 60))
+        sphere_polar = 1 - np.sin(np.radians(60))                             # share of a uniform sphere's area
+        claim(self, "di_angles: uniform latitude and longitude put the drawn points beyond 60 degrees of latitude "
+              "far more often than a uniform sphere does", (int(front.sum()), round(polar, 3)),
+              polar > 2 * sphere_polar, baseline=round(sphere_polar, 3))
+        pole_t = [f"beyond 60° of latitude: {int(round(100 * polar))} % of the points,",
+                  f"against {int(round(100 * sphere_polar))} % on a uniform sphere"]
         sp = VGroup()
         for a, b in zip(la_, lo_):
             x3 = np.cos(np.radians(a)) * np.cos(np.radians(b))
             y3 = np.sin(np.radians(a))
             z3 = np.cos(np.radians(a)) * np.sin(np.radians(b))
             if z3 > 0:
-                sp.add(Dot(S.get_center() + 1.8 * np.array([x3, y3, 0]), radius=0.04, color=BAD))
-        st = para(["3 dimensions: uniform latitude and", "longitude crowd the poles", "only in the plane is a uniform angle enough"],
-                  size=24).move_to([3.0, 0.0, 0])
+                sp.add(Dot(S.get_center() + 1.8 * np.array([x3, y3, 0]), radius=0.035, color=BAD))
+        st = para(["3 dimensions: uniform latitude and", "longitude crowd the poles", *pole_t,
+                   "only in the plane is a uniform angle enough"], size=24).move_to([3.0, 0.0, 0])
         st[0].set_color(BAD)
         st[1].set_color(BAD)
-        st[2].set_color(GOOD)
+        st[2].set_color(MUTED)
+        st[3].set_color(MUTED)
+        st[4].set_color(GOOD)
         self.say("di_angles")
         self.clear_all(keep=(head,))
         self.play(Create(S), Create(grid), run_time=0.8)
         self.play(FadeIn(sp), FadeIn(st[:2]), run_time=0.8)
+        upto(self, "di_angles", "the circles of latitude")
+        self.play(FadeIn(st[2:4]), run_time=0.6)
         upto(self, "di_angles", "Only in the plane")
-        self.play(FadeIn(st[2]), run_time=0.5)
+        self.play(FadeIn(st[4]), run_time=0.5)
         self.end()

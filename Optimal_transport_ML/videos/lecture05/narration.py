@@ -19,8 +19,8 @@ SCENES = [
                        "optimal transport. Only school mathematics is assumed. What we need from the earlier "
                        "lectures is recalled, with pictures, where it is first needed.",
         "intro_source": "It follows the lecture notes, the slides and the exercise sheet of the lecturer, Kimia "
-                        "Nadjahi, and the course book on optimal transport for machine learning, for a few results "
-                        "that the notes only cite.",
+                        "Nadjahi. For a few results that the notes only cite, it uses the course book on optimal "
+                        "transport for machine learning.",
         "intro_problem": "Optimal transport measures how far apart two clouds of points are: it is the least cost of "
                          "moving one cloud onto the other. Machine learning would like to use this distance "
                          "everywhere, for example to train networks that generate images.",
@@ -34,7 +34,7 @@ SCENES = [
         "intro_question": "The questions of the lecture: is this average a genuine distance? How does it compare "
                           "with the exact one? How do we compute it, and why does it need so few samples?",
         "intro_parts": "The film has two parts. Part 1: the idea and the distance. Part 2: how it compares with the "
-                       "exact distance, how to compute it, and what it is used for.",
+                       "exact distance, how to compute it, why it needs so few samples, and what it is used for.",
         "intro_plan1": "Here is the plan of part 1. Chapter 1: why exact transport is too costly. Chapter 2: on "
                        "the line, transport is a sort. Chapter 3: slicing a distribution. Chapter 4: the sliced "
                        "Wasserstein distance. Chapter 5: why it is a distance.",
@@ -71,13 +71,13 @@ SCENES = [
     ("S02_Cost", {
         "cost_all": "How expensive is one evaluation? Trying every matching is hopeless: there are 24 of them for 4 "
                     "points, and for 256 points, a number with 507 digits.",
-        "cost_lp": "For clouds of n points, a plan may in general split the mass of a point, which turns the search "
-                   "into a standard problem. The plan is then a table with n rows and n columns: the entry in row i "
-                   "and column j is the mass sent from orange point i to blue point j. Each row adds up to the "
-                   "weight of its orange point, and each column to the weight of its blue point. The cost adds up "
-                   "each mass times the squared length of its route. Finding the cheapest table is a linear program: "
-                   "a standard problem, here with n squared unknowns, which a computer solves exactly. With equal "
-                   "weights, the cheapest table is still a matching.",
+        "cost_lp": "For clouds of n points, a plan may in general split the mass of a point, which is needed when "
+                   "the weights differ. The plan is a table with n rows and n columns: the entry in row i and column "
+                   "j is the mass sent from orange point i to blue point j. Each row adds up to the weight of its "
+                   "orange point, and each column to the weight of its blue point. The cost adds up each mass times "
+                   "the squared length of its route. Finding the cheapest table is a linear program, a kind of "
+                   "problem that computers solve exactly, here with n squared unknowns. With equal weights, the "
+                   "cheapest table is still a matching.",
         "cost_n3": "But its computing time grows like n cubed. For a batch of 256 points, that is of the order of 17 "
                    "million operations, at every single step. The slides conclude that standard transport is too "
                    "costly for machine learning.",
@@ -90,10 +90,12 @@ SCENES = [
                         "distance between the true distributions.",
         "cost_curse": "The slides quote a classical result of Dudley, from 1969. For distributions in a bounded "
                       "region of dimension d, the error of this estimate shrinks like 1 over the d-th root of n. "
-                      "Strictly, this holds for W 1 when d is at least 3; for W p, it needs d larger than 2 p.",
+                      "Strictly, Dudley proved it for W 1 when d is at least 3; later work extends it to W p when d "
+                      "is larger than 2 p.",
         "cost_meaning": "The plot shows 1 over the d-th root of n against n, on logarithmic scales, where each step "
-                        "along an axis multiplies by 10: the higher the dimension, the flatter the line. To halve "
-                        "the error, you must multiply the number of samples by 2 to the power d. That is 1024 in "
+                        "along an axis multiplies by 10. On such scales, 1 over the d-th root of n is a straight "
+                        "line of slope minus 1 over d: the higher the dimension, the flatter the line. To halve the "
+                        "error, you must multiply the number of samples by 2 to the power d. That is 1024 in "
                         "dimension 10, and about a million billion in dimension 50. This is the curse of "
                         "dimensionality.",
         "cost_why": "The reason: n points cannot fill a region of many dimensions. Spread 16 points evenly. On a "
@@ -112,7 +114,7 @@ SCENES = [
                       "Both clouds become lists of numbers on a line.",
         "idea_step2": "Step 2: solve transport between the two lists, by sorting them.",
         "idea_step3": "Step 3: repeat for many directions, and average the costs. One direction sees only a shadow "
-                      "of the clouds. Many directions together, as we will prove, see everything.",
+                      "of the clouds. All directions together, as we will prove, see everything.",
         "idea_promise": "The result is cheap: per direction, about d times n operations to project, and n log n to "
                         "sort, instead of n cubed in total. And, as part 2 shows, its error from samples shrinks at "
                         "the same speed in every dimension.",
@@ -135,24 +137,24 @@ SCENES = [
         "line_note": "Notice that 3 goes to 2, to its left. Sorting does not mean that every point moves to the "
                      "right.",
         "line_why": "Why does sorting win? Look at two arrows that cross: the smaller orange point goes to the "
-                    "larger blue point. For example, 0 goes to 4, and 3 goes to 1. In total, that costs 16 plus 4, "
-                    "which is 20.",
+                    "larger blue point, and the larger orange point to the smaller blue point. For example, 0 goes "
+                    "to 4, and 3 goes to 1. In total, not on average, that costs 16 plus 4, which is 20.",
         "line_uncross": "Uncross them: 0 goes to 1, and 3 goes to 4. In total, that costs 1 plus 1, which is 2. In "
                         "general, expanding the squares shows that the crossed pair costs more by exactly 2 times "
                         "the gap between the orange points, times the gap between the blue points: here 2 times 3 "
                         "times 3, which is 18.",
         "line_conclude": "So a matching with a crossing can always be improved. The best matching has no crossing, "
-                         "and the only matching without crossings is the sorted one. A similar argument works for "
-                         "any power p larger than 1. For p equal to 1, the sorted matching is still a best one, "
-                         "though possibly not the only one.",
-        "line_cdf": "The same rule works for a distribution spread continuously along the line, like a bell curve. "
-                    "The rank of a position s becomes the fraction of the mass to its left, written F of s: the "
-                    "cumulative distribution function. Matching by rank sends the point where F reaches one quarter "
-                    "to the point where G, the same function for the other distribution, reaches one quarter, and so "
-                    "on, for every fraction.",
-        "line_fast": "Sorting n numbers takes about n times log n steps, with the logarithm in base 2. For 256 "
-                     "numbers, that is about 2 thousand comparisons, against 17 million operations for a general "
-                     "transport problem.",
+                         "and the only matching without crossings is the sorted one. A similar argument, from the "
+                         "earlier lectures of the course, works for any power p larger than 1. For p equal to 1, the "
+                         "sorted matching is still a best one, though possibly not the only one.",
+        "line_cdf": "The same rule works for a distribution spread continuously along the line, like a bell curve, "
+                    "as the earlier lectures showed. The rank of a position s becomes the fraction of the mass to "
+                    "its left, written F of s: the cumulative distribution function. Matching by rank sends the "
+                    "point where F reaches one quarter to the point where G, the same function for the other "
+                    "distribution, reaches one quarter, and so on, for every fraction.",
+        "line_fast": "Sorting n numbers takes about n times log n steps, a classical fact of computer science, with "
+                     "the logarithm in base 2. For 256 numbers, that is about 2 thousand comparisons, against 17 "
+                     "million operations for a general transport problem.",
         "line_2d": "Can we sort in the plane? Take two orange points, at (0, 0) and (1, 3), and two blue points, at "
                    "(1, 0) and (0, 3). Sorting both clouds by their first coordinate matches (0, 0) with (0, 3), and "
                    "(1, 3) with (1, 0), at an average cost of 9. But the straight matching costs only 1.",
@@ -178,14 +180,15 @@ SCENES = [
                      "The point (1, 3) has coordinate 3, and the origin has coordinate 0.",
         "sl_dot_geo": "Geometrically, drop a perpendicular from x to the line: the dot product is the position of "
                       "its foot, measured from the origin. The notes call this map the slicing operator, written p "
-                      "sub theta.",
+                      "sub theta, where this p stands for projection, not for the power.",
         "sl_dims": "In d dimensions it is the same: d products, added up. A direction is then a point of the "
                    "sphere of radius 1, in d dimensions.",
     }),
     ("S06_Slice", {
-        "sl_cloud": "Now slice a whole cloud. Take three points with weight one third each: (0, 0), (2, 1) and "
-                    "(1, 3). Along theta, they land at 0, 2 and 3. The slice of the cloud is the distribution on "
-                    "the line with weight one third at 0, at 2, and at 3.",
+        "sl_cloud": "Now slice a whole cloud, which we call mu. Take three points with weight one third each: (0, "
+                    "0), (2, 1) and (1, 3). Along the same theta, with coordinates three fifths and four fifths, "
+                    "they land at 0, 2 and 3. The slice of the cloud is the distribution on the line with weight one "
+                    "third at 0, at 2, and at 3.",
         "sl_weights": "So each point carries its weight to its coordinate. If two points land at the same place, "
                       "their weights add up. Take the direction pointing down and to the right, with coordinates 1 "
                       "over root 5 and minus 2 over root 5, perpendicular to the segment from the first point to the "
@@ -197,10 +200,11 @@ SCENES = [
         "sl_random": "There is a second way to say it. If a random point, written capital X, is drawn from mu, then "
                      "its coordinate along theta is a random number, and the slice is the distribution of that "
                      "number.",
-        "sl_change": "This gives a useful rule, formula 1 of the notes. To average a function g over the slice, "
-                     "average g of the coordinate over the original distribution. With g of s equal to s, and "
-                     "because the coordinate of an average is the average of the coordinates, it says: the mean of "
-                     "the slice is the coordinate of the mean.",
+        "sl_change": "This gives a useful rule, formula 1 of the notes. Averaging a function over a distribution "
+                     "means weighting each value by the mass at the place where it is taken. To average a function g "
+                     "over the slice, average g of the coordinate over the original distribution. With g of s equal "
+                     "to s, and because the coordinate of an average is the average of the coordinates, it says: the "
+                     "mean of the slice is the coordinate of the mean.",
         "sl_mean_ex": "Check on our three points. Their mean is the point with coordinates 1 and four thirds. Its "
                       "coordinate along theta is three fifths, plus four fifths times four thirds, which is five "
                       "thirds. And the mean of 0, 2 and 3 is indeed five thirds.",
@@ -208,22 +212,26 @@ SCENES = [
     ("S07_Radon", {
         "sl_gauss": "Slices of a Gaussian. Recall two measures of spread. The variance of a distribution on the line "
                     "is the average squared distance to its mean, and the standard deviation is the square root of "
-                    "the variance. On the line, a Gaussian is the bell curve, given by its mean and its standard "
-                    "deviation. In the plane, a Gaussian cloud is a blob with elliptic contour lines: its spread can "
-                    "differ from one direction to another.",
+                    "the variance. When mass is spread continuously, its density says how much mass lies near each "
+                    "point, per unit of length, or of area in the plane. On the line, the density of a Gaussian is "
+                    "the bell curve, given by its mean and its standard deviation. In the plane, a Gaussian cloud is "
+                    "a blob whose density has elliptic contour lines: its spread can differ from one direction to "
+                    "another.",
         "sl_gauss_slice": "Every slice of a Gaussian is a Gaussian on the line, a fact we take from the notes, "
                           "centred at the coordinate of the mean. Take a blob with standard deviation 2 along the "
                           "first axis and 1 along the second, the two coordinates varying independently. The "
                           "coordinate along the direction at angle phi is cos phi times the first, plus sin phi "
                           "times the second. Multiplying a number by cos phi multiplies its variance by cos squared "
-                          "phi, and for parts that vary independently, variances add. So the slice has variance 4 "
-                          "cos squared phi plus sin squared phi: standard deviation 2 along the first axis, 1 along "
-                          "the second, and about 1.58 at 45 degrees.",
+                          "phi, and a rule of probability that we take as given says that for parts that vary "
+                          "independently, variances add. So the slice has variance 4 cos squared phi plus sin "
+                          "squared phi: standard deviation 2 along the first axis, 1 along the second, and about "
+                          "1.58 at 45 degrees.",
         "sl_density": "Slices of a density. When the mass is spread continuously, the slice has a density too: at "
                       "the point with coordinate s, it collects the mass near the line perpendicular to theta "
-                      "through that point. For a uniform disk of radius R, the density of the slice is proportional "
-                      "to the length of the chord at s: by Pythagoras, twice the square root of R squared minus s "
-                      "squared. So the slice density is a half ellipse, the same in every direction.",
+                      "through that point. For a disk of radius R with its mass spread evenly, the density of the "
+                      "slice is proportional to the length of the chord at s: by Pythagoras, twice the square root "
+                      "of the difference, R squared minus s squared. So the slice density is a half ellipse, the "
+                      "same in every direction.",
         "sl_radon": "The family of all the slices, one per direction, is called the Radon transform. It is the "
                     "mathematics of the CT scanner, shown on slide 8: X-rays measure the total density along many "
                     "lines through the body, and the scanner rebuilds the body from these slices.",
@@ -246,14 +254,16 @@ SCENES = [
                    "transport cost between the two slices, on the line, by matching ranks: for clouds of points, by "
                    "sorting. This cost depends on the direction.",
         "sw_avg": "Then average this cost over all directions. With the p-th power of the length of each move as the "
-                  "cost, the slice cost is W p between the two slices, to the power p. Its average over directions "
-                  "is SW p to the power p, and its p-th root, SW p, is the sliced Wasserstein distance.",
-        "sw_formula": "In symbols: SW p of mu and nu, to the power p, is the average, over a random direction "
-                      "theta, of W p between the two slices, to the power p. This is definition 2 of the notes, "
-                      "due to Rabin and co-authors.",
-        "sw_uniform": "Random how? Uniformly on the sphere. In the plane, this means: draw the angle phi "
-                      "uniformly between 0 and 360 degrees. The average over directions is then simply the average "
-                      "over the angle.",
+                  "cost, the slice cost is W p to the power p between the two slices. Its average over directions is "
+                  "SW p to the power p, and its p-th root, SW p, is the sliced Wasserstein distance.",
+        "sw_formula": "In symbols: SW p of mu and nu, to the power p, is the average, over a random direction theta, "
+                      "of W p to the power p between the two slices: the power is taken first, then the average. "
+                      "This is definition 2 of the notes, due to Rabin and co-authors.",
+        "sw_uniform": "Random how? Uniformly on the sphere. In the plane, this means: draw the angle phi uniformly "
+                      "between 0 and 360 degrees. The average over directions is then the average over the angle. "
+                      "For a quantity that depends on the angle, that average is the area under its graph divided by "
+                      "the width of the range: the value that the average over many equally spaced angles "
+                      "approaches.",
         "sw_sphere3": "In three dimensions, uniform means that every patch of the sphere gets a probability "
                       "proportional to its area. It treats all directions alike: rotating the sphere does not "
                       "change it.",
@@ -282,10 +292,11 @@ SCENES = [
                       "degrees. This profile reaches 1 on the axes, and touches zero at 45, 135, 225 and 315 "
                       "degrees.",
         "cr_average": "To average it, look at the absolute value of sin 2 phi. Over a full turn it repeats the same "
-                      "hump 4 times, each spanning 90 degrees, and each hump has the same average as one hump of the "
-                      "sine from 0 to 180 degrees. In radians, that hump has area 2 and width pi, so the average is "
-                      "2 over pi, about 0.64. So SW 2 squared is 1 minus 0.64, about 0.36, and SW 2 is about 0.60. "
-                      "Compare with W 2 squared, which is 2.",
+                      "hump 4 times, each spanning 90 degrees, and each hump is the hump of the sine from 0 to 180 "
+                      "degrees, squeezed sideways, which does not change its average. In radians, that hump has "
+                      "width pi and area 2, a fact from calculus that we take as given. So its average is 2 over pi, "
+                      "about 0.64. So SW 2 squared is 1 minus 0.64, about 0.36, and SW 2 is about 0.60. Compare with "
+                      "W 2 squared, which is 2.",
         "cr_own": "Notice that each direction has its own matching. At 10 degrees, the orange point at minus 1 has "
                   "the lower coordinate, so it is matched with (0, minus 1). At 100 degrees, it has the higher "
                   "coordinate, and it is matched with (0, 1). So SW is an average of the costs of different "
@@ -300,29 +311,31 @@ SCENES = [
                       "And the whole space has infinite volume, so there is no uniform way to pick a vector in it. "
                       "Keeping one vector of length 1 per direction removes this redundancy. This is remark 2 of the "
                       "notes.",
-        "sp_dim1": "Now four first computations. In dimension 1, there are only two directions, plus 1 and minus "
-                   "1, and the slice along minus 1 is a mirror image, which costs the same. So on the line, SW "
-                   "equals W.",
+        "sp_dim1": "Now four simple cases: dimension 1, single points, translations, and high dimension. In "
+                   "dimension 1, there are only two directions, plus 1 and minus 1, and the slice along minus 1 is a "
+                   "mirror image, which costs the same. So on the line, SW equals W.",
         "sp_dirac": "Two distributions, each putting all its mass at a single point: x for the first, y for the "
                     "second. Call z the arrow x minus y. Their slices are single points too, apart by the coordinate "
                     "of z along theta. So SW 2 squared is the average, over directions, of the square of that "
                     "coordinate.",
         "sp_avg": "What is this average? In the plane, take z of length 1 along the first axis: the coordinate is "
-                  "cos phi, and the average of cos squared over a full turn is one half. In d dimensions, the d "
+                  "cos phi, and the average of cos squared over a full turn is one half. In d dimensions, take z "
+                  "along the first axis: its coordinate along theta is the first coordinate of theta. The d "
                   "coordinates of a random direction play symmetric roles, and their squares add up to 1. So each "
                   "squared coordinate has average 1 over d.",
-        "sp_avg_rot": "By rotating, the same holds along any fixed arrow of length 1. And scaling the arrow scales "
-                      "the squares: for every vector z, the average of the squared coordinate of z along theta is "
-                      "the squared length of z divided by d. Remember this fact: it comes back again and again.",
+        "sp_avg_rot": "By rotating, the same holds along any fixed arrow of length 1. And scaling the arrow by a "
+                      "factor scales the squares by the square of that factor: for every vector z, the average of "
+                      "the squared coordinate of z along theta is the squared length of z divided by d. Remember "
+                      "this fact: it comes back again and again.",
         "sp_result": "So SW 2 between two single points is their distance divided by root d, while W 2 is their "
                      "distance.",
         "sp_shift": "The same holds when a whole cloud is translated by a vector z. Each slice is translated by the "
                     "coordinate of z. On the line, a shift keeps the order, so the sorted matching moves every point "
                     "by the same amount. So SW 2 is the length of z divided by root d.",
-        "sp_numbers": "In dimension 100, a translation of length 1 has W 2 equal to 1, as chapter 6 will show. But "
-                      "SW 2 is only 0.1. The reason: most random directions are nearly perpendicular to the shift. "
-                      "In dimension 2, only 13 percent of directions have a coordinate between minus 0.2 and 0.2 "
-                      "along it. In dimension 100, 95 percent do.",
+        "sp_numbers": "In dimension 100, a translation of length 1 has W 2 equal to 1, as part 2 will show. But SW 2 "
+                      "is only 0.1. The reason: most random directions are nearly perpendicular to the shift. In "
+                      "dimension 2, only 13 percent of directions give the shift a coordinate between minus 0.2 and "
+                      "0.2. In dimension 100, 95 percent do.",
         "sw_recap": "Recap of chapter 4. SW p averages the slice costs, W p to the power p, over uniform directions, "
                     "then takes the p-th root. Directions have length 1, because longer vectors only rescale. On the "
                     "cross, SW 2 squared is 1 minus the fraction 2 over pi, about 0.36, against 2 for W 2 squared. "
@@ -348,11 +361,11 @@ SCENES = [
                   "nu.",
         "me_mink": "Step 2, over directions. SW p is the p-th root of the average of the p-th power of the slice "
                    "distance: a kind of average size of the slice distance, over directions. For p equal to 2, it is "
-                   "the root mean square: the square root of the average of the squares. A larger function has a "
-                   "larger average size, so SW p from mu to nu is at most the average size of the sum of the two "
-                   "other slice distances. And Minkowski's inequality says that the average size of a sum is at most "
-                   "the sum of the average sizes. Together: SW p from mu to nu is at most SW p from mu to xi, plus "
-                   "SW p from xi to nu.",
+                   "the root mean square: the square root of the average of the squares. Seen as a function of the "
+                   "direction, a larger function has a larger average size, so SW p from mu to nu is at most the "
+                   "average size of the sum of the two other slice distances. And Minkowski's inequality says that "
+                   "the average size of a sum is at most the sum of the average sizes. Together: SW p from mu to nu "
+                   "is at most SW p from mu to xi, plus SW p from xi to nu.",
         "me_why2": "Why, for p equal to 2? List the values of a function at many directions: they are the "
                    "coordinates of one long arrow, and the root mean square is its length, up to a fixed factor. The "
                    "values of a sum of two functions form the sum of the two arrows. And the length of a sum of "
@@ -384,8 +397,8 @@ SCENES = [
         "se_inject": "A classical theorem: the Fourier transform determines the distribution. Two distributions "
                      "with the same Fourier transform at every frequency are equal. It works like a fingerprint.",
         "se_slice_id": "Now the key identity. The wave of the slice at frequency omega is cos of 2 pi omega s. Read "
-                       "at the coordinate s equal to theta comma x, it is the cosine of 2 pi times the product of "
-                       "omega with theta comma x. And that product is the dot product of the vector omega times "
+                       "at the coordinate s equal to theta comma x, it is the cosine of 2 pi times omega times that "
+                       "coordinate. And omega times the coordinate is the dot product of the vector omega times "
                        "theta with x. So it is the flat wave with frequency vector omega times theta, and the same "
                        "holds for the sine. By formula 1 of chapter 3, averaging over the slice is averaging over "
                        "mu. So the Fourier transform of the slice at omega equals the Fourier transform of mu at the "
@@ -405,15 +418,17 @@ SCENES = [
                    "the same. Both axes see exactly the same thing.",
         "cw_diag": "Along the direction of mu's diagonal, from (0, 0) to (1, 1), the slices differ: mu gives two "
                    "points, at 0 and at 1.41, while both points of nu land at 0.71.",
-        "cw_profile": "Sorting in each direction, every orange point is apart from its blue partner by the smaller "
-                      "of the absolute values of cos phi and sin phi. So the slice cost is the smaller of cos "
-                      "squared and sin squared, and it vanishes only on the axes. A short calculation gives its "
-                      "average, SW 2 squared: one half minus the fraction 1 over pi, about 0.18, while W 2 squared "
-                      "is 1, because each orange corner is at distance 1 from each blue corner.",
+        "cw_profile": "This pair is the cross, turned by 45 degrees, shrunk by root 2 and shifted, so every squared "
+                      "length is halved. Along the angle phi, the orange points land at 0 and at cos phi plus sin "
+                      "phi, the blue points at cos phi and at sin phi. Sorting and matching, both gaps equal the "
+                      "smaller of the absolute values of cos phi and sin phi, so the slice cost is the smaller of "
+                      "cos squared and sin squared: it vanishes only on the axes, where the two diagonals cast the "
+                      "same shadow. SW 2 squared is half of 0.36, about 0.18, which is one half minus the fraction 1 "
+                      "over pi, while W 2 squared is half of 2, which is 1.",
         "cw_lesson": "So a computation that used only the two axes would declare mu equal to nu. And for any fixed, "
                      "finite set of directions, a similar pair can be built, a fact we take from the notes. With "
                      "such a set, we only get a pseudo-distance: it can vanish between different distributions.",
-        "cw_random": "Chapter 7 will compute SW with random directions: finitely many too, but drawn after the two "
+        "cw_random": "Part 2 will compute SW with random directions: finitely many too, but drawn after the two "
                      "distributions are fixed, independently of them, and drawn again each time SW is computed. For "
                      "two different distributions in a bounded region, a classical result, beyond this course, shows "
                      "that the blind directions, where the slices agree, have probability zero. So random directions "
@@ -421,8 +436,8 @@ SCENES = [
                      "then be built to fool them.",
         "cw_recap": "Recap of chapter 5. SW p is a distance. Symmetry is immediate. The triangle inequality holds "
                     "slice by slice, then over directions by Minkowski's inequality. Separation holds because the "
-                    "slices reveal the Fourier transform on every line through the origin. But finitely many "
-                    "directions are not enough.",
+                    "slices reveal the Fourier transform on every line through the origin. But a fixed, finite set "
+                    "of directions is not enough.",
     }),
     ("S14_Recap1", {
         "r1_intro": "This ends part 1. Here is the story so far.",
@@ -468,33 +483,37 @@ SCENES = [
                      "coordinates is exactly the slice of mu, and the mass arriving is exactly the slice of nu. This "
                      "is part a of exercise 2 of the sheet.",
         "cp_bound": "Any plan gives an upper bound on the best cost. So, in every direction, the slice cost is at "
-                    "most the average, over the arrows, weighted by their mass, of the length of the projected "
-                    "arrow, to the power p. Here, with p equal to 2 and at 30 degrees, the sorted matching of the "
+                    "most the average, over the arrows, weighted by their mass, of the p-th power of the length of "
+                    "the projected arrow. Here, with p equal to 2 and at 30 degrees, the sorted matching of the "
                     "slices costs 8.24, and the projected arrows cost 8.27.",
     }),
     ("S17_Bound", {
-        "bd_avg": "Now average over directions, and exchange the two averages: for each arrow, first average its "
-                  "projected length over the directions, then average over the arrows.",
-        "bd_arrow": "For one arrow z, the average of its projected length, to the power p, is a fixed fraction of "
-                    "the length of z to the power p. The fraction does not depend on where z points, because all "
-                    "directions are treated alike. It only depends on d and p. The notes call it c(d, p).",
+        "bd_avg": "Now average over directions, and exchange the two averages: for each arrow, first average the "
+                  "p-th power of its projected length over the directions, then average over the arrows.",
+        "bd_arrow": "For one arrow z, the average of the p-th power of its projected length is a fixed fraction of "
+                    "the length of z to the power p. Scaling z by a factor multiplies both of them by that factor to "
+                    "the power p, so their ratio does not depend on the length of z. The fraction does not depend on "
+                    "where z points either, because all directions are treated alike. It only depends on d and p. "
+                    "The notes call it c(d, p).",
         "bd_c2": "For p equal to 2, we computed it in chapter 4: the average of the squared coordinate of z along "
                  "theta is the squared length of z divided by d. So c(d, 2) is 1 over d.",
         "bd_result": "Putting it together: SW p to the power p is at most c(d, p) times W p to the power p. For p "
                      "equal to 2, SW 2 is at most W 2 divided by root d.",
-        "bd_c_values": "Other values: in the plane, the fraction is 2 over pi for p equal to 1, and one half for p "
+        "bd_c_values": "Other values: in the plane, the fraction is 2 over pi for p equal to 1, the average of the "
+                       "absolute cosine, which is made of the same sine humps as in chapter 4; and one half for p "
                        "equal to 2. In dimension 10, for p equal to 2, it is 0.1. It is always at most 1, because a "
                        "projected arrow is never longer than the arrow. So SW p is never larger than W p.",
         "bd_check": "Check on the cross, in the plane: SW 2 squared is 0.36, at most one half of 2, which is 1. "
                     "True, with room to spare.",
         "bd_equal": "When is the bound an equality? Take a translation by z. The bound gives W 2 at least root d "
-                    "times SW 2, which is the length of z. And moving every point by z costs exactly the squared "
-                    "length of z. So moving every point by z is a best plan, W 2 equals the length of z, and the "
-                    "bound is an equality: SW 2 is W 2 divided by root d.",
+                    "times SW 2, and root d times SW 2 is exactly the length of z. And moving every point by z costs "
+                    "exactly the squared length of z. So moving every point by z is a best plan, W 2 equals the "
+                    "length of z, and the bound is an equality: SW 2 is W 2 divided by root d.",
     }),
     ("S18_Strict", {
-        "st_q": "Is the projected plan always the best one between the slices? This is part b of exercise 2. "
-                "The answer is no.",
+        "st_q": "Is the projected plan always the best one between the slices? This is part b of exercise 2. The "
+                "answer is no: earlier in this chapter, at 30 degrees, the projected arrows were already slightly "
+                "worse, 8.27 against 8.24. Here is a clearer case.",
         "st_pair": "Take the pair from chapter 2: orange points at (0, 0) and (1, 3), blue points at (1, 0) and "
                    "(0, 3). The best plan moves (0, 0) to (1, 0), and (1, 3) to (0, 3): two horizontal arrows of "
                    "length 1, at a cost of 1.",
@@ -511,13 +530,13 @@ SCENES = [
         "st_reverse": "What about the other way round: does a small SW force a small W? Remark 4 of the notes: only "
                       "in a bounded region, and only weakly. For distributions in a ball of radius R, that is, "
                       "within distance R of the origin, W p to the power p is at most a constant, depending on d, p "
-                      "and R, times a small power of SW p: the power one divided by the sum d plus 1.",
+                      "and R, times SW p raised to a small exponent: one divided by the sum d plus 1.",
         "st_reverse_meaning": "In dimension 10, that power is one eleventh. Then a sliced distance of one millionth "
                               "only guarantees that W p to the power p is at most about 0.28, times the constant. So "
-                              "the guarantee is much weaker: W may go to zero much more slowly than SW. The course "
-                              "book adds a consequence about sequences of distributions in a bounded region. Such a "
-                              "sequence approaches a limit in SW exactly when it approaches it in W. But the values "
-                              "are not proportional, and SW can be much smaller than W.",
+                              "the guarantee is much weaker: W may go to zero much more slowly than SW. From the two "
+                              "bounds, the course book draws a consequence for sequences of distributions in a "
+                              "bounded region. Such a sequence approaches a limit in SW exactly when it approaches "
+                              "it in W. But the values are not proportional, and SW can be much smaller than W.",
         "st_lesson": "So SW is not a cheap approximation of the value of W. It is a different distance, smaller by "
                      "at least a factor root d for p equal to 2, which agrees with W about which sequences converge.",
     }),
@@ -533,15 +552,17 @@ SCENES = [
                      "first Gaussian: t averages 0, so the cross term vanishes, and t squared averages 1. So W 2 "
                      "squared, on the line, is the squared difference of the means, plus the squared difference of "
                      "the standard deviations.",
-        "ga_sw": "So every slice costs sigma minus tau, squared, whatever the direction, and SW 2 is the absolute "
-                 "value of sigma minus tau, in every dimension.",
+        "ga_sw": "So every slice costs the square of sigma minus tau, whatever the direction, and SW 2 is the "
+                 "absolute value of sigma minus tau, in every dimension.",
         "ga_w": "The exact distance: scaling every point by tau over sigma turns the first Gaussian into the second. "
-                "Each coordinate moves by a gap whose square averages sigma minus tau, squared, so this plan costs d "
-                "times sigma minus tau, squared. And no plan costs less, because proposition 1 says that W 2 is at "
-                "least root d times SW 2. So W 2 is root d times the absolute value of sigma minus tau.",
+                "A coordinate x goes to tau over sigma times x, so it moves by x times the quantity tau over sigma "
+                "minus 1. On average, x squared is sigma squared, so the squared move averages the square of tau "
+                "minus sigma, and this plan costs d times that. And no plan costs less, because proposition 1 says "
+                "that W 2 is at least root d times SW 2. So W 2 is root d times the absolute value of sigma minus "
+                "tau.",
         "ga_num": "With sigma equal to 0.5 and tau equal to 1.5, SW 2 is 1 in every dimension, while W 2 is 1.73 in "
                   "dimension 3, and 10 in dimension 100. So the bound of proposition 1, SW 2 at most W 2 over root "
-                  "d, is an equality here.",
+                  "d, is an equality here: for example, 10 over root 100 is 1.",
         "ga_general": "For general Gaussians, with means u and v, the course book gives SW 2 squared: the squared "
                       "distance between u and v divided by d, plus the average, over directions, of the squared "
                       "difference between the standard deviations of the two slices.",
@@ -551,20 +572,22 @@ SCENES = [
         "ga_ex3_ab": "Part a: the mean of a slice is the coordinate of the mean, by formula 1. Part b: the slice of "
                      "the centred version is the centred slice, because shifting and then projecting gives the same "
                      "as projecting and then shifting.",
-        "ga_ex3_line": "Part c starts on the line. Shifting a distribution does not change the sorted order. So "
-                       "each gap between points of the same rank is the difference of the means, plus the gap "
-                       "between the centred versions. When we square and average, the cross term vanishes, "
-                       "because the centred gaps average to zero.",
+        "ga_ex3_line": "Part c starts on the line. Shifting a distribution does not change the sorted order. So each "
+                       "gap between points of the same rank is the difference of the means, plus the gap between the "
+                       "centred versions. When we square and average, the cross term vanishes: both centred versions "
+                       "have mean 0, so the centred gaps average to 0 minus 0.",
         "ga_ex3_c": "So on the line, W 2 squared is the squared difference of the means, plus W 2 squared between "
                     "the centred versions. Averaging over directions, the means contribute the average of the "
                     "squared coordinate, along theta, of the arrow from v to u. By the fact of chapter 4, that is "
-                    "the squared length of u minus v, divided by d.",
+                    "the squared distance between u and v, divided by d.",
         "ga_ex3_num": "So SW 2 squared is the squared distance between u and v, divided by d, plus SW 2 squared "
-                      "between the centred versions. A check with two clouds of three points in the plane: the mean "
-                      "term is 8, the centred part is 0.20, and the total is 8.20.",
-        "ga_ex3_lesson": "For the exact distance, the same split holds, by the same cross-term argument applied to "
-                         "every plan, but the mean term is not divided by d: here W 2 squared is 16.67, which is 16 "
-                         "plus 0.67. Slicing divides the effect of a shift by d.",
+                      "between the centred versions. A check with two clouds of three points in the plane, whose "
+                      "means are 4 apart: the mean term is 4 squared over 2, which is 8, the centred part is 0.20, "
+                      "and the total is 8.20.",
+        "ga_ex3_lesson": "For the exact distance, the same split holds. For any plan, the cost is the mean term plus "
+                         "the cost of the same plan between the centred versions, because the cross term averages to "
+                         "zero. So the cheapest plans correspond. But the mean term is not divided by d: here W 2 "
+                         "squared is 16.67, which is 16 plus 0.67. Slicing divides the effect of a shift by d.",
         "cp_recap": "Recap of chapter 6. Projecting a best plan gives a plan for every slice. So SW p to the power p "
                     "is at most c(d, p) times W p to the power p, and SW 2 is at most W 2 over root d. Equality "
                     "holds for translations and round Gaussians. The projected plan need not be the best. The two "
@@ -580,7 +603,7 @@ SCENES = [
                     "uniformly. Project: compute the slices of both clouds along each direction. Sort and average: "
                     "compute each slice cost by sorting, and average the K costs.",
         "mc_formula": "The estimate, written SW p with a hat, to the power p, is 1 over K times the sum, over the K "
-                      "directions, of W p between the two slices, to the power p.",
+                      "directions, of W p to the power p between the two slices.",
         "mc_cross": "On the cross, suppose that the three directions drawn are at 0, 30 and 60 degrees. The slice "
                     "costs are 1, 0.13 and 0.13. Their average is 0.42, against the exact value, 0.36. A handful of "
                     "directions gives a rough estimate. The end of this chapter measures how rough.",
@@ -592,14 +615,14 @@ SCENES = [
         "di_q": "How do we draw a direction uniformly on the sphere, in many dimensions? Proposition 2 of the notes: "
                 "draw d independent Gaussian numbers, with mean 0 and standard deviation 1, and divide the vector "
                 "they form by its length.",
-        "di_why": "Why does this work? On the line, the standard Gaussian density is proportional to e to the power "
-                  "minus one half of x squared. For d independent ones, the densities multiply and the exponents "
-                  "add: we get e to the power minus one half of the squared length. So the density depends only on "
-                  "the distance to the origin: its contour lines are circles, or spheres in higher dimension, and it "
-                  "favours no direction. After dividing by the length, the direction is uniform.",
-        "di_proof": "The proof in the notes writes the Gaussian average in polar coordinates: a radius, times a "
-                    "direction. The average splits into a radius part and a direction part, and the direction part "
-                    "is the uniform distribution on the sphere.",
+        "di_why": "Why does this work? On the line, the standard Gaussian density is proportional to e to the power: "
+                  "minus one half times x squared. For d independent ones, the densities multiply and the exponents "
+                  "add: we get e to the power: minus one half times the squared length. So the density depends only "
+                  "on the distance to the origin: its contour lines are circles, or spheres in higher dimension, and "
+                  "it favours no direction. After dividing by the length, the direction is uniform.",
+        "di_proof": "The notes prove it with polar coordinates, writing each point as a radius times a direction: "
+                    "the Gaussian average splits into a radius part and a direction part. We only need the idea "
+                    "above.",
         "di_cube": "A tempting mistake: draw a point uniformly in the square, or the cube, from minus 1 to 1 in "
                    "every coordinate, and divide it by its length. This is not uniform. The corners stick out, so "
                    "diagonal directions come up too often.",
@@ -607,7 +630,8 @@ SCENES = [
                        "is 0.16 with the square, against 0.11 for uniform directions. The histogram shows the excess "
                        "near 45 degrees.",
         "di_angles": "Another mistake: in three dimensions, drawing latitude and longitude uniformly piles "
-                     "directions up near the poles. Only in the plane is a uniform angle enough.",
+                     "directions up near the poles: the circles of latitude shrink near the poles, but each one gets "
+                     "the same share of the draws. Only in the plane is a uniform angle enough.",
     }),
     ("S22_Error", {
         "er_cost": "How long does the estimate take to compute? Projecting: K directions, n points, d "
@@ -632,13 +656,15 @@ SCENES = [
                    "the square root of its average square, over 4 thousand runs. It follows the predicted line, of "
                    "slope minus one half: dividing the error by 10 costs 100 times more directions. The rule "
                    "involves no dimension: only the spread of the slice costs.",
-        "er_slide": "A note for readers of the slides: slide 12 bounds the average error by the variance over K, "
-                    "without the square root. That is the bound on the average squared error. On the cross, the "
-                    "measured errors lie well above it: for example 0.0095, against 0.00009, with 1024 directions. "
-                    "The correct bound is the standard deviation divided by root K.",
+        "er_slide": "A note for readers of the slides: slide 12 bounds the error by the variance over K, but the "
+                    "typical error is the standard deviation over root K. The variance over K is the average squared "
+                    "error. On the cross, the measured errors lie well above it: with 1024 directions, about one "
+                    "hundredth, against about one ten-thousandth.",
         "er_root": "One more practical point: average the p-th powers over the directions, and take the root only at "
-                   "the end. Taking the root of each slice cost first, and then averaging, gives a smaller quantity: "
-                   "on the cross, it tends to 0.53, however many directions we use, instead of the true 0.60.",
+                   "the end. Taking the root of each slice cost first, and then averaging, gives a smaller quantity. "
+                   "The rule of averages that chapter 8 explains, applied to these roots, says that the square of "
+                   "their average is at most the average of their squares, that is, of the slice costs. On the "
+                   "cross, it tends to 0.53, however many directions we use, instead of the true 0.60.",
         "mc_recap": "Recap of chapter 7. Draw K directions as normalised Gaussian vectors, project, sort and "
                     "average. The computing time is about K d n plus K n log n operations. The estimate is unbiased, "
                     "and its typical error is the standard deviation of the slice costs divided by root K.",
@@ -658,30 +684,48 @@ SCENES = [
         "ra_sw": "In teal, the sliced distance, SW 2, with 500 random directions. The three curves lie on top of "
                  "each other, and fall to about 0.08 at a thousand points, in every dimension.",
         "ra_slopes": "Their slopes are about minus one half: in this experiment, SW 2 converges like 1 over root n. "
-                     "In dimension 50, the slope of W 2 is only minus 0.03, close to the minus 0.02 predicted by the "
-                     "rule of chapter 1.",
+                     "In dimension 50, the slope of W 2 is only minus 0.03, roughly the slope of the rule of chapter "
+                     "1, minus 1 over 50, that is minus 0.02, although that rule was stated for bounded regions.",
         "ra_why1": "Why does the dimension not appear? First: the slice of a sample is a sample of the slice. "
                    "Projecting n random points of mu gives n random points of the slice. Here, every slice of the "
                    "round Gaussian is the standard Gaussian on the line, with mean 0 and standard deviation 1, "
                    "whatever the dimension.",
         "ra_why2": "Second: on the line, samples are accurate. We prove it for p equal to 1, the simplest case, "
                    "where the cost is the gap itself. Recall the cumulative distribution function F of chapter 2: "
-                   "for each position s, the fraction of the mass to the left of s. Matching by rank pairs the two "
-                   "positions where the two functions reach the same fraction: a horizontal segment between the "
-                   "curves. W 1 averages the lengths of these segments, which is the area between the two curves. "
-                   "The same area can also be cut into vertical strips: it is the integral, over s, of the vertical "
-                   "gap between the two curves at s.",
+                   "for each position s, the fraction of the mass to the left of s. Draw it with the position across "
+                   "and the fraction up. Matching by rank pairs the two positions where the two functions reach the "
+                   "same fraction: a horizontal segment between the curves. W 1 averages the lengths of these "
+                   "segments over the fractions from 0 to 1. That range has width 1, so the average is the area "
+                   "between the two curves. The same area can also be cut into thin vertical strips: at each "
+                   "position s, a strip as tall as the vertical gap between the two curves.",
         "ra_why3": "For a sample of n points, the fraction to the left of s is the number of sample points left of "
-                   "s, divided by n: like n coin tosses, each landing left with probability F. One toss has variance "
-                   "F times the remaining fraction, 1 minus F. By the rule of chapter 7, the average of n tosses has "
-                   "that variance divided by n. So the typical vertical error is the square root of F times 1 minus "
-                   "F, over n. That is never more than 1 divided by twice root n. For 100 points, at most 0.05.",
-        "ra_why4": "For distributions in a ball of radius R centred at the origin, every slice lives in an interval "
-                   "of length 2 R. The average error is at most the typical error, so at every s it is at most 1 "
-                   "over twice root n. Integrating over that interval, and averaging over directions, the average "
-                   "error of SW 1 from samples is at most R over root n for each of the two samples, so at most 2 R "
-                   "over root n in total, by the triangle inequality. The dimension never appears. This is a theorem "
-                   "of the course book.",
+                   "s, divided by n: like n coin tosses, each counting 1 if the point lands left of s, with "
+                   "probability F, and 0 otherwise. One toss has mean F. Its squared distance to that mean is the "
+                   "square of 1 minus F with probability F, and F squared otherwise. On average, that is F times the "
+                   "quantity 1 minus F: the variance of one toss. By the rule of chapter 7, the average of n tosses "
+                   "has that variance divided by n. So the typical vertical error is the square root of F times the "
+                   "quantity 1 minus F, divided by root n. Since F times the quantity 1 minus F is at most one "
+                   "quarter, reached when F is one half, that is never more than 1 divided by twice root n. For 100 "
+                   "points, at most 0.05.",
+        "ra_why4": "Now compare one sample with its own true distribution, slice by slice. Their W 1 is the area "
+                   "between the true curve F and the sample's curve, written F n. Imagine drawing the sample again "
+                   "and again: the averages that follow are over these draws. At each s, the sample's fraction is "
+                   "right on average: the gap, with its sign, averages zero. But the area counts the size of the "
+                   "gap, always positive. The typical error we just found is the root mean square of that size: at "
+                   "most 1 over twice root n. The plain average of the size is smaller still. Expanding the square "
+                   "in the definition of a variance shows that a variance is the average of the square minus the "
+                   "square of the average. A variance is never negative, so the square of the average is at most the "
+                   "average of the square. So at every s, the size of the gap is on average at most 1 over twice "
+                   "root n.",
+        "ra_why5": "For distributions in a ball of radius R centred at the origin, every slice lives in an interval "
+                   "of length 2 R. Outside that interval, both curves are 0, or both are 1: the gap is 0. Inside, "
+                   "the area between the curves is, on average, at most the width, 2 R, times the largest average "
+                   "height, 1 over twice root n: that is R over root n. The same bound holds for every direction, so "
+                   "it holds for the average over directions: SW 1 between a sample and its true distribution is on "
+                   "average at most R over root n. Finally, a detour: SW 1 between the two samples is at most the "
+                   "way from sample 1 to mu, then mu to nu, then nu to sample 2. And SW 1 from mu to nu is at most "
+                   "the way from mu to sample 1, then to sample 2, then to nu. So the two values differ by at most 2 "
+                   "R over root n, on average. The dimension never appears. This is a theorem of the course book.",
         "ra_slide": "For SW p in general, slide 11 guarantees that the error shrinks like 1 over the 2p-th root of "
                     "n. For p equal to 1, that is 1 over root n, the rate just proved. For p equal to 2, it is the "
                     "fourth root: a worst case, over all distributions in a bounded region. For the Gaussians of our "
@@ -699,9 +743,10 @@ SCENES = [
                     "about 0.18 squared. In dimension 50, the signal is barely above the noise. A difference that "
                     "lives in a few directions is diluted by slicing.",
         "sg_budget": "The random directions add their own error. The course book combines both: for distributions in "
-                     "the ball of radius 1, the error of SW 1 is at most 1 over root K, plus 1 over root n for each "
-                     "sample. The two errors balance when K is about n: more directions than points buy little. "
-                     "Fewer directions give a rougher estimate, which is often good enough, as in our examples.",
+                     "the ball of radius 1, the error of SW 1 is on average at most 1 over root K, plus 1 over root "
+                     "n for each sample. The two errors balance when K is about n: more directions than points buy "
+                     "little. Fewer directions give a rougher estimate, which is often good enough, as in our "
+                     "examples.",
         "ra_recap": "Recap of chapter 8. From samples, the error of SW does not depend on the dimension: 1 over root "
                     "n for SW 1, at worst 1 over the 2p-th root of n for SW p, because the slice of a sample is a "
                     "sample of the slice, and on the line samples are accurate. W suffers from the curse of "
@@ -710,10 +755,10 @@ SCENES = [
     # ------------------------------------------------------------------ chapter 9: uses
     ("S25_Colour", {
         "uw_title": "Chapter 9: slicing at work.",
-        "uw_history": "Slicing started in image processing. In 2006 and 2007, Pitié and co-authors transferred the "
+        "uw_history": "Slicing started in image processing. From 2005 to 2007, Pitié and co-authors transferred the "
                       "colours of one photograph to another, by matching projections on lines. The sliced distance "
-                      "was introduced around 2011 by Rabin and co-authors, and studied by Bonnotte in his thesis, "
-                      "in 2013.",
+                      "was introduced around 2011 by Rabin and co-authors, and studied by Bonnotte in his thesis, in "
+                      "2013.",
         "uw_pixels": "An image is a cloud of colours. Each pixel has a red, a green and a blue value: a point of "
                      "the colour cube, in 3 dimensions. Our day picture has about 10 thousand pixels: a cloud of "
                      "10 thousand points.",
@@ -721,16 +766,18 @@ SCENES = [
                    "dusk cloud. For photographs with a million pixels, exact transport would cost about a billion "
                    "billion operations.",
         "uw_idt": "Iterative distribution transfer: pick three random directions at right angles, like the edges of "
-                  "a turned cube. Along each one, sort the pixels of both pictures, and give each day pixel the "
-                  "coordinate of the dusk pixel of the same rank. Then pick new directions, and repeat. Here both "
-                  "pictures have the same number of pixels; otherwise, ranks are compared as fractions.",
+                  "a turned cube, so that changing the colour along one does not disturb the other two. Along each "
+                  "one, sort the pixels of both pictures, and give each day pixel the coordinate of the dusk pixel "
+                  "of the same rank. Then pick new directions, and repeat. Here both pictures have the same number "
+                  "of pixels; otherwise, ranks are compared as fractions.",
         "uw_result": "After one round, the palette has changed. After 30 rounds, the colours of the day picture "
-                     "follow those of the dusk picture: the sliced distance between the two clouds of colours fell "
-                     "from 0.30 to below 0.001.",
-        "uw_prop": "Notice the purple specks at the top of the sky. Transport keeps proportions: every colour of the "
-                   "dusk picture is used as often as it appears there. The dusk picture is 43 percent dark purple, "
-                   "but the darkest pixels of the day picture, the green hills, make only 37 percent. So the extra "
-                   "purple goes to the next darkest pixels: the deep blue at the top of the sky.",
+                     "follow those of the dusk picture: SW 2 between the two clouds of colours fell from 0.29 to "
+                     "below 0.001.",
+        "uw_prop": "Notice the purple specks at the top of the sky. Transport keeps proportions: every colour of "
+                   "the dusk picture is used as often as it appears there. And, as the pictures show, dark colours "
+                   "went to dark colours. The dusk picture is 43 percent dark purple, but the darkest pixels of the day picture, "
+                   "the green hills, make only 37 percent. So the extra purple goes to the next darkest pixels: the "
+                   "deep blue at the top of the sky.",
         "uw_flow": "The same idea moves any cloud. At each step, draw a few random directions. Along each one, sort "
                    "both clouds, and move each point a little towards its partner of the same rank, along the "
                    "direction. In the course book, this is the sliced flow: each step moves the points the way that "
@@ -746,13 +793,14 @@ SCENES = [
         "gm_loss": "Back to generative models. The Monte Carlo estimate is a loss that a network can lower: "
                    "generate a batch, draw K directions, project the batch and the data, sort, and compare by "
                    "rank.",
-        "gm_grad": "Its gradient, which says how the loss changes when the parameters move, is simple. With the "
-                   "matching fixed, the loss is an average of squared gaps, and the derivative of a squared gap is "
-                   "twice the gap. So, to lower the loss, each generated point is pulled, along each direction, "
-                   "towards the data point of the same rank, in proportion to the gap. A small move does not change "
-                   "the sorted order, so this pull is the true gradient. The chain rule of derivatives passes it on "
-                   "to the parameters, through the way each generated point depends on them. New directions are "
-                   "drawn at every step.",
+        "gm_grad": "Its gradient tells how to move the parameters to lower the loss the fastest, and it is simple. "
+                   "With the matching fixed, the loss is an average of squared gaps. Shrinking a gap by a small "
+                   "amount h lowers its square by about twice the gap times h, because h squared is tiny. So, to "
+                   "lower the loss, each generated point is pulled, along each direction, towards the data point of "
+                   "the same rank, in proportion to the gap. A small move does not change the sorted order, so this "
+                   "pull is the true gradient. The computer then passes the pull on to the parameters, through the "
+                   "way each generated point depends on them: a standard step of neural network training, called "
+                   "back-propagation.",
         "gm_toy": "A toy: a generator that takes a random point of the plane, then stretches, turns and shifts it, "
                   "with 6 adjustable numbers. The data are 256 points of a tilted Gaussian blob. With 32 directions "
                   "per step, the sliced loss falls from 4.9 to about 0.02 in 200 steps, and the generated cloud "

@@ -3,6 +3,8 @@ Every number on screen comes from data/l5.json (data/compute.py), through l5lib.
 
 import math
 
+import itertools
+
 from l5lib import *
 
 C4_P = Plane(-0.5, 6.0, -0.5, 3.5, -6.6, -0.6, -2.2, 1.5)    # the 4 + 4 clouds, left half (scale 0.92)
@@ -13,8 +15,16 @@ def c4_clouds(P, r=0.1):
     return dots(P, C4_MU, SRC, r=r), dots(P, C4_NU, TGT, r=r)
 
 
-def c4_match(P, color=PLAN, sw=4):
-    return VGroup(*[link(P, C4_MU[i], C4_NU[int(C4_PERM[i])], color=color, sw=sw) for i in range(4)])
+def c4_match(P, color=PLAN, sw=4, angle=-0.7, shrink=0.13):
+    """The best matching of the 4 + 4 clouds. Slightly bent arrows: two straight ones would run through
+    other dots (x_2 lies on the segment from x_1 to y_1) and read as two arrows leaving one dot."""
+    out = VGroup()
+    for i in range(4):
+        s, e = P.p(*C4_MU[i]), P.p(*C4_NU[int(C4_PERM[i])])
+        d = (e - s) / np.linalg.norm(e - s)
+        out.add(CurvedArrow(s + d * shrink, e - d * shrink, angle=angle, color=color, stroke_width=sw,
+                            tip_length=0.18))
+    return out
 
 
 # ================================================================== S00
@@ -54,7 +64,7 @@ class S00_Intro(RScene):
         self.play(LaggedStart(*[FadeIn(d, scale=0.5) for d in mu], lag_ratio=0.15),
                   LaggedStart(*[FadeIn(d, scale=0.5) for d in nu], lag_ratio=0.15), run_time=1.2)
         self.hold(1.0)
-        self.play(LaggedStart(*[GrowArrow(a) for a in arrows], lag_ratio=0.2), run_time=1.4)
+        self.play(LaggedStart(*[Create(a) for a in arrows], lag_ratio=0.2), run_time=1.4)
         self.play(FadeIn(lab), run_time=0.6)
         self.sync()
 
@@ -152,7 +162,7 @@ class S01_Loss(RScene):
         f1n = T("y_σ(i): the blue partner of x_i", size=24, color=MUTED)
         fit(f1n, 6.0).next_to(f1, DOWN, buff=0.25)
         self.say("why_plan")
-        self.play(LaggedStart(*[GrowArrow(a) for a in arrows], lag_ratio=0.3), run_time=1.6)
+        self.play(LaggedStart(*[Create(a) for a in arrows], lag_ratio=0.3), run_time=1.6)
         upto(self, "why_plan", "a matching")
         self.caption("equal weights: a best plan is a matching", color=PLAN)
         upto(self, "why_plan", "Its cost")
@@ -374,7 +384,7 @@ class S02_Cost(RScene):
         fc = M(r"\text{error} \approx \frac{1}{n^{1/d}} = \frac{1}{\sqrt[d]{n}}", size=46)
         fc_n = T("n = number of samples from each distribution", size=24, color=MUTED)
         fc_s = T("Dudley, 1969 (slides)", size=22, color=MUTED)
-        fc_x = T("strictly: W₁ with d ≥ 3;  W_p needs d > 2p", size=22, color=MUTED)
+        fc_x = T("strictly: Dudley for W₁ with d ≥ 3;  later work: W_p with d > 2p", size=22, color=MUTED)
         fcol = VGroup(fc, fc_n, fc_s, fc_x).arrange(DOWN, buff=0.3).move_to([0, 0.0, 0])
         self.say("cost_curse")
         self.play(FadeOut(VGroup(tm, tn, sm, sn, lab, want)), run_time=0.6)
@@ -389,14 +399,20 @@ class S02_Cost(RScene):
         ax = log_axes(LP, range(0, 7, 2), range(-3, 1), xlabel="number of samples n", ylabel="error")
         curves = VGroup()
         labs = VGroup()
+        slopes = []
         for d_, col_ in ((1, MUTED), (2, C1), (10, BAD)):
             xs = np.logspace(0, 6, 60)
             ys = xs ** (-1.0 / d_)
             keep = ys >= 1e-3
             c = log_curve(LP, xs[keep], ys[keep], col_, sw=4)
             curves.add(c)
+            slopes.append(float(np.polyfit(np.log10(xs[keep]), np.log10(ys[keep]), 1)[0]))
             end = lp(LP, xs[keep][-1], ys[keep][-1])
             labs.add(outlined(T(f"d = {d_}", size=22, color=col_).next_to(end, UR if d_ < 10 else UP, buff=0.1)))
+        claim(self, "cost_meaning: drawn lines for d = 1, 2, 10 have slope -1/d, flatter as d grows",
+              [round(s_, 3) for s_ in slopes], np.allclose(slopes, [-1, -0.5, -0.1], atol=1e-6))
+        claim(self, "cost_meaning: halving the error in d = 10 takes 2^10 times more samples", 2 ** 10,
+              2 ** 10 == int(D["curse_factor"][1]))
         tab = VGroup(T("to halve the error:", size=26), T("multiply n by 2 to the power d", size=26),
                      T(f"d = 10:  × {int(D['curse_factor'][1])}", size=26, color=ACC),
                      T("d = 50:  × about 10¹⁵", size=26, color=ACC)).arrange(DOWN, buff=0.25, aligned_edge=LEFT)
@@ -436,6 +452,14 @@ class S02_Cost(RScene):
         lat = [(a, b, c) for a in (0.2, 0.5, 0.8) for b in (0.2, 0.5, 0.8) for c in (0.25, 0.75)][:16]
         p3 = VGroup(edges, *[Dot(o + a * ex + b * ey + c * ez, radius=0.06, color=SRC) for a, b, c in lat])
         p3l = T("cube: about 0.4 apart", size=24).next_to(p3, DOWN, buff=0.4)
+        seg_gap = 1 / 16                                   # 16 points across a segment of length 1
+        sq_gap = 1 / 4                                     # a 4 x 4 grid in the unit square
+        cube_gaps = [0.3, 0.3, 0.5]                        # the drawn 3 x 3 x 2 lattice (16 of its 18 points)
+        cube_gap = float(np.prod(cube_gaps) ** (1 / 3))
+        claim(self, "cost_why: spacings 1/16, 1/4 and about 0.4 are 16 to the power -1/d",
+              [seg_gap, sq_gap, round(cube_gap, 2)],
+              seg_gap == 16 ** -1 and sq_gap == 16 ** -0.5 and abs(cube_gap - 16 ** (-1 / 3)) < 0.05
+              and round(16 ** (-1 / 3), 1) == 0.4)
         rule = T("spacing ≈ 1 over the d-th root of n:  that much transport is unavoidable", size=26, color=ACC)
         rule.to_edge(DOWN, buff=1.0)
         rule2 = T("two samples of the same distribution: true distance 0, yet about one spacing apart",
@@ -505,10 +529,15 @@ class S03_Idea(RScene):
         self.sync()
 
         pm, pn = np.array(D["c4_proj_mu"]), np.array(D["c4_proj_nu"])
-        nl2 = NumberLine1(-0.5, 6.5, 0.6, 6.6, y=0.2, ticks=range(0, 7))
-        o2 = nl2.dots(pm, SRC)
-        b2 = nl2.dots(pn, TGT, side=-1)
-        m2 = nl2.match(np.sort(pm), np.sort(pn))
+        claim(self, "idea_step2: the two lists are the coordinates of the drawn points along 30 degrees",
+              np.round(pm, 2).tolist(), np.allclose(pm, C4_MU @ unit(DEG), atol=1e-5)
+              and np.allclose(pn, C4_NU @ unit(DEG), atol=1e-5))
+        claim(self, "idea_step2: sorting and matching the drawn lists costs the number shown",
+              round(slice_costs_sorted(pm, pn), 4), abs(slice_costs_sorted(pm, pn) - D["c4_slice_cost"]) < 1e-4)
+        nl2 = NumberLine1(-0.5, 6.5, 0.4, 6.8, y=0.2, ticks=range(0, 7), label_ticks=False)
+        o2 = nl2.dots(pm, SRC, off=0.5, r=0.08)
+        b2 = nl2.dots(pn, TGT, side=-1, off=0.5, r=0.08)
+        m2 = nl2.match(np.sort(pm), np.sort(pn), off=0.5)
         s2 = T("2 · sort and match", size=30, color=PLAN, weight=BOLD).move_to([3.4, 1.6, 0])
         cost1 = T(f"slice cost at {DEG}°: {num(D['c4_slice_cost'])}", size=26, color=SLICED).move_to([3.6, -1.2, 0])
         self.say("idea_step2")
@@ -543,7 +572,7 @@ class S03_Idea(RScene):
             cur = new
         self.play(FadeIn(avg), run_time=0.5)
         upto(self, "idea_step3", "One direction")
-        self.caption("one direction sees a shadow; many directions together see everything")
+        self.caption("one direction sees a shadow; all directions together see everything")
         self.sync()
 
         strip = cost_strip([(f"one direction: sort n = 256 numbers ≈ {int(D['ml_sort'])} steps", D["ml_sort"], SLICED),
@@ -602,7 +631,14 @@ class S04_Line(RScene):
         self.sync()
 
         sq = [(y - x) ** 2 for x, y in zip(LX, LY)]
-        sql = VGroup(*[outlined(T(num(s), size=22, color=PLAN)).next_to(a, RIGHT, buff=0.06) for s, a in zip(sq, m)])
+        claim(self, "line_cost: the drawn sorted matching costs (1 + 1 + 1 + 9)/4 = 3", float(np.mean(sq)),
+              list(LX) == sorted(LX) and list(LY) == sorted(LY) and np.mean(sq) == D["line_w2sq"] == 3)
+        sql = VGroup()
+        for s_, a in zip(sq, m):   # each squared gap beside its arrow, on the upper side, off the axis
+            d = a.get_end() - a.get_start()
+            nrm = np.array([-d[1], d[0], 0]) / np.linalg.norm(d)
+            nrm = nrm if nrm[1] > 0 else -nrm
+            sql.add(outlined(T(num(s_), size=22, color=PLAN)).move_to(a.get_center() + 0.32 * nrm))
         fw = M(r"W_2^2 = \tfrac{1 + 1 + 1 + 9}{4} = " + num(D["line_w2sq"]), size=40, color=ACC)
         fw.move_to([0, -0.6, 0])
         self.say("line_cost")
@@ -620,11 +656,16 @@ class S04_Line(RScene):
             r.move_to(BP.p(i + 0.5, 0), aligned_edge=DOWN)
             bars.add(r)
         bax = plot_axes(BP, yticks=[(3, "3"), (29, "29")], size=20)
+        allm = sorted(float(np.mean([(y - x) ** 2 for x, y in zip(LX, pm_)])) for pm_ in itertools.permutations(LY))
+        rev = float(np.mean([(y - x) ** 2 for x, y in zip(LX, sorted(LY, reverse=True))]))
+        claim(self, "line_check: the bars are the costs of all 24 matchings; sorted is the cheapest, reversed the dearest",
+              (len(allm), allm[0], allm[-1]), len(allm) == len(costs) == 24 and np.allclose(allm, costs)
+              and allm[0] == float(np.mean(sq)) == D["line_min"] and allm[-1] == rev == D["line_max"])
         bxl = T("the 24 matchings, sorted by cost", size=20, color=MUTED).next_to(BP.p(12, 0), DOWN, buff=0.15)
         byl = T("average cost", size=20, color=MUTED).next_to(BP.p(0, 30), UP, buff=0.1).align_to(BP.p(0, 30), LEFT)
-        g1 = outlined(T(f"sorted: {num(D['line_min'])}", size=22, color=GOOD)).next_to(bars[0], UP, buff=0.1)
-        g2 = outlined(T(f"reversed: {num(D['line_max'])}", size=22, color=BAD)).next_to(bars[-1], LEFT, buff=0.1)
-        g2.align_to(bars[-1], UP)
+        g1 = outlined(T(f"sorted: {num(D['line_min'])}", size=22, color=GOOD)).next_to(bars[0], UP, buff=0.55)
+        g1.align_to(bars[0], LEFT)
+        g2 = outlined(T(f"reversed: {num(D['line_max'])}", size=22, color=BAD)).next_to(bars[-1], UP, buff=0.1)
         self.say("line_check")
         self.play(FadeOut(ranks_o), FadeOut(ranks_b), FadeOut(qu), fw.animate.scale(0.75).move_to([5.0, 3.35, 0]),
                   run_time=0.6)
@@ -653,6 +694,11 @@ class S04_Line(RScene):
         bl2 = VGroup(*[T(num(v), size=24, color=TGT).next_to(d, DOWN, buff=0.12) for v, d in zip(xb, b2)])
         cr = nl2.match([0, 3], [4, 1], color=BAD)
         crt = T(f"sum: 16 + 4 = {D['unc_crossed']}", size=28, color=BAD).move_to([4.4, 1.2, 0])
+        crossed = (xa[0] - xb[1]) ** 2 + (xa[1] - xb[0]) ** 2
+        straight = (xa[0] - xb[0]) ** 2 + (xa[1] - xb[1]) ** 2
+        claim(self, "line_why: the drawn crossing costs 16 + 4, straight 1 + 1, the difference 2 x 3 x 3",
+              (crossed, straight), crossed == D["unc_crossed"] == 20 and straight == D["unc_straight"] == 2
+              and crossed - straight == 2 * (xa[1] - xa[0]) * (xb[1] - xb[0]) == D["unc_diff"])
         self.say("line_why")
         self.clear_all(keep=(head,))
         self.play(FadeOut(head), FadeIn(h2), run_time=0.5)
@@ -751,6 +797,13 @@ class S04_Line(RScene):
         badt = T(f"sorted by first coordinate: average {num(D['e2_sortfirst'])}", size=24, color=BAD)
         good = VGroup(link(P, A[0], B[0]), link(P, A[1], B[1]))
         goodt = T(f"straight matching: average {num(D['e2_w2sq'])}", size=24, color=PLAN)
+        by_x_a, by_x_b = A[np.argsort(A[:, 0])], B[np.argsort(B[:, 0])]
+        c_sorted = float(np.mean(np.sum((by_x_a - by_x_b) ** 2, axis=1)))
+        c_bad = float(np.mean([np.sum((A[0] - B[1]) ** 2), np.sum((A[1] - B[0]) ** 2)]))
+        c_good = float(np.mean([np.sum((A[0] - B[0]) ** 2), np.sum((A[1] - B[1]) ** 2)]))
+        claim(self, "line_2d: the red pairs are sorted by first coordinate (average 9), the green ones cost 1, the best",
+              (c_sorted, c_bad, c_good), c_sorted == c_bad == D["e2_sortfirst"] and c_good == D["e2_w2sq"]
+              and c_good < c_bad)
         txt = VGroup(badt, goodt).arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to([0.6, 2.3, 0])
         self.say("line_2d")
         self.clear_all(keep=(h3,))
@@ -772,11 +825,8 @@ class S04_Line(RScene):
                        for p, d in zip(A2, da2)])
         lb2 = VGroup(*[T(f"({int(p[0])}, {int(p[1])})".replace("-", "−"), size=22, color=TGT).next_to(d, UP if p[1] == 1 else DOWN, buff=0.12)
                        for p, d in zip(B2, db2)])
-        bad2 = VGroup(link(P2, A2[0], B2[1 - 0 - 1 + 1 - 1]), link(P2, A2[1], B2[0]))
+        # sorted by second coordinate: orange (0, 0) with blue (-3, 0); orange (-3, 1) with blue (0, 1)
         bad2 = VGroup(link(P2, A2[0], B2[1], color=BAD), link(P2, A2[1], B2[0], color=BAD))
-        bad2 = VGroup(link(P2, A2[0], B2[1 if False else 1], color=BAD))
-        # sorted by second coordinate: orange (0,0) [y=0] with blue (-3,0) [y=0]; orange (-3,1) with blue (0,1)
-        bad2 = VGroup(link(P2, A2[0], B2[1] * 0 + np.array([-3, 0]), color=BAD), link(P2, A2[1], np.array([0, 1]), color=BAD))
         turn = T("a quarter turn later", size=24, color=MUTED).move_to([2.6, 0.5, 0])
         bt2 = T("sorted by second coordinate: average 9", size=24, color=BAD).move_to([2.6, -2.9, 0])
         every = T("in the plane, sorting along an axis cannot give the best matching", size=26, color=ACC)
@@ -908,11 +958,14 @@ class S06_Slice(RScene):
         fs, ds = feet(P, S3X, TH_DEG, SRC)
         nl = NumberLine1(-3, 4, 0.8, 6.6, y=1.3, ticks=range(-3, 5))
         bars = nl.bars(D["s3_proj"], [1 / 3] * 3, SRC, scale=2.4)
+        claim(self, "sl_cloud: the bars sit at the dot products of the drawn points with theta = (3/5, 4/5)",
+              (S3X @ TH).round(3).tolist(), np.allclose(D["s3_proj"], S3X @ TH, atol=1e-6)
+              and np.allclose(S3X @ TH, [0, 2, 3]))
         bl = T("slice along θ = (⅗, ⅘)", size=24, color=SRC).next_to(nl.line, UP, buff=1.1)
         self.say("sl_cloud")
         self.play(FadeIn(head), FadeIn(ax), run_time=0.5)
         self.play(FadeIn(pts), FadeIn(thirds), run_time=0.7)
-        upto(self, "sl_cloud", "Along theta")
+        upto(self, "sl_cloud", "Along the same theta")
         self.play(Create(ln), Create(ds), FadeIn(fs), run_time=1.0)
         upto(self, "sl_cloud", "The slice of")
         self.play(FadeIn(nl.axis), FadeIn(bl), run_time=0.5)
@@ -926,6 +979,9 @@ class S06_Slice(RScene):
         fs2, ds2 = feet(P, S3X, d2, SRC)
         nl2 = NumberLine1(-3, 4, 0.8, 6.6, y=-1.8, ticks=range(-3, 5))
         p2 = D["s3_proj2"]
+        claim(self, "sl_weights: along the perpendicular direction two drawn points meet at 0, the third at -root 5",
+              (S3X @ unit(d2)).round(3).tolist(), np.allclose(p2, S3X @ unit(d2), atol=1e-5)
+              and np.allclose(sorted(S3X @ unit(d2)), [-np.sqrt(5), 0, 0], atol=1e-5))
         bars2 = VGroup(nl2.bars([0.0], [2 / 3], SRC, scale=2.4), nl2.bars([p2[2]], [1 / 3], SRC, scale=2.4))
         w23 = T("⅔", size=22, color=SRC).next_to(bars2[0], RIGHT, buff=0.08)
         w13 = T("⅓", size=22, color=SRC).next_to(bars2[1], RIGHT, buff=0.08)
@@ -980,12 +1036,15 @@ class S06_Slice(RScene):
         self.sync()
 
         mean = np.array(D["s3_mean"])
+        claim(self, "sl_mean_ex: the mean of the drawn cloud is (1, 4/3) and its coordinate 5/3 is the slice mean",
+              (mean.round(3).tolist(), round(float(mean @ TH), 4)), np.allclose(mean, S3X.mean(axis=0))
+              and abs(mean @ TH - 5 / 3) < 1e-6 and abs(np.mean(S3X @ TH) - 5 / 3) < 1e-6)
         mx = Cross(stroke_color=WHITE_PT, stroke_width=4, scale_factor=0.13).move_to(P.p(*mean))
         ml = T("mean (1, 4/3)", size=22, color=WHITE_PT).next_to(mx, LEFT, buff=0.15)
         fm, dm = feet(P, [mean], TH_DEG, WHITE_PT)
-        chk = VGroup(M(r"\langle \theta, (1, \tfrac43) \rangle = \tfrac35 + \tfrac45 \cdot \tfrac43 = \tfrac53", size=32),
-                     M(r"\tfrac{0 + 2 + 3}{3} = \tfrac53 \ \checkmark", size=32, color=GOOD))
-        chk.arrange(DOWN, buff=0.25, aligned_edge=LEFT).move_to([3.3, -2.4, 0])
+        chk = VGroup(M(r"\langle \theta, (1, \tfrac43) \rangle = \frac35 + \frac45 \cdot \frac43 = \frac53", size=32),
+                     M(r"\text{slice: } \frac{0 + 2 + 3}{3} = \frac53 \ \checkmark", size=32, color=GOOD))
+        chk.arrange(DOWN, buff=0.2, aligned_edge=LEFT).move_to([3.3, -2.6, 0])
         self.say("sl_mean_ex")
         self.play(FadeIn(mx), FadeIn(ml), run_time=0.6)
         upto(self, "sl_mean_ex", "Its coordinate")
@@ -1025,6 +1084,10 @@ class S07_Radon(RScene):
             return VGroup(ln, b, t)
 
         fv = M(r"\text{variance} = 4\cos^2\varphi + \sin^2\varphi", size=34).move_to([3.7, -1.8, 0])
+        cov = np.diag(np.array(D["g_sd_axes"]) ** 2)        # the drawn blob: spreads 2 and 1 along the axes
+        s45 = float(np.sqrt(unit(45) @ cov @ unit(45)))
+        claim(self, "sl_gauss_slice: the slice of the drawn blob at 45 degrees has spread 1.58", round(s45, 3),
+              abs(s45 - D["g_sd_45"]) < 1e-4 and num(s45) == "1.58")
         self.say("sl_gauss_slice")
         self.play(FadeOut(VGroup(b0, sdl, sdt, mt, bt)), run_time=0.5)
         cur = gslice(0)
@@ -1077,15 +1140,15 @@ class S07_Radon(RScene):
         self.play(FadeIn(rt[:2]), run_time=0.6)
         upto(self, "sl_radon", "It is the mathematics")
         self.play(Create(ring), FadeIn(body), FadeIn(organ), run_time=0.8)
-        self.play(Create(rays), FadeIn(rt[3:]), run_time=1.0)
+        self.play(Create(rays), FadeIn(rt[2:]), run_time=1.0)
         self.play(Rotate(rays, angle=PI / 2, about_point=ring.get_center()), run_time=2.0)
         self.sync()
 
-        claim = boxed(T("all the slices together determine the distribution  (proved in chapter 5)", size=28,
+        allsl = boxed(T("all the slices together determine the distribution  (proved in chapter 5)", size=28,
                         color=ACC), color=ACC)
-        claim.to_edge(DOWN, buff=0.5)
+        allsl.to_edge(DOWN, buff=0.5)
         self.say("sl_radon_claim")
-        self.play(FadeIn(claim, shift=0.1 * UP), run_time=0.7)
+        self.play(FadeIn(allsl, shift=0.1 * UP), run_time=0.7)
         self.sync()
 
         h2 = self.section("3.5", "Two rules")
