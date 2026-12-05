@@ -52,9 +52,9 @@ SCENES = [
                    "3, they are 5, 4 and 3.",
         "tp_plan": "A plan says how much goes along each route. It is a table P of the same shape: P i j is "
                    "the amount sent from warehouse i to shop j.",
-        "tp_rules": "A plan must obey two rules. Row i adds up to a i: each warehouse ships out all its goods. "
-                    "Column j adds up to b j: each shop receives exactly what it needs. And no amount is "
-                    "negative. The plans that obey these rules form a set, written U of a, b.",
+        "tp_rules": "A plan must obey three rules. Row i adds up to a i: each warehouse ships out all its "
+                    "goods. Column j adds up to b j: each shop receives exactly what it needs. And no amount "
+                    "is negative. The plans that obey these rules form a set, written U of a, b.",
         "tp_total": "The cost of a plan is the sum, over all nine routes, of the amount times the cost per "
                     "unit. We write it with angle brackets around C and P: multiply entry by entry, then add.",
         "tp_example": "Here is a plan. Warehouse 1 sends 0.3 to shop 1, and 0.2 to shop 3. Warehouse 2 sends "
@@ -101,9 +101,9 @@ SCENES = [
                    "over all admissible prices. This is the dual problem. Its unknowns are six prices, which "
                    "may be any numbers, even negative. And it has one rule per route: nine rules.",
         "pr_best": "Here is a better price list: loading prices 1, 3 and 0, and unloading prices 3, 4 and 1. "
-                   "Where they come from is shown in section 2.4; for now, just check them. The table shows "
-                   "every route price next to its cost. Each one is at most the cost, so these prices are "
-                   "admissible.",
+                   "Where they come from is shown later in this chapter, with complementary slackness; for "
+                   "now, just check them. The table shows every route price next to its cost. Each one is at "
+                   "most the cost, so these prices are admissible.",
         "pr_best_bill": "Their bill: 0.5 times 1, plus 0.3 times 3, plus 0.2 times 0, plus 0.4 times 3, plus "
                         "0.4 times 4, plus 0.2 times 1. That makes 4.4: exactly the cost of our plan. Is this "
                         "a coincidence?",
@@ -134,7 +134,8 @@ SCENES = [
                           "certificate. In the same way, no admissible bill can exceed 4.4: these prices are "
                           "the best ones.",
         "wd_check": "Checking this certificate takes seconds: nine inequalities for the prices, the row and "
-                    "column sums of the plan, and two totals. No other plan needs to be tried.",
+                    "column sums of the plan, that no amount is negative, and two totals. No other plan needs "
+                    "to be tried.",
         "wd_name": "This is called weak duality: the largest admissible bill is at most the smallest cost of a "
                    "plan.",
     }),
@@ -157,7 +158,8 @@ SCENES = [
                       "minus f i minus g j.",
         "sd_swap": "Now swap the order: maximise over prices outside, and minimise over plans inside. In the "
                    "original order, the prices choose second, knowing the plan. After the swap, the plan "
-                   "chooses second, knowing the prices. This can never raise the value.",
+                   "chooses second, knowing the prices. This can never raise the value: choosing second, "
+                   "knowing the other's choice, can only help.",
         "sd_game": "A small table shows why. The rows are plans, which want a small value. The columns are "
                    "prices, which want a large value. The first row holds 1 and 4, the second row holds 3 and "
                    "2. If the plan chooses first, the prices answer with the largest entry of its row, 4 or 3, "
@@ -254,8 +256,9 @@ SCENES = [
                     "is minus 4.",
         "ra_kinks_right": "Going right, warehouse 2 has less to ship. At t equal to 0.1, its route to shop 1 "
                           "runs empty. Beyond that, warehouse 1 takes over part of shop 2 from warehouse 2: it "
-                          "pays 8 more and saves 7, so 1 per unit. The slope there is plus 1. The solver "
-                          "confirms that these reroutes are the cheapest ones.",
+                          "pays 8 more and saves 7, so 1 per unit. The slope there is plus 1. Prices confirm "
+                          "both slopes: walking along the new routes gives f 1 minus f 2 equal to minus 4 on "
+                          "the left and plus 1 on the right, with no negative slack.",
         "ra_convex": "The optimal cost is the largest of the admissible bills. Each bill adds up the supplies "
                      "and demands, each times a fixed price, so it is a straight line in the supplies. The "
                      "largest of straight lines is a convex function: shaped like a bowl, with every chord "
@@ -372,9 +375,9 @@ SCENES = [
                       "With f equal to 1, 3 and 0, the column minima are 3, 4 and 1: exactly our best g.",
         "ct_def": "For distributions it is the same. The c-transform of f, written f with a superscript c, is "
                   "a function of the target point y: the smallest value of c of x y minus f of x, over all "
-                  "source points x. In the other direction, the bar marks the transform that goes back: the "
-                  "c-bar-transform of g is the smallest value of c of x y minus g of y, over all target points "
-                  "y. It gives the best loading prices for the unloading prices g.",
+                  "source points x. In the other direction, the transform that goes back is written with a "
+                  "superscript c-bar: the c-bar-transform of g is the smallest value of c of x y minus g of y, "
+                  "over all target points y. It gives the best loading prices for the unloading prices g.",
         "ct_envelope": "Here is a picture. Take a source made of five points, x 1 to x 5, with prices f 1 to f "
                        "5. For each point, draw the curve c of x i y minus f i, as a function of y. With the "
                        "distance as cost, each curve is a V. The c-transform is their lower envelope: the "
@@ -462,8 +465,9 @@ SCENES = [
                        "changes by at most the length of the move. So every c-transform is 1-Lipschitz.",
         "lip_theory": "This is the key to proving that best prices exist. The candidates can be taken as "
                       "c-transforms, which all share the Lipschitz constant of the cost. On a bounded space, "
-                      "after a shift, they are also bounded. A theorem of analysis says that such a family is "
-                      "compact, so the best bill is reached.",
+                      "after a shift, they are also bounded. A theorem of analysis says that from any sequence "
+                      "of such functions, one can extract a sub-sequence that converges. Take prices whose "
+                      "bills approach the best value: their limit reaches it.",
         "lip_recap": "Recap of chapter 4. The c-transform of f is the best answer to it: column minima, or a "
                      "lower envelope. One potential is enough: the semi-dual. A third transform brings nothing "
                      "new, and best prices can be chosen c-concave. Alternating best answers can stall. And "
@@ -509,7 +513,7 @@ SCENES = [
         "br_statement": "Brenier's theorem is about the squared distance, in any dimension, for distributions "
                         "with a finite average squared distance to the origin. If the source has a density, "
                         "then the optimal coupling is a map, it is unique, and it is the gradient of a convex "
-                        "function, phi. Maps and gradients are explained next.",
+                        "function, phi. Gradients are explained next.",
         "br_density": "Having a density means that the mass is spread out: no single point, line, or other set "
                       "of zero volume carries any mass.",
         "br_convex": "A reminder. A function is convex when its graph is shaped like a bowl: every chord lies "
@@ -555,11 +559,12 @@ SCENES = [
                       "y. Phi star of y is the largest height of this line above the graph of phi, negative if "
                       "the line stays below. Yes, y is now used as a slope: we will see that a point x is sent "
                       "to a slope of phi at x.",
-        "le_tangent": "The gap is largest where the graph runs parallel to the line: where the slope of phi "
-                      "equals y. Equivalently, the tangent line with slope y crosses the vertical axis at "
-                      "minus phi star of y.",
-        "le_example": "An example: phi of x equals half of x squared. The gap, x times y minus half of x "
-                      "squared, is largest at x equal to y. So phi star of y is half of y squared.",
+        "le_tangent": "For a convex phi, the gap is largest where the graph runs parallel to the line: where "
+                      "the slope of phi equals y. Equivalently, the tangent line with slope y crosses the "
+                      "vertical axis at minus phi star of y.",
+        "le_example": "An example on the whole line: phi of x equals half of x squared. The gap, x times y "
+                      "minus half of x squared, is largest at x equal to y. So phi star of y is half of y "
+                      "squared.",
         "le_running": "For the running example's phi, with x between 0 and 1, and a slope y between 0 and 1, "
                       "the gap is largest at the kink, x equal to one third. So phi star of y is y over 3: 0 "
                       "at y equal to 0, and one third at y equal to 1. That is exactly psi.",
@@ -589,10 +594,11 @@ SCENES = [
                      "allows a single destination: y equals the gradient of phi at x.",
         "bp_ae": "And kinks are rare. A theorem says that the kinks of a convex function fill zero volume. On "
                  "a segment of the line, for example, the slope never decreases and stays in a bounded range. "
-                 "So, for each size, only finitely many jumps of the slope exceed it, and all the kinks can be "
-                 "listed one by one. Cover the first by an interval of length epsilon, the second by one of "
-                 "length epsilon over 2, and so on: the total length is at most 2 epsilon, as small as we "
-                 "like. Since alpha has a density, the kinks carry no mass.",
+                 "So, for each size, only finitely many jumps of the slope exceed it, because all the jumps "
+                 "together add up to at most the range of the slope. All the kinks can therefore be listed one "
+                 "by one. Cover the first by an interval of length epsilon, the second by one of length "
+                 "epsilon over 2, and so on: the total length is at most 2 epsilon, as small as we like. Since "
+                 "alpha has a density, the kinks carry no mass.",
         "bp_map": "So all source points, except a set carrying no mass, have a single destination. We say: "
                   "almost every point. The coupling is the map T equal to the gradient of phi, with phi "
                   "convex. That is Brenier's theorem.",
@@ -604,9 +610,11 @@ SCENES = [
                       "one third is a single point, which carries no mass.",
         "bp_counter": "Without a density, the theorem fails. Send a single point mass at 0 onto half a mass at "
                       "minus 1 and half at 1. The mass must split: no map can do it. Here phi can be taken as "
-                      "the absolute value of x, with a kink at 0, and all the mass sits exactly on the kink.",
-        "bp_ml": "In machine learning, one can model phi by a neural network built to be convex in its input, "
-                 "called an input-convex network. Its gradient is then a candidate optimal map.",
+                      "the absolute value of x: at its kink, the slopes run from minus 1 to 1, so both targets "
+                      "are slopes at 0. All the mass sits exactly on the kink.",
+        "bp_ml": "In machine learning, one can model phi by a neural network, a function with many adjustable "
+                 "numbers, built to be convex in its input: an input-convex network. Its gradient is then a "
+                 "candidate optimal map.",
         "br_recap": "Recap of chapter 5. For the squared distance, only the average dot product matters. The "
                     "c-transform becomes the Legendre transform, so the potential phi is convex. The coupling "
                     "lives where y is a slope of phi at x. A density rules out the kinks, so the optimal "
@@ -693,9 +701,10 @@ SCENES = [
         "qu_free": "If the weights are free, the best ones are easy. For fixed points, the cheapest way to "
                    "send alpha onto them is to send each bit of mass to its nearest point: any other choice "
                    "moves mass farther. So the weights are the masses of the Voronoi cells. In the language of "
-                   "chapter 6, all prices are equal.",
-        "qu_mean": "And for a fixed cell, the best point is its centre of mass, the average position: the "
-                   "average squared distance to a point is smallest at the mean.",
+                   "Laguerre cells, all prices are equal.",
+        "qu_mean": "And for a fixed cell, the best point is its centre of mass, the average position. Recall "
+                   "from the two bells: the average squared distance to a point p is the squared distance from "
+                   "the mean to p, plus the standard deviation squared. So it is smallest at the mean.",
         "qu_lloyd": "Lloyd's algorithm alternates the two: compute the Voronoi cells, then move each point to "
                     "the centre of its cell. On a cloud of samples, this is the k-means algorithm.",
         "qu_example": "Take uniform mass on the interval from 0 to 1, and two points starting at 0.1 and 0.3. "
@@ -795,13 +804,14 @@ SCENES = [
         "gm_goal": "Training means choosing theta so that alpha theta is close to beta. This needs a way to "
                    "measure how far apart two distributions are, which can be computed from samples of both.",
         "gm_kl": "The classic choice in statistics is maximum likelihood: choose theta to make the data as "
-                 "probable as possible. This amounts to minimising a divergence called Kullback-Leibler: the "
-                 "average, under the data, of the logarithm of the data density divided by the model density. "
-                 "It needs the density of the model at each data point. But a generator that turns a few "
-                 "random numbers into a large image produces outputs on a thin surface, with no density at all.",
+                 "probable as possible, by maximising the average logarithm of the model's density at the data "
+                 "points. This amounts to minimising a measure of mismatch between the data and the model, "
+                 "called the Kullback-Leibler divergence. Either way, it needs the density of the model at "
+                 "each data point. But a generator that turns a few random numbers into a large image produces "
+                 "outputs on a thin surface, with no density at all.",
         "gm_js": "The original GAN trains the generator against a second network, which tries to tell "
-                 "generated samples from real ones. This adversarial game amounts to minimising another "
-                 "divergence, called Jensen-Shannon.",
+                 "generated samples from real ones. When that second network plays perfectly, this adversarial "
+                 "game amounts to minimising another divergence, called Jensen-Shannon.",
         "gm_js_def": "Here is its definition. Let m be the average of the two densities, p and q. Average the "
                      "logarithm of the ratio p divided by m, weighted by p, and do the same for q. "
                      "Jensen-Shannon is half of the sum. Since a density is at most twice the average, each "
@@ -844,8 +854,8 @@ SCENES = [
                         "the later drops are smaller: W one goes on to 0.76, 0.40 and 0.16, and keeps falling "
                         "with more steps.",
         "wg_clip": "In a real GAN, the hard part is to keep the critic 1-Lipschitz. The original method clips "
-                   "every weight of the critic network to a small interval. The course book calls this a "
-                   "proxy: the resulting slope bound depends on the architecture, and it is not 1.",
+                   "every parameter of the critic network, every weight, to a small interval. The course book "
+                   "calls this a proxy: the resulting slope bound depends on the architecture, and it is not 1.",
         "wg_gp": "A later method adds a gradient penalty to the critic's objective. The length of the critic's "
                  "gradient is its steepest slope. The penalty is lambda, a weight chosen by the user, times "
                  "the square of the gap between this steepest slope and 1, at random points between data and "
@@ -861,8 +871,9 @@ SCENES = [
                      "zero. Potentials forbid routes.",
         "sum_ctrans": "The c-transform is the best answer to a price list. One potential is enough, and it is "
                       "as regular as the cost.",
-        "sum_brenier": "For the squared distance, the c-transform is the Legendre transform, and the optimal "
-                       "map is the gradient of a convex function: Brenier's theorem.",
+        "sum_brenier": "For the squared distance, the c-transform becomes the Legendre transform after a "
+                       "change of prices, and the optimal map is the gradient of a convex function: Brenier's "
+                       "theorem.",
         "sum_semi": "With finitely many target points, the dual is a concave function of one price per point, "
                     "maximised by balancing Laguerre cells.",
         "sum_w1": "With the distance as cost, the dual runs over 1-Lipschitz functions. W one sees distances "

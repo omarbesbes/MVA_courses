@@ -66,6 +66,15 @@ class R2(RScene):
             return
         self.at(i / max(len(txt), 1), lead)
 
+    def tcue(self, phrase):
+        """The (estimated) time at which the voice reaches a phrase of the current beat."""
+        txt = NARRATION.get(self._key, "")
+        i = txt.find(phrase)
+        if i < 0:
+            print(f"[cue] {type(self).__name__} {self._key}: '{phrase}' not in the narration", flush=True)
+            return self.renderer.time
+        return self._t0 + self._len * i / max(len(txt), 1)
+
     def snap(self):
         out = os.environ.get("L4_SNAP_DIR")
         if not out or getattr(self, "_key", None) is None:
@@ -189,7 +198,7 @@ class MassBars:
 def tangent_bowl(P, pts=(-1.0, -0.5, 0.0, 0.5, 1.0), half=0.55):
     """An upside-down bowl drawn as the minimum of straight lines (tangents of -x^2): (lines, envelope)."""
     lines = VGroup(*[Line(P.p(a - half, a * a - 2 * a * (a - half)), P.p(a + half, a * a - 2 * a * (a + half)),
-                          color=COST, stroke_width=2) for a in pts])
+                          color=MUTED, stroke_width=2, stroke_opacity=0.6) for a in pts])
     xs = np.linspace(P.x0, P.x1, 121)
     env = np.min([a * a - 2 * a * xs for a in pts], axis=0)
     curve = VMobject(color=ACC, stroke_width=5).set_points_as_corners(P.ps(xs, env))
@@ -232,6 +241,7 @@ class S21_Gradient(R2):
         lab_h = laguerre_labels([0, 0, h, 0, 0])
         strip = mask_image(lab_h != lab0, sq.side, ACC, 0.95).move_to(sq.c)
         mh = outlined(T("min − h", size=22, color=ACC)).move_to(sq.p(0.5, 0.42))
+        ljl = outlined(M("L_j", size=34, color=ACC)).move_to(sq.p(0.67, 0.5))
         lines = [T("raise v_j by a small amount h:", size=26, color=ACC),
                  T("in L_j, the minimum drops by h", size=26),
                  T("near the walls: a strip of width ≈ h", size=26),
@@ -246,7 +256,7 @@ class S21_Gradient(R2):
         self.play(FadeIn(sq.frame()), FadeIn(img0), FadeIn(dots), FadeIn(jl), run_time=0.8)
         self.play(FadeIn(why[0]), run_time=0.5)
         self.cue("In the cell of depot j")
-        self.play(FadeIn(hl), FadeIn(why[1]), FadeIn(mh), run_time=0.6)
+        self.play(FadeIn(hl), FadeIn(why[1]), FadeIn(mh), FadeIn(ljl), run_time=0.6)
         self.cue("except for points near")
         self.play(FadeIn(strip), FadeIn(why[2]), run_time=0.6)
         self.cue("where the change is at most")
@@ -338,7 +348,8 @@ class S21_Gradient(R2):
                        T("wants 2/3", size=24, color=TGT).next_to(P.p(1, y0), DOWN, buff=0.75))
         m_bad = VGroup(T("mass 1/2", size=24, color=BAD).move_to(P.p(0.25, y0) + H / 2 * UP),
                        T("mass 1/2", size=24, color=BAD).move_to(P.p(0.75, y0) + H / 2 * UP))
-        m_ok = VGroup(T("mass 1/3", size=24, color=PLAN).move_to(P.p(1 / 6, y0) + H / 2 * UP),
+        m_ok = VGroup(VGroup(T("mass", size=22, color=PLAN), T("1/3", size=22, color=PLAN)).arrange(DOWN, buff=0.08)
+                      .move_to(P.p(1 / 6, y0) + H / 2 * UP),
                       T("mass 2/3", size=24, color=PLAN).move_to(P.p(2 / 3, y0) + H / 2 * UP))
         r0 = T("start: prices v = (0, 0), wall at 1/2", size=24, color=MUTED).move_to([3.5, 3.05, 0])
         r1 = M(r"x^* = \tfrac12\,(1 + v_1 - v_2)", size=36).move_to([3.5, 2.4, 0])
@@ -464,7 +475,7 @@ class S21_Gradient(R2):
                       T("mismatch = share − attracted mass", size=22, color=MUTED)).arrange(DOWN, buff=0.14)
         rule.move_to([3.55, 2.85, 0])
         self.say("gr_2d_run")
-        self.play(FadeOut(hlc), FadeIn(qax), FadeIn(rule), FadeIn(ecv), run_time=0.6)
+        self.play(FadeOut(hlc), FadeIn(rule), run_time=0.6)
         seq = KEEP[1:]
         stepdur = max((self.remaining() - 0.8) / len(seq), 0.6)
         cur = img
@@ -473,7 +484,7 @@ class S21_Gradient(R2):
             new = cell_image(CELLS[f"lab{k}"], sq.side).move_to(sq.c)
             ncnt = T(f"step {k}", size=26, color=ACC).move_to(cnt)
             self.play(FadeIn(new), Transform(bars, MB.bars(masses[k])), Transform(bnum, MB.nums(masses[k])),
-                      Transform(cnt, ncnt), kt.animate.set_value(k), run_time=min(0.6, stepdur * 0.8))
+                      Transform(cnt, ncnt), run_time=min(0.6, stepdur * 0.8))
             self.remove(cur)
             cur = new
             self.wait(max(stepdur - (self.renderer.time - t0), 0.02))
@@ -489,10 +500,12 @@ class S21_Gradient(R2):
         ok = T("all errors < 0.0001", size=22, color=PLAN).move_to([3.55, -0.72, 0])
         self.say("gr_2d_end")
         self.play(FadeOut(rule), Transform(bars, MB.bars(masses[80])), Transform(bnum, MB.nums(masses[80])),
-                  Transform(cnt, T("step 80", size=26, color=ACC).move_to(cnt)), kt.animate.set_value(80),
-                  run_time=1.0)
+                  Transform(cnt, T("step 80", size=26, color=ACC).move_to(cnt)), run_time=1.0)
         self.play(FadeOut(leg), FadeIn(ok), run_time=0.4)
+        self.hold(0.8)
         self.cue("E has climbed")
+        self.add(ecv)
+        self.play(FadeIn(qax), kt.animate.set_value(80), run_time=1.2)
         self.play(FadeIn(e0l), FadeIn(e1l), run_time=0.6)
         self.cue("which is also")
         self.play(FadeIn(bill[0]), run_time=0.6)
@@ -503,40 +516,53 @@ class S21_Gradient(R2):
         # stochastic ascent
         lab40 = CELLS["lab40"]
         flash = [mask_image(lab40 == j, sq.side, ACC, 0.45).move_to(sq.c) for j in range(5)]
-        st = [T("draw one random point x, find its cell j", size=24),
-              M(r"v \;\leftarrow\; v + \tau\,\big(b - e_j\big)", size=42),
-              T("every price: + τ × its share", size=24, color=TGT),
-              T("the chosen depot: − τ", size=24, color=SRC),
-              T("e_j = (0, …, 1, …, 0): a 1 at place j", size=22, color=MUTED),
-              T("the steps τ shrink over time", size=24)]
-        sto = VGroup(*st).arrange(DOWN, buff=0.32, aligned_edge=LEFT).move_to([3.5, 0.2, 0])
-        sto[1].shift(0.3 * RIGHT)
         sgd = tag("stochastic gradient ascent", ACC, size=22).move_to([3.5, 2.6, 0])
+        st0 = T("draw one random point x, find its cell j", size=24).move_to([3.5, 2.0, 0])
+        bx_ = [1.55 + 0.95 * k for k in range(5)]
+        yb_, sc_ = 0.55, 1.5
+        ups = VGroup(*[Rectangle(width=0.3, height=sc_ * LB[k], stroke_width=0, fill_color=TGT, fill_opacity=0.85)
+                       .move_to([bx_[k], yb_, 0], aligned_edge=DOWN) for k in range(5)])
+        ubase = VGroup(Line([bx_[0] - 0.5, yb_, 0], [bx_[4] + 0.6, yb_, 0], color=DIM, stroke_width=2),
+                       *[T(str(k + 1), size=22, color=TGT, weight=BOLD).move_to([bx_[k], yb_ - 0.25, 0]) for k in range(5)])
+        upl = T("every price: + τ · b_j", size=22, color=TGT).move_to([3.5, 1.45, 0])
+
+        def down_bar(j):
+            return Rectangle(width=0.18, height=sc_, stroke_width=0, fill_color=SRC, fill_opacity=0.9).move_to(
+                [bx_[j] + 0.25, yb_, 0], aligned_edge=UP)
+        dnl = T("the chosen depot: − τ", size=22, color=SRC).move_to([3.5, -1.25, 0])
+        upd = M(r"v \;\leftarrow\; v + \tau\,\big(b - e_j\big)", size=36).move_to([3.5, -1.9, 0])
+        ejl = T("e_j: 1 at place j, 0 elsewhere", size=22, color=MUTED).move_to([3.5, -2.45, 0])
+        shr = T("the steps τ shrink over time", size=24).move_to([3.5, -3.05, 0])
+        sto = VGroup(st0, ups, ubase, upl, dnl, upd, ejl, shr)
         rng = np.random.default_rng(5)
         draws = rng.uniform(0.05, 0.95, size=(7, 2))
+        cell_of = lambda xy: int(lab40[int(xy[1] * 300), int(xy[0] * 300)])
         self.say("gr_stoch")
         self.play(FadeOut(VGroup(base, bars, wanted, bnum, qax, ecv, e0l, e1l, bill, ok, cnt)), run_time=0.6)
         self.play(FadeIn(sgd), run_time=0.4)
         self.cue("Draw one random point")
-        self.play(FadeIn(sto[0]), run_time=0.5)
-        for n_, xy in enumerate(draws[:3]):
-            j = int(lab40[int(xy[1] * 300), int(xy[0] * 300)])
+        self.play(FadeIn(st0), run_time=0.5)
+        for xy in draws[:3]:
+            j = cell_of(xy)
             d = Dot(sq.p(*xy), radius=0.09, color=SRC)
             self.play(FadeIn(d, scale=2), FadeIn(flash[j]), run_time=0.35)
             self.play(FadeOut(d), FadeOut(flash[j]), run_time=0.35)
+        j = cell_of(draws[2])
+        dn = down_bar(j)
         self.cue("Raise every price")
-        self.play(FadeIn(sto[1]), FadeIn(sto[2]), run_time=0.6)
+        self.play(FadeIn(ubase), GrowFromEdge(ups, DOWN), FadeIn(upl), run_time=0.7)
         self.cue("and lower the price")
-        self.play(FadeIn(sto[3]), FadeIn(sto[4]), run_time=0.6)
+        self.play(GrowFromEdge(dn, UP), FadeIn(dnl), FadeIn(flash[j]), run_time=0.6)
+        self.play(FadeIn(upd), FadeIn(ejl), FadeOut(flash[j]), run_time=0.6)
         for xy in draws[3:]:
             if self.remaining() < 2.4:
                 break
-            j = int(lab40[int(xy[1] * 300), int(xy[0] * 300)])
+            j = cell_of(xy)
             d = Dot(sq.p(*xy), radius=0.09, color=SRC)
-            self.play(FadeIn(d, scale=2), FadeIn(flash[j]), run_time=0.3)
+            self.play(FadeIn(d, scale=2), FadeIn(flash[j]), Transform(dn, down_bar(j)), run_time=0.3)
             self.play(FadeOut(d), FadeOut(flash[j]), run_time=0.3)
         self.cue("The steps shrink")
-        self.play(FadeIn(sto[5]), run_time=0.5)
+        self.play(FadeIn(shr), run_time=0.5)
         self.sync()
 
         av = T("on average over the random point x:", size=24).move_to([3.5, 2.35, 0])
@@ -553,7 +579,7 @@ class S21_Gradient(R2):
             tab.add(VGroup(ra, rb))
         hline = Line([1.4, -0.2, 0], [5.6, -0.2, 0], color=DIM, stroke_width=2)
         self.say("gr_stoch2")
-        self.play(FadeOut(VGroup(sto, sgd)), run_time=0.4)
+        self.play(FadeOut(VGroup(sto, sgd, dn)), run_time=0.4)
         self.play(FadeIn(av), FadeIn(unb), run_time=0.8)
         self.cue("it is a noisy")
         self.play(FadeIn(ub), run_time=0.5)
@@ -672,7 +698,7 @@ class S22_Quantization(R2):
               T("sends each bit of mass to its nearest point", size=24),
               T("(any other choice moves mass farther)", size=22, color=MUTED),
               T("Voronoi cells: best weights = their masses", size=24, color=ACC),
-              T("chapter 6 with all prices equal", size=24, color=TGT)]
+              T("Laguerre cells with all prices equal", size=24, color=TGT)]
         free = VGroup(*fw).arrange(DOWN, buff=0.26, aligned_edge=LEFT).move_to([3.55, 0.5, 0])
         p613 = tag("course book, Proposition 6.13", ACC, size=22).next_to(free, DOWN, buff=0.4)
         self.say("qu_free")
@@ -698,13 +724,17 @@ class S22_Quantization(R2):
         mv = Arrow(sq.p(*Ys[0][j]), sq.p(*cx), buff=0.12, color=ACC, stroke_width=4, tip_length=0.18)
         mm = VGroup(T("for a fixed cell, the best point is", size=24),
                     T("its centre of mass: the average position", size=24, color=ACC),
-                    M(r"\text{average of } |x - y|^2 \text{ is smallest at } y = \text{mean}", size=32))
-        mm.arrange(DOWN, buff=0.25, aligned_edge=LEFT).move_to([3.4, 0.2, 0])
+                    T("recall from the two bells:", size=24, color=MUTED),
+                    M(r"\text{average of } |x - p|^2 = |\text{mean} - p|^2 + \sigma^2", size=34),
+                    T("so it is smallest at p = the mean", size=24, color=ACC))
+        mm.arrange(DOWN, buff=0.25, aligned_edge=LEFT).move_to([3.4, 0.0, 0])
         self.say("qu_mean")
         self.play(FadeOut(free), FadeOut(p613), FadeIn(hl), run_time=0.6)
         self.play(FadeIn(mm[0]), FadeIn(mm[1]), FadeIn(cross), FadeIn(cxl), GrowArrow(mv), run_time=0.8)
-        self.cue("the average squared")
-        self.play(FadeIn(mm[2]), run_time=0.6)
+        self.cue("Recall from the two bells")
+        self.play(FadeIn(mm[2]), FadeIn(mm[3]), run_time=0.6)
+        self.cue("So it is smallest")
+        self.play(FadeIn(mm[4]), run_time=0.5)
         self.sync()
 
         # Lloyd's algorithm
@@ -806,7 +836,7 @@ class S22_Quantization(R2):
                            for y in Y])
             word = "" if split == "v" else ": worse"
             lab = T(f"average squared distance {f2(val, 3)}{word}", size=24, color=col).next_to(out, DOWN, buff=0.25)
-            fxl = T("fixed point", size=22, color=ACC).next_to(out, UP, buff=0.15)
+            fxl = T("fixed point: each point at its cell's centre", size=22, color=ACC).next_to(out, UP, buff=0.15)
             return VGroup(c0, c1, wall, out, pts), lab, fxl
         g1, l1, fx1 = rect_pic(-3.35, D["rect_good_Y"], "v", D["rect_good"], INK)
         g2, l2, fx2 = rect_pic(3.35, D["rect_bad_Y"], "h", D["rect_bad"], COST)
@@ -814,7 +844,6 @@ class S22_Quantization(R2):
                                                                          [0.18, 0.18, 0]])
         tick.next_to(l1, RIGHT, buff=0.2)
         rt = T("a 2 × 1 rectangle, uniform mass, two points", size=26).move_to([0, 2.15, 0])
-        fx = tag("both are fixed points: each point is the centre of its cell", ACC, size=22).move_to([0, -3.1, 0])
         self.say("qu_trap")
         self.play(FadeOut(VGroup(block, cc, axis, alab, hdr, hl_, *rows, lim)), run_time=0.6)
         self.play(FadeIn(rt), run_time=0.5)
@@ -825,7 +854,7 @@ class S22_Quantization(R2):
         self.play(FadeIn(g2), run_time=0.7)
         self.play(FadeIn(l2), run_time=0.4)
         self.cue("Yet both")
-        self.play(FadeIn(fx, shift=0.1 * UP), FadeIn(fx1), FadeIn(fx2), Indicate(g1[4], color=ACC),
+        self.play(FadeIn(fx1), FadeIn(fx2), Indicate(g1[4], color=ACC),
                   Indicate(g2[4], color=ACC), run_time=0.8)
         self.sync()
 
@@ -850,7 +879,7 @@ class S22_Quantization(R2):
                 size=36).move_to([0, -2.05, 0])
         cod = tag("the curse of dimensionality", BAD, size=24).move_to([0, -3.1, 0])
         self.say("qu_rate")
-        self.play(FadeOut(VGroup(g1, g2, l1, l2, rt, fx, fx1, fx2, tick)), run_time=0.6)
+        self.play(FadeOut(VGroup(g1, g2, l1, l2, rt, fx1, fx2, tick)), run_time=0.6)
         self.play(FadeIn(cod), run_time=0.5)
         self.cue("In dimension d")
         self.play(FadeIn(mt), FadeIn(row1), FadeIn(grid), run_time=0.8)
@@ -1083,7 +1112,8 @@ class S23_KR(R2):
         cost_c = T("cost c(x, y) = |x − y|", size=26, color=COST)
         rp = [T("the same ordered plan:", size=26),
               M(r"\big[0, \tfrac13\big] \to 0, \qquad \big[\tfrac13, 1\big] \to 1", size=36, color=PLAN),
-              M(r"\int_0^{1/3} x\, dx + \int_{1/3}^{1} (1 - x)\, dx = \frac{5}{18}", size=38, color=PLAN),
+              M(r"\int_0^{1/3} x\, dx + \int_{1/3}^{1} (1 - x)\, dx", size=36, color=PLAN),
+              M(r"= \tfrac{1}{18} + \tfrac{4}{18} = \tfrac{5}{18}", size=40, color=PLAN),
               T("optimal too? A price will tell.", size=26, color=ACC)]
         run = VGroup(cost_c, *rp).arrange(DOWN, buff=0.36, aligned_edge=LEFT).move_to([3.5, 0.5, 0])
         self.say("kr_running")
@@ -1093,21 +1123,23 @@ class S23_KR(R2):
         self.cue("The same ordered plan")
         self.play(FadeIn(rp[0]), FadeIn(rp[1]), Create(split), LaggedStart(*[Create(a) for a in arcs], lag_ratio=0.2),
                   run_time=1.2)
-        self.cue("That is 5 over 18")
+        self.cue("costs the integral")
         self.play(FadeIn(rp[2]), run_time=0.8)
+        self.cue("That is 5 over 18")
+        self.play(FadeIn(rp[3]), run_time=0.6)
         self.cue("Is it optimal")
-        self.play(FadeIn(rp[3]), run_time=0.5)
+        self.play(FadeIn(rp[4]), run_time=0.5)
         self.sync()
 
         # the tent certifies the plan
         lvl = DashedLine([A.X(0), A.yp, 0], [A.X(1), A.yp, 0], color=PHI, stroke_width=2, dash_length=0.08)
         lvl_l = T("f = 0", size=22, color=PHI).next_to(lvl, RIGHT, buff=0.15)
         shade = A.shade()
-        pieces = VGroup(A.piece(0.25, 0), A.piece(0.6, 1))
+        pieces = VGroup(A.piece(0.25, 0, sw=6), A.piece(0.6, 1, sw=6)).set_stroke(opacity=0.55)
         tris = VGroup(A.triangle(0.25, 0), A.triangle(0.6, 1))
         dl1 = T("drop = distance", size=20, color=ACC).move_to([A.X(0.27), A.tp(0.1)[1] - 0.75, 0])
         dl2 = T("drop = distance", size=20, color=ACC).move_to([A.X(0.62), A.tp(0.8)[1] - 0.55, 0])
-        hl_arcs = VGroup(A.arc(0.25, 0, sw=6), A.arc(0.6, 1, sw=6),
+        hl_arcs = VGroup(
                          *[DashedLine([A.X(x), A.ya + A.hb, 0], A.tp(x), color=PLAN, stroke_width=2, dash_length=0.08)
                            for x in (0.25, 0.6)])
         wt = [M(r"f(x) = -\big|x - \tfrac13\big|", size=36, color=PHI),
@@ -1119,7 +1151,8 @@ class S23_KR(R2):
         wit = VGroup(*wt).arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to([3.5, -0.45, 0])
         both = tag("plan cost = price bill: both certified", ACC, size=24).move_to([3.5, -3.05, 0])
         self.say("kr_witness")
-        self.play(FadeOut(VGroup(cost_c, rp[0], rp[1], rp[3])), rp[2].animate.move_to([3.5, 2.35, 0]), run_time=0.6)
+        self.play(FadeOut(VGroup(cost_c, rp[0], rp[1], rp[2], rp[4])),
+                  rp[3].animate.move_to([3.5, 2.45, 0]).set_color(PLAN), run_time=0.6)
         self.play(Create(tent), Create(lvl), FadeIn(lvl_l), FadeIn(wt[0]), run_time=0.9)
         self.cue("with slopes")
         self.play(FadeIn(wt[1]), run_time=0.4)
@@ -1143,7 +1176,7 @@ class TwoBars:
         self.xp, self.y0, self.s, self.bw = list(xpos), y0, scale, bw
 
     def cx(self, i, side):
-        return self.xp[i] + side * (self.bw / 2 + 0.03)
+        return self.xp[i] + side * (self.bw / 2 + 0.06)
 
     def bar(self, i, v, side, color, lo=0.0, fill=0.7):
         return Rectangle(width=self.bw, height=max(self.s * (v - lo), 0.01), stroke_width=0, fill_color=color,
@@ -1213,14 +1246,14 @@ class S24_TV(R2):
                     T("−1", size=20, color=MUTED).next_to(band[1], LEFT, buff=0.1),
                     T("|f| ≤ 1: free to jump", size=22, color=PHI).move_to([-5.0, 0.5, 0]))
         slope = VMobject(color=PHI, stroke_width=4).set_points_as_corners(
-            [[-6.2, -1.0, 0], [-5.6, -0.4, 0], [-4.9, -0.75, 0], [-4.4, -0.75, 0], [-3.8, -0.25, 0]])
+            [[-6.2, -1.3, 0], [-5.6, -0.7, 0], [-4.9, -1.05, 0], [-4.4, -1.05, 0], [-3.8, -0.55, 0]])
         cones = VGroup(*[VGroup(DashedLine([cx_ - h_, cy_ - h_, 0], [cx_ + h_, cy_ + h_, 0], color=ACC, stroke_width=2,
                                            dash_length=0.07),
                                 DashedLine([cx_ - h_, cy_ + h_, 0], [cx_ + h_, cy_ - h_, 0], color=ACC, stroke_width=2,
                                            dash_length=0.07))
-                         for cx_, cy_, h_ in ((-5.6, -0.4, 0.6), (-4.4, -0.75, 0.55))])
-        trl = T("slope ≤ 1: inside the cones", size=22, color=PHI).move_to([-4.95, -1.65, 0])
-        dn = tag("dual norms: a norm measures a size, here the size of α − β", ACC, size=24).move_to([0, -2.3, 0])
+                         for cx_, cy_, h_ in ((-5.6, -0.7, 0.6), (-4.4, -1.05, 0.55))])
+        trl = T("slope ≤ 1: inside the cones", size=22, color=PHI).move_to([-4.95, -1.95, 0])
+        dn = tag("dual norms: a norm measures a size, here the size of α − β", ACC, size=24).move_to([0, -2.8, 0])
         self.say("tv_dual")
         self.play(FadeOut(chart), FadeOut(VGroup(d1, d2, d3, d4)), run_time=0.6)
         self.play(FadeIn(band), FadeIn(bl), Write(tvd), run_time=1.2)
@@ -1343,7 +1376,7 @@ class S24_TV(R2):
               T(f"TV = {num(D['ex2_tv'])}", size=28),
               T(f"W1 = {num(PZP[0][1])} · 1 + {num(PZP[0][2])} · 3 = {num(D['ex2_W1'])}", size=28, color=PLAN)]
         VGroup(n2[0], n2[1]).arrange(DOWN, buff=0.2, aligned_edge=LEFT).move_to([-3.6, 1.35, 0])
-        VGroup(n2[2], n2[3]).arrange(DOWN, buff=0.32, aligned_edge=LEFT).move_to([3.4, 0.75, 0])
+        VGroup(n2[2], n2[3]).arrange(DOWN, buff=0.32, aligned_edge=LEFT).move_to([3.2, 0.75, 0])
         self.say("tv_ex2_num")
         self.play(FadeOut(fs), FadeOut(dd), sq2.animate.scale(0.7).move_to([0.6, 2.35, 0]), run_time=0.6)
         self.play(FadeIn(ax2), GrowFromEdge(ab2, DOWN), GrowFromEdge(bb2, DOWN), FadeIn(an2), FadeIn(bn2),
@@ -1359,7 +1392,7 @@ class S24_TV(R2):
         self.sync()
 
         # the certificate: the test f(x) = -x, drawn over the chart
-        fy = lambda z: 0.75 - 0.25 * z
+        fy = lambda z: 0.42 - 0.2 * z
         fxs = lambda z: PZ.p(z, 0)[0]
         fline = Line([fxs(-0.3), fy(-0.3), 0], [fxs(3.3), fy(3.3), 0], color=PHI, stroke_width=4)
         fdots = VGroup(*[Dot([fxs(z), fy(z), 0], radius=0.08, color=PHI) for z in zz])
@@ -1369,7 +1402,7 @@ class S24_TV(R2):
                 T(f"averages {num(-zz @ za)} and {num(-zz @ zb)}", size=26, color=PHI),
                 T(f"difference {num(-zz @ za)} − ({num(-zz @ zb)}) = {num(zz @ zb - zz @ za)}", size=26, color=ACC),
                 M(r"\tfrac12\cdot " + num(D["ex2_tv"]) + r" = " + num(D["ex2_low"]) + r"\ \le\ " + num(D["ex2_W1"]) +
-                  r"\ \le\ " + num(D["ex2_high"]) + r" = \tfrac32\cdot " + num(D["ex2_tv"]), size=36, color=ACC)]
+                  r"\ \le\ " + num(D["ex2_high"]) + r" = \tfrac32\cdot " + num(D["ex2_tv"]), size=32, color=ACC)]
         cg = VGroup(*cert).arrange(DOWN, buff=0.3, aligned_edge=LEFT).next_to(n2[3], DOWN, buff=0.45)
         cg.align_to(n2[3], LEFT)
         bl_ = T("the bounds", size=22, color=MUTED).next_to(cert[3], UP, buff=0.12).align_to(cert[3], LEFT)
@@ -1390,75 +1423,87 @@ class S24_TV(R2):
         self.caption("on a finite set: the two distances agree on which distributions are close", color=ACC)
         self.sync()
 
-        # two point masses on the line, and the two kinds of test
-        PL = Plane(-0.15, 1.15, -1, 1, -6.2, -0.6, -0.3, 1.7)       # test values -1 .. 1 between y = -0.3 and 1.7
-        ym = -1.35                                                  # the line the masses stand on
+        # two point masses on the line: counters first, the two tests small below
+        X_ = lambda x: -6.0 + 5.4 * x                  # the line [0, 1] from x = -6.0 to -0.6
+        ym, hm = -0.35, 1.6
         nt = ValueTracker(1.0)
-        X_ = lambda x: PL.p(x, 0)[0]
-        line = VGroup(Line([X_(-0.15), ym, 0], [X_(1.15), ym, 0], color=DIM, stroke_width=2),
+        line = VGroup(Line([X_(-0.06), ym, 0], [X_(1.08), ym, 0], color=DIM, stroke_width=2),
                       *[VGroup(Line([X_(x), ym + 0.07, 0], [X_(x), ym - 0.07, 0], color=DIM, stroke_width=2),
                                T(lb, size=22, color=MUTED).move_to([X_(x), ym - 0.3, 0])) for x, lb in ((0, "0"), (1, "1"))])
-        band = VGroup(DashedLine(PL.p(-0.15, 1), PL.p(1.15, 1), color=DIM, stroke_width=2, dash_length=0.08),
-                      DashedLine(PL.p(-0.15, -1), PL.p(1.15, -1), color=DIM, stroke_width=2, dash_length=0.08),
-                      T("1", size=20, color=MUTED).next_to(PL.p(-0.15, 1), LEFT, buff=0.1),
-                      T("−1", size=20, color=MUTED).next_to(PL.p(-0.15, -1), LEFT, buff=0.1))
-        b0 = Rectangle(width=0.14, height=0.85, stroke_width=0, fill_color=TGT, fill_opacity=0.9)
+        b0 = Rectangle(width=0.16, height=hm, stroke_width=0, fill_color=TGT, fill_opacity=0.9)
         b0.move_to([X_(0), ym, 0], aligned_edge=DOWN)
-        bn_ = always_redraw(lambda: Rectangle(width=0.14, height=0.85, stroke_width=0, fill_color=SRC, fill_opacity=0.9)
+        bn_ = always_redraw(lambda: Rectangle(width=0.16, height=hm, stroke_width=0, fill_color=SRC, fill_opacity=0.9)
                             .move_to([X_(1 / nt.get_value()), ym, 0], aligned_edge=DOWN))
         gap = always_redraw(lambda: Line([X_(0), ym - 0.62, 0], [X_(1 / nt.get_value()), ym - 0.62, 0], color=ACC,
                                          stroke_width=4))
-        ncount = always_redraw(lambda: T(f"n = {int(round(nt.get_value()))}", size=28, color=ACC)
-                               .move_to([X_(0.5), ym - 1.1, 0]))
+        leg = VGroup(T("blue: mass 1 at 0", size=22, color=TGT), T("orange: mass 1 at 1/n", size=22, color=SRC))
+        leg.arrange(RIGHT, buff=0.4).move_to([X_(0.5), 1.8, 0])
+        nl = T("Not on the line.", size=30, color=BAD).move_to([X_(0.5), 2.45, 0])
 
-        def slope_test():
-            n = nt.get_value()
-            return VGroup(Line(PL.p(-0.15, -0.65), PL.p(1.15, 0.65), color=PHI, stroke_width=4),
-                          Dot(PL.p(0, -0.5), radius=0.08, color=TGT), Dot(PL.p(1 / n, 1 / n - 0.5), radius=0.08, color=SRC))
+        def counters(n):
+            fr_ = "1" if n == 1 else r"\tfrac{1}{" + str(n) + "}"
+            return VGroup(T(f"n = {n}", size=30, color=ACC), M(r"W_1 = \tfrac1n = " + fr_, size=42, color=ACC))
+        cnt = counters(1)
+        cnt[0].move_to([3.6, 2.2, 0])
+        cnt[1].move_to([3.6, 1.35, 0])
+        w1n = T("→ 0: the mass barely moves", size=24, color=MUTED).move_to([3.6, 0.6, 0])
+        tvn = M(r"\mathrm{TV} = 1 + 1 = " + num(D["tv_dirac"]), size=42, color=INK).move_to([3.6, -0.4, 0])
+        tvn2 = T("for every n: the bars never overlap", size=24, color=MUTED).move_to([3.6, -1.15, 0])
+
+        # the two tests of tv_dual, small: values -1 .. 1 drawn between y = -3.35 and -2.35
+        def mini(cx):
+            return lambda x, v: np.array([cx - 1.3 + 2.6 * x, -2.85 + 0.5 * v, 0.0])
+        qj, ql = mini(-4.95), mini(-1.35)
 
         def jump_test():
             n = nt.get_value()
             h = 0.5 / n
-            return VGroup(Line(PL.p(-0.15, -1), PL.p(h, -1), color=PHI, stroke_width=4),
-                          DashedLine(PL.p(h, -1), PL.p(h, 1), color=PHI, stroke_width=2, dash_length=0.06),
-                          Line(PL.p(h, 1), PL.p(1.15, 1), color=PHI, stroke_width=4),
-                          Dot(PL.p(0, -1), radius=0.08, color=TGT), Dot(PL.p(1 / n, 1), radius=0.08, color=SRC))
-        st_ = always_redraw(slope_test)
+            return VGroup(Line(qj(-0.05, -1), qj(h, -1), color=PHI, stroke_width=3),
+                          DashedLine(qj(h, -1), qj(h, 1), color=PHI, stroke_width=1.5, dash_length=0.05),
+                          Line(qj(h, 1), qj(1.05, 1), color=PHI, stroke_width=3),
+                          Dot(qj(0, -1), radius=0.06, color=TGT), Dot(qj(1 / n, 1), radius=0.06, color=SRC))
+
+        def slope_test():
+            n = nt.get_value()
+            return VGroup(Line(ql(-0.05, -0.55), ql(1.05, 0.55), color=PHI, stroke_width=3),
+                          Dot(ql(0, -0.5), radius=0.06, color=TGT), Dot(ql(1 / n, 1 / n - 0.5), radius=0.06, color=SRC))
+        jbox = VGroup(DashedLine(qj(-0.05, 1), qj(1.05, 1), color=DIM, stroke_width=1.5, dash_length=0.06),
+                      DashedLine(qj(-0.05, -1), qj(1.05, -1), color=DIM, stroke_width=1.5, dash_length=0.06))
         jt_ = always_redraw(jump_test)
-        stl = T("slope-1 test f(x) = x − 1/2", size=22, color=PHI).move_to(PL.p(0.72, 0.22) + 0.45 * DOWN + 0.2 * RIGHT)
-        jtl = T("jumping test, |f| ≤ 1", size=22, color=PHI).move_to(PL.p(0.72, 1) + 0.3 * UP)
-        leg = VGroup(T("blue: mass 1 at 0", size=24, color=TGT), T("orange: mass 1 at 1/n", size=24, color=SRC))
-        dm = [T("slope-1 test: the scores differ by 1/n", size=24, color=PHI),
-              M(r"W_1 = \tfrac1n \ \to\ 0", size=40, color=ACC),
-              T("the mass barely moves", size=24, color=MUTED),
-              T("jumping test: +1 at 1/n, −1 at 0: they differ by 2", size=24, color=PHI),
-              M(r"\mathrm{TV} = 1 + 1 = " + num(D["tv_dirac"]) + r"\ \ \text{for every } n", size=40, color=INK),
-              T("the two masses never overlap", size=24, color=MUTED)]
-        dmg = VGroup(*leg, *dm).arrange(DOWN, buff=0.26, aligned_edge=LEFT).move_to([3.55, -0.1, 0])
-        for k in (2, 5):
-            dmg[k].shift(0.2 * UP)
-        nl = T("Not on the line.", size=30, color=BAD).move_to([-3.4, 2.5, 0])
+        st_ = always_redraw(slope_test)
+        jtl = T("jumping test: differs by 2", size=20, color=PHI).move_to([-4.95, -1.95, 0])
+        stl = T("slope-1 test: differs by 1/n", size=20, color=PHI).move_to([-1.35, -1.95, 0])
+        dmg = VGroup(cnt, w1n, tvn, tvn2)
         self.say("tv_dirac")
         self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.5)
         self.cap = None
-        self.play(FadeIn(nl), FadeIn(line), FadeIn(b0), FadeIn(bn_), FadeIn(gap), FadeIn(ncount), FadeIn(leg),
+        self.play(FadeIn(nl), FadeIn(line), FadeIn(b0), FadeIn(bn_), FadeIn(gap), FadeIn(leg), FadeIn(cnt[0]),
                   run_time=0.8)
         self.cue("W one is 1 over n")
-        self.play(FadeIn(st_), FadeIn(stl), FadeIn(dm[0]), FadeIn(dm[1]), run_time=0.6)
-        self.play(nt.animate.set_value(2), run_time=0.8)
-        self.play(nt.animate.set_value(4), run_time=0.8)
+        self.play(FadeIn(cnt[1]), FadeIn(st_), FadeIn(stl), run_time=0.6)
+        for n in (2, 4):
+            new = counters(n)
+            new[0].move_to(cnt[0])
+            new[1].move_to(cnt[1])
+            self.play(nt.animate.set_value(n), Transform(cnt[0], new[0]), Transform(cnt[1], new[1]), run_time=0.8)
         self.cue("the mass barely")
-        self.play(FadeIn(dm[2]), run_time=0.4)
+        self.play(FadeIn(w1n), run_time=0.4)
         self.cue("The total variation")
-        self.play(FadeIn(band), FadeIn(jt_), FadeIn(jtl), FadeIn(dm[3]), FadeIn(dm[4]), run_time=0.7)
-        self.play(nt.animate.set_value(8), run_time=0.8)
-        self.cue("because the two masses")
-        self.play(FadeIn(dm[5]), nt.animate.set_value(16), run_time=0.8)
+        self.play(FadeIn(tvn), FadeIn(jbox), FadeIn(jt_), FadeIn(jtl), run_time=0.7)
+        for n in (8, 16):
+            if n == 16:
+                self.cue("because the two masses")
+            new = counters(n)
+            new[0].move_to(cnt[0])
+            new[1].move_to(cnt[1])
+            anims = [FadeIn(tvn2)] if n == 16 else []
+            self.play(nt.animate.set_value(n), Transform(cnt[0], new[0]), Transform(cnt[1], new[1]), *anims,
+                      run_time=0.8)
         self.sync()
 
-        mm = VGroup(T("TV compares the masses place by place,", size=26, color=INK),
-                    T("and ignores distances", size=26, color=INK),
-                    T("W1 measures how far the mass must travel", size=26, color=ACC)).arrange(DOWN, buff=0.25,
+        mm = VGroup(T("TV: the masses place by place,", size=26, color=INK),
+                    T("it ignores distances", size=26, color=INK),
+                    T("W1: how far the mass must travel", size=26, color=ACC)).arrange(DOWN, buff=0.25,
                                                                                                aligned_edge=LEFT)
         mm[2].shift(0.3 * DOWN)
         mm.move_to([3.55, 0.2, 0])
@@ -1500,16 +1545,20 @@ class S25_Generative(R2):
         head = chapter_card(self, 8, "Generative models and Wasserstein GANs", "gm_title",
                             header=("8.1", "Generative models"))
         rng = np.random.default_rng(3)
-        z = rng.normal(size=(40, 2))
-        noise = cloud([-5.4, 0.3], z, 0.3, PALE_SRC, r=0.045)
-        nl = T("noise z", size=24, color=SRC).next_to(noise, DOWN, buff=0.3)
+        z = np.clip(rng.normal(size=(40, 2)), -2.0, 2.0)
+        noise = cloud([-5.4, 0.3], z, 0.3, MUTED, r=0.045)
+        nl = T("noise z", size=24, color=MUTED).next_to(noise, DOWN, buff=0.3)
         nl2 = T("(a bell curve)", size=22, color=MUTED).next_to(nl, DOWN, buff=0.1)
         gen = net_box(r"T_\theta", w=2.0, h=1.3).move_to([-2.5, 0.3, 0])
+        gen[1].shift(0.22 * UP)
+        knobs = VGroup(*[VGroup(Circle(radius=0.11, color=MUTED, stroke_width=2),
+                                Line([0, 0, 0], [0, 0.11, 0], color=INK, stroke_width=3)).move_to([-3.0 + 0.5 * i, -0.08, 0])
+                         for i in range(3)])
         gl = T("generator", size=24).next_to(gen, UP, buff=0.2)
-        gp = T("parameters θ", size=22, color=MUTED).next_to(gen, DOWN, buff=0.2)
+        gp = T("knobs: the parameters θ", size=22, color=MUTED).next_to(gen, DOWN, buff=0.2)
         a1 = Arrow([-4.4, 0.3, 0], [-3.6, 0.3, 0], buff=0, color=DIM, stroke_width=4, tip_length=0.18)
         a2 = Arrow([-1.4, 0.3, 0], [-0.6, 0.3, 0], buff=0, color=DIM, stroke_width=4, tip_length=0.18)
-        tz = np.stack([0.55 * z[:, 0], 0.32 * z[:, 1] + 0.28 * z[:, 0] ** 2 - 0.3], 1)
+        tz = np.stack([0.5 * z[:, 0], 0.3 * z[:, 1] + 0.22 * z[:, 0] ** 2 - 0.35], 1)
         samp = cloud([0.9, 0.3], tz, 1.0, SRC)
         sl = T("samples T_θ(z)", size=24, color=SRC).move_to([0.9, 1.75, 0])
         at = M(r"\alpha_\theta", size=40, color=SRC).move_to([0.9, -1.5, 0])
@@ -1517,7 +1566,7 @@ class S25_Generative(R2):
         self.say("gm_model")
         self.play(FadeIn(gen), FadeIn(gl), run_time=0.7)
         self.cue("its parameters")
-        self.play(FadeIn(gp), run_time=0.5)
+        self.play(FadeIn(knobs), FadeIn(gp), run_time=0.5)
         self.cue("It turns random noise")
         self.play(LaggedStart(*[FadeIn(d) for d in noise], lag_ratio=0.02), FadeIn(nl), FadeIn(nl2), GrowArrow(a1),
                   run_time=1.0)
@@ -1525,6 +1574,10 @@ class S25_Generative(R2):
         self.play(GrowArrow(a2), LaggedStart(*[FadeIn(d) for d in samp], lag_ratio=0.02), FadeIn(sl), run_time=1.0)
         self.cue("Its outputs form")
         self.play(FadeIn(at), FadeIn(atl), run_time=0.6)
+        tz2 = np.stack([0.42 * z[:, 0] + 0.1, 0.3 * z[:, 1] + 0.18 * z[:, 0] ** 2 - 0.45], 1)
+        if self.remaining() > 1.3:
+            self.play(Rotate(knobs[1][1], angle=-PI / 2, about_point=knobs[1][0].get_center()),
+                      Transform(samp, cloud([0.9, 0.3], tz2, 1.0, SRC)), run_time=1.0)
         self.sync()
 
         ang = rng.uniform(0.2 * PI, 0.8 * PI, 25)
@@ -1552,12 +1605,13 @@ class S25_Generative(R2):
 
         # maximum likelihood
         ml = [T("maximum likelihood:", size=28, color=ACC),
-              M(r"\max_\theta\ \sum_{j} \log p_\theta(y_j)", size=40),
+              M(r"\max_\theta\ \frac1n\sum_{j} \log p_\theta(y_j)", size=40),
+              T("p_θ: the density of the model α_θ", size=22, color=MUTED),
               T("= minimising the Kullback–Leibler", size=26),
-              T("divergence between data and model", size=26),
+              T("divergence, a mismatch of data and model", size=24, color=MUTED),
               T("needs the density p_θ of α_θ", size=26, color=SRC),
               T("at each data point", size=26, color=SRC)]
-        mlg = VGroup(*ml).arrange(DOWN, buff=0.25, aligned_edge=LEFT).move_to([-3.4, -0.2, 0])
+        mlg = VGroup(*ml).arrange(DOWN, buff=0.24, aligned_edge=LEFT).move_to([-3.25, -0.15, 0])
         ml[1].shift(0.3 * RIGHT)
         bx = Rectangle(width=5.2, height=4.2, color=DIM, stroke_width=2).move_to([3.7, -0.3, 0])
         u = np.sort(rng.normal(size=60))
@@ -1568,11 +1622,13 @@ class S25_Generative(R2):
         nd = tag("no density", BAD, size=24).move_to([5.3, -2.0, 0])
         self.say("gm_kl")
         self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
-        self.play(FadeIn(ml[0]), FadeIn(ml[1]), run_time=0.7)
+        self.play(FadeIn(ml[0]), run_time=0.5)
+        self.cue("by maximising the average")
+        self.play(FadeIn(ml[1]), FadeIn(ml[2]), run_time=0.7)
         self.cue("This amounts")
-        self.play(FadeIn(ml[2]), FadeIn(ml[3]), run_time=0.6)
-        self.cue("It needs the density")
-        self.play(FadeIn(ml[4]), FadeIn(ml[5]), run_time=0.6)
+        self.play(FadeIn(ml[3]), FadeIn(ml[4]), run_time=0.7)
+        self.cue("it needs the density")
+        self.play(FadeIn(ml[5]), FadeIn(ml[6]), run_time=0.6)
         self.cue("But a generator")
         self.play(FadeIn(bx), FadeIn(thl), Create(curve), LaggedStart(*[FadeIn(d) for d in thin], lag_ratio=0.02),
                   run_time=1.2)
@@ -1582,7 +1638,7 @@ class S25_Generative(R2):
 
         # the original GAN
         z2 = rng.normal(size=(18, 2))
-        nz = cloud([-6.15, 0.6], z2, 0.18, PALE_SRC, r=0.035)
+        nz = cloud([-6.15, 0.6], np.clip(z2, -2.0, 2.0), 0.18, MUTED, r=0.035)
         g2 = net_box(r"T_\theta", w=1.5, h=1.0, size=34).move_to([-4.3, 0.6, 0])
         g2l = T("generator", size=22).next_to(g2, UP, buff=0.15)
         s2 = cloud([-2.0, 0.6], tz[:20] * 0.55, 1.0, SRC, r=0.045)
@@ -1590,14 +1646,17 @@ class S25_Generative(R2):
         s2l = T("generated", size=22, color=SRC).next_to(s2, UP, buff=0.2)
         d2l = T("real data", size=22, color=TGT).next_to(d2, DOWN, buff=0.2)
         disc = net_box("second network", w=3.0, h=1.0, size=24, tex=False).move_to([1.6, 0.0, 0])
-        out = T("real or generated?", size=26, color=ACC).move_to([4.95, 0.0, 0])
+        out = VGroup(T("real or", size=26, color=ACC), T("generated?", size=26, color=ACC)).arrange(
+            DOWN, buff=0.12, aligned_edge=LEFT).next_to([3.65, 0.0, 0], RIGHT, buff=0.15)
         ar = VGroup(Arrow([-5.7, 0.6, 0], [-5.1, 0.6, 0], buff=0, color=DIM, stroke_width=3, tip_length=0.15),
                     Arrow([-3.5, 0.6, 0], [-2.8, 0.6, 0], buff=0, color=DIM, stroke_width=3, tip_length=0.15),
                     Arrow([-1.3, 0.55, 0], [0.05, 0.15, 0], buff=0, color=DIM, stroke_width=3, tip_length=0.15),
                     Arrow([-1.3, -1.45, 0], [0.05, -0.15, 0], buff=0, color=DIM, stroke_width=3, tip_length=0.15),
                     Arrow([3.15, 0.0, 0], [3.65, 0.0, 0], buff=0, color=DIM, stroke_width=3, tip_length=0.15))
         adv = tag("adversarial", ACC, size=24).move_to([1.6, 1.2, 0])
-        jsg = T("this game amounts to minimising the Jensen–Shannon divergence", size=26).move_to([0, -3.0, 0])
+        jsg = VGroup(T("if the second network plays perfectly,", size=26, color=MUTED),
+                     T("this game amounts to minimising the Jensen–Shannon divergence", size=26))
+        jsg.arrange(DOWN, buff=0.18).move_to([0, -2.9, 0])
         self.say("gm_js")
         head = self.swap_header(head, "8.2", "Jensen–Shannon saturates")
         self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.5)
@@ -1607,10 +1666,12 @@ class S25_Generative(R2):
         self.play(FadeIn(disc), FadeIn(ar[2]), FadeIn(ar[3]), FadeIn(d2), FadeIn(d2l), run_time=0.8)
         self.cue("which tries")
         self.play(FadeIn(ar[4]), FadeIn(out), run_time=0.6)
-        self.cue("This adversarial")
+        self.cue("When that second network")
+        self.play(FadeIn(jsg[0]), run_time=0.5)
+        self.cue("this adversarial")
         self.play(FadeIn(adv), run_time=0.5)
         self.cue("Jensen-Shannon")
-        self.play(FadeIn(jsg), run_time=0.6)
+        self.play(FadeIn(jsg[1]), run_time=0.6)
         self.sync()
 
         # definition
@@ -1619,12 +1680,12 @@ class S25_Generative(R2):
         pd, qd = gauss(xs, -0.9, 0.7), gauss(xs, 1.1, 0.8)
         pc = PJ.curve(xs, pd, color=SRC, sw=4)
         qc = PJ.curve(xs, qd, color=TGT, sw=4)
-        mc = DashedVMobject(PJ.curve(xs, (pd + qd) / 2, color=COST, sw=3), num_dashes=40)
+        mc = DashedVMobject(PJ.curve(xs, (pd + qd) / 2, color=MUTED, sw=3), num_dashes=40)
         base = PJ.hline(0, color=DIM)
         lbl = VGroup(T("p", size=28, color=SRC).move_to(PJ.p(-0.9, 0.62) + 0.1 * UP),
                      T("q", size=28, color=TGT).move_to(PJ.p(1.1, 0.55) + 0.1 * UP),
-                     T("m, the average", size=24, color=COST).move_to(PJ.p(0.1, 0.0) + 0.55 * DOWN))
-        jd = [M(r"m = \tfrac12\,(p + q)", size=38, color=COST),
+                     T("m, the average", size=24, color=MUTED).move_to(PJ.p(0.1, 0.0) + 0.55 * DOWN))
+        jd = [M(r"m = \tfrac12\,(p + q)", size=38, color=MUTED),
               M(r"\mathrm{JS}(p, q) = \tfrac12\int p\,\log\frac{p}{m} \;+\; \tfrac12\int q\,\log\frac{q}{m}", size=38),
               M(r"p \le 2m \ \Rightarrow\ \log\frac{p}{m} \le \log 2", size=38),
               M(r"\Rightarrow\ \mathrm{JS} \le \log 2", size=40, color=ACC)]
@@ -1700,11 +1761,11 @@ class S25_Generative(R2):
         qax = plot_axes(Qp, xticks=(0, 1, 2), yticks=(1, 2), xlabel="t")
         l2t = VGroup(Line(Qp.p(0, log2) + 0.06 * LEFT, Qp.p(0, log2) + 0.06 * RIGHT, color=DIM, stroke_width=2),
                      T("log 2", size=22, color=MUTED).next_to(Qp.p(0, log2), LEFT, buff=0.12))
-        jsc = Qp.curve(np.array(D["js_t"]), np.array(D["js_curve"]), color=COST, sw=5)
+        jsc = Qp.curve(np.array(D["js_t"]), np.array(D["js_curve"]), color=INK, sw=4)
         w1c = Line(Qp.p(0, 0), Qp.p(2, 2), color=ACC, stroke_width=5)
-        jsl = T("JS: flat", size=24, color=COST).next_to(Qp.p(1.6, log2), DOWN, buff=0.15)
+        jsl = T("JS: flat", size=24, color=INK).next_to(Qp.p(1.6, log2), DOWN, buff=0.15)
         w1l = T("W1 = t", size=24, color=ACC).next_to(Qp.p(1.55, 1.55), LEFT, buff=0.25)
-        dj = always_redraw(lambda: Dot(Qp.p(tt.get_value(), min(tt.get_value(), 1) * log2), radius=0.09, color=COST))
+        dj = always_redraw(lambda: Dot(Qp.p(tt.get_value(), min(tt.get_value(), 1) * log2), radius=0.09, color=INK))
         dw = always_redraw(lambda: Dot(Qp.p(tt.get_value(), tt.get_value()), radius=0.09, color=ACC))
         nodir = T("moving closer does not change it", size=24, color=MUTED).move_to([3.5, 2.3, 0])
         self.say("gm_flat")
@@ -1723,7 +1784,7 @@ class S25_Generative(R2):
         m1 = atom(PD, 0.9, -1.3, 1.3, color=SRC, width=0.14)
         tl = VGroup(Line(PD.p(0, -1.3) + 0.3 * DOWN, PD.p(0.9, -1.3) + 0.3 * DOWN, color=ACC, stroke_width=3),
                     T("t", size=24, color=ACC).next_to(PD.p(0.45, -1.3) + 0.3 * DOWN, DOWN, buff=0.1))
-        dd = VGroup(M(r"\mathrm{JS} = \log 2 \ \ \text{for any } t \ne 0", size=36, color=COST),
+        dd = VGroup(M(r"\mathrm{JS} = \log 2 \ \ \text{for any } t \ne 0", size=36, color=INK),
                     M(r"W_1 = |t|", size=36, color=ACC)).arrange(DOWN, buff=0.3).move_to([-3.6, 1.4, 0])
         self.say("gm_dirac")
         self.play(FadeOut(VGroup(bax, qb, pb, legb)), run_time=0.5)
@@ -1742,15 +1803,15 @@ PHI_RAMP = [(0.0, "#141024"), (0.55, "#5B3F9A"), (1.0, "#E3D6FF")]
 
 
 def critic_field(k, nx=240, ny=213):
-    """The critic of step k extended to the plane: the largest function with slope at most 1 and the LP values,
-    f(x) = min_l f_l + |x - z_l|. Returns (xs, ys, F) with F[iy, ix] (iy = 0 at the top)."""
+    """The critic of step k extended to the plane: the smallest function with slope at most 1 and the LP values,
+    F(x) = max_l (f_l - |x - z_l|). Returns (xs, ys, F) with F[iy, ix] (iy = 0 at the top)."""
     Z = np.vstack([TOY_DATA, TOY_GENS[k]])
     fz = TOY_CRIT[k]
     xs = np.linspace(TOY.x0, TOY.x1, nx)
     ys = np.linspace(TOY.y1, TOY.y0, ny)
     X, Y = np.meshgrid(xs, ys)
     P = np.stack([X.ravel(), Y.ravel()], 1)
-    F = (fz[None, :] + np.linalg.norm(P[:, None, :] - Z[None], axis=-1)).min(1).reshape(ny, nx)
+    F = (fz[None, :] - np.linalg.norm(P[:, None, :] - Z[None], axis=-1)).max(1).reshape(ny, nx)
     return xs, ys, F
 
 
@@ -1758,10 +1819,18 @@ def critic_image(k, spacing=0.3):
     """The critic as a purple height map (dark = low, bright = high) with contour lines every `spacing`."""
     _, _, F = critic_field(k)
     lo, hi = F.min(), F.max()
-    x = (F - lo) / (hi - lo)
+    return _height_image(F, lo, hi, spacing)
+
+
+def phi_colour(x):
+    """The purple ramp at heights x in [0, 1] (array), as RGB 0..255."""
     xs_ = np.array([s for s, _ in PHI_RAMP])
     cols = np.array([rgb_of(c) for _, c in PHI_RAMP])
-    rgb = np.stack([np.interp(x, xs_, cols[:, c]) for c in range(3)], -1)
+    return np.stack([np.interp(x, xs_, cols[:, c]) for c in range(3)], -1)
+
+
+def _height_image(F, lo, hi, spacing):
+    rgb = phi_colour((F - lo) / (hi - lo))
     ph = (F / spacing) % 1.0
     line = (ph < 0.07) | (ph > 0.93)
     rgb[line] = 0.55 * rgb[line] + 0.45 * rgb_of(INK)
@@ -1863,24 +1932,23 @@ class S26_WGAN(R2):
         frame_ = Rectangle(width=TOY.R - TOY.L, height=TOY.T - TOY.B, color=DIM, stroke_width=2)
         frame_.move_to([(TOY.L + TOY.R) / 2, (TOY.B + TOY.T) / 2, 0])
         Z0 = np.vstack([TOY_DATA, TOY_GENS[0]])
-        f0 = TOY_CRIT[0]
-        fx = (f0 - f0.min()) / (f0.max() - f0.min())
-        xs_ = np.array([s for s, _ in PHI_RAMP])
-        cols = np.array([rgb_of(c) for _, c in PHI_RAMP])
-        halos = VGroup(*[Circle(radius=0.17, stroke_width=0, fill_opacity=1,
-                                fill_color=rgb_to_color(np.array([np.interp(v, xs_, cols[:, c]) for c in range(3)]) / 255))
-                         .move_to(TOY.p(*z)) for z, v in zip(Z0, fx)])
+        F0 = critic_field(0)[2]
+        hc = phi_colour((TOY_CRIT[0] - F0.min()) / (F0.max() - F0.min()))
+        halos = VGroup(*[Circle(radius=0.17, stroke_width=0, fill_opacity=1, fill_color=rgb_to_color(c / 255))
+                         .move_to(TOY.p(*z)) for z, c in zip(Z0, hc)])
         img0 = critic_image(0)
         tx = [T("30 data points on an arc", size=24, color=TGT),
               T("30 generated points, far away", size=24, color=SRC),
-              T("critic: exact, by the linear program", size=24, color=PHI),
-              T("of the dual problem of chapter 7", size=24, color=PHI),
-              T("in between: the largest function", size=24),
-              T("with slope ≤ 1 and these values", size=24),
-              M(r"f(x) = \min_k\ f_k + |x - z_k|", size=34, color=PHI)]
-        txg = VGroup(*tx).arrange(DOWN, buff=0.2, aligned_edge=LEFT).move_to([3.4, -0.55, 0])
+              T("the critic, exactly: a linear program", size=24, color=PHI),
+              T("gives its values f_k at the 60 points z_k,", size=24, color=PHI),
+              T("every difference ≤ the distance", size=24, color=PHI),
+              T("in between: the smallest function with", size=24),
+              T("slope ≤ 1 through these values =", size=24),
+              M(r"F(x) = \max_k\ \big(f_k - |x - z_k|\big)", size=34, color=PHI)]
+        txg = VGroup(*tx).arrange(DOWN, buff=0.18, aligned_edge=LEFT).move_to([3.4, -0.65, 0])
+        tx[7].shift(0.3 * RIGHT)
         hl_ = T("halos: the critic's values (dark = low)", size=22, color=MUTED).move_to([-3.5, 2.4, 0])
-        w1c = T(f"W1 = {f2(TOY_W1[0])}", size=30, color=ACC).move_to([3.4, 2.5, 0])
+        w1c = T(f"W1 = {f2(TOY_W1[0])}", size=30, color=ACC).move_to([3.4, 2.55, 0])
         self.say("wg_toy")
         self.play(FadeOut(VGroup(cb, gb, cbl, gbl, top, bot, up, loss)), run_time=0.6)
         self.play(FadeIn(frame_), run_time=0.3)
@@ -1889,54 +1957,70 @@ class S26_WGAN(R2):
         self.cue("Thirty generated")
         self.play(LaggedStart(*[FadeIn(d, scale=0.5) for d in gns], lag_ratio=0.03), FadeIn(tx[1]), run_time=1.0)
         self.cue("Here the critic")
-        self.play(FadeIn(tx[2]), FadeIn(tx[3]), FadeIn(w1c), run_time=0.6)
-        self.cue("It gives the critic")
+        self.play(FadeIn(tx[2]), FadeIn(w1c), run_time=0.6)
+        self.cue("a linear program finds")
         self.add(halos)
         self.bring_to_front(dts, gns)
-        self.play(FadeIn(halos), FadeIn(hl_), run_time=0.8)
+        self.play(FadeIn(halos), FadeIn(hl_), FadeIn(tx[3]), FadeIn(tx[4]), run_time=0.8)
         self.cue("Between them")
         self.add(img0)
         self.bring_to_front(halos, dts, gns)
-        self.play(FadeIn(img0), FadeIn(tx[4]), FadeIn(tx[5]), FadeIn(tx[6]), run_time=1.0)
+        self.play(FadeIn(img0), FadeIn(tx[5]), FadeIn(tx[6]), FadeIn(tx[7]), run_time=1.0)
         self.play(FadeOut(halos), FadeOut(hl_), run_time=0.5)
         self.sync()
 
-        # uphill toward the partners
+        # contacts: each generated point and its partner; uphill = toward the partner
         part = partners(0)
+        segs = VGroup(*[Line(TOY.p(*g), TOY.p(*TOY_DATA[part[k_]]), color=PLAN, stroke_width=2.5, stroke_opacity=0.8)
+                        for k_, g in enumerate(TOY_GENS[0])])
+        k0 = int(np.argmax(np.linalg.norm(TOY_DATA[part] - TOY_GENS[0], axis=1)))
+        seg0 = Line(TOY.p(*TOY_GENS[0][k0]), TOY.p(*TOY_DATA[part[k0]]), color=PLAN, stroke_width=6)
         arrows = VGroup()
         for k_, g in enumerate(TOY_GENS[0]):
             d = TOY_DATA[part[k_]] - g
             d = d / np.linalg.norm(d)
-            arrows.add(Arrow(TOY.p(*g), TOY.p(*(g + 0.55 * d)), buff=0.05, color=PLAN, stroke_width=3,
-                             tip_length=0.12, max_tip_length_to_length_ratio=0.35))
-        k0 = int(np.argmax(np.linalg.norm(TOY_DATA[part] - TOY_GENS[0], axis=1)))
-        seg = DashedLine(TOY.p(*TOY_GENS[0][k0]), TOY.p(*TOY_DATA[part[k0]]), color=ACC, stroke_width=3)
+            arrows.add(Arrow(TOY.p(*g), TOY.p(*(g + 0.55 * d)), buff=0.05, color=ACC, stroke_width=4,
+                             tip_length=0.13, max_tip_length_to_length_ratio=0.35))
         cr = [T("low around the generated points,", size=24, color=PHI),
               T("high on the data", size=24, color=PHI),
-              T("along a segment to the partner in", size=24, color=ACC),
-              T("the optimal plan: slope exactly 1", size=24, color=ACC),
-              T("uphill = straight at the partner", size=24, color=PLAN)]
+              T("contact: a generated point and its", size=24, color=PLAN),
+              T("partner; values differ by the distance", size=24, color=PLAN),
+              T("along the green segment: slope exactly 1", size=24, color=PLAN),
+              T("uphill = straight at the partner", size=24, color=ACC)]
         crg = VGroup(*cr).arrange(DOWN, buff=0.2, aligned_edge=LEFT).move_to([3.4, -0.4, 0])
         self.say("wg_toy_critic")
         self.play(FadeOut(txg), run_time=0.5)
         self.play(FadeIn(cr[0]), FadeIn(cr[1]), run_time=0.6)
-        self.cue("Along the segment")
-        self.play(Create(seg), FadeIn(cr[2]), FadeIn(cr[3]), run_time=0.8)
-        self.cue("So the uphill")
-        self.play(LaggedStart(*[GrowArrow(a) for a in arrows], lag_ratio=0.03), FadeIn(cr[4]), run_time=1.2)
+        self.cue("A generated point and its partner")
+        self.add(segs)
+        self.bring_to_front(dts, gns)
+        self.play(Create(segs), FadeIn(cr[2]), FadeIn(cr[3]), run_time=1.0)
+        self.cue("rises at slope exactly 1")
+        self.add(seg0)
+        self.bring_to_front(dts, gns)
+        self.play(Create(seg0), FadeIn(cr[4]), run_time=0.7)
+        self.cue("So, at the generated point")
+        self.play(LaggedStart(*[GrowArrow(a) for a in arrows], lag_ratio=0.03), FadeIn(cr[5]), run_time=1.2)
         self.sync()
 
         # the steps
         hist = VGroup(T(f"step 0:  W1 = {f2(TOY_W1[0])}", size=24, color=ACC))
-        hist.move_to([3.0, 1.4, 0], aligned_edge=LEFT)
-        st = T("each step: 0.45 uphill, toward the partner", size=24, color=PLAN).move_to([3.4, 2.5, 0])
+        hist.move_to([2.9, 1.75, 0], aligned_edge=LEFT)
+        st = T("each step: 0.45 straight toward the partner", size=24, color=PLAN).move_to([3.4, 2.55, 0])
+        nts = [T("cost − 0.45 and bill − 0.45: W1 − 0.45", size=22, color=ACC),
+               T("closer than 0.45: a point lands on its partner,", size=22, color=MUTED),
+               T("so the later drops are smaller", size=22, color=MUTED)]
+        ntg = VGroup(*nts).arrange(DOWN, buff=0.14, aligned_edge=LEFT).move_to([3.4, -2.2, 0])
+        nts[1].shift(0.12 * DOWN)
+        nts[2].shift(0.12 * DOWN)
         self.say("wg_toy_steps")
-        self.play(FadeOut(crg), FadeOut(seg), FadeOut(w1c), run_time=0.5)
+        self.play(FadeOut(crg), FadeOut(segs), FadeOut(seg0), FadeOut(w1c), run_time=0.5)
         self.play(FadeIn(st), FadeIn(hist), run_time=0.5)
-        self.cue("W one falls")
-        cur = img0
-        sd = max((self.remaining() - 0.8) / 6, 0.7)
-        for s_ in range(6):
+        self.cue("The plan's cost")
+        self.play(FadeIn(nts[0]), run_time=0.5)
+        state = {"cur": img0}
+
+        def step(s_, dur):
             t0 = self.renderer.time
             new = critic_image(s_ + 1)
             row = T(f"step {s_ + 1}:  W1 = {f2(TOY_W1[s_ + 1])}", size=24, color=ACC)
@@ -1945,12 +2029,22 @@ class S26_WGAN(R2):
             anims = [Transform(gns, toy_dots(TOY_GENS[s_ + 1], SRC)), FadeIn(row)]
             if s_ == 0:
                 anims.append(FadeOut(arrows))
-            self.play(*anims, run_time=min(0.7, sd * 0.5))
+            self.play(*anims, run_time=min(0.7, dur * 0.5))
             self.add(new)
-            self.remove(cur)
+            self.remove(state["cur"])
             self.bring_to_front(dts, gns)
-            cur = new
-            self.wait(max(sd - (self.renderer.time - t0), 0.02))
+            state["cur"] = new
+            self.wait(max(dur - (self.renderer.time - t0), 0.02))
+        self.cue("from 2.53")
+        d1 = max((self.tcue("A point closer") - self.renderer.time) / 3, 0.7)
+        for s_ in range(3):
+            step(s_, d1)
+        self.cue("A point closer")
+        self.play(FadeIn(nts[1]), FadeIn(nts[2]), run_time=0.5)
+        self.cue("W one goes on to")
+        d2 = max((self.tcue("and keeps falling") - self.renderer.time) / 3, 0.7)
+        for s_ in range(3, 6):
+            step(s_, d2)
         self.sync()
 
         # weight clipping
@@ -2004,7 +2098,7 @@ class S26_WGAN(R2):
         hdots = VGroup(*[Dot(p, radius=0.09, color=ACC) for p in hx])
         grad = Arrow(hx[1], hx[1] + 0.9 * np.array([0.5, 0.86, 0]), buff=0, color=PHI, stroke_width=4, tip_length=0.15)
         gl = M(r"\nabla f(\hat x)", size=32, color=PHI).next_to(grad.get_end(), UP, buff=0.1)
-        hxl = M(r"\hat x", size=32, color=ACC).next_to(hx[0], DR, buff=0.08)
+        hxl = M(r"\hat x", size=32, color=ACC).next_to(hx[1], DR, buff=0.08)
         gp = [M(r"+\ \lambda\,\big(\,|\nabla f(\hat x)| - 1\big)^2", size=44, color=ACC),
               T("added to the critic's objective", size=24, color=MUTED),
               T("|∇f|: the length of the gradient,", size=24, color=PHI),
@@ -2081,7 +2175,7 @@ class S27_Summary(R2):
         texts = ["every transport problem has a dual: min cost = max bill",
                  "complementary slackness: mass only where the slack is 0",
                  "the c-transform: the best answer; one potential is enough",
-                 "quadratic cost: Legendre transform, optimal map T = ∇φ",
+                 "squared distance: Legendre transform, map T = ∇φ (Brenier)",
                  "finitely many target points: balance the Laguerre cells",
                  "W1: 1-Lipschitz duals; it sees distances (unlike TV, JS)"]
         cols = [INK, INK, INK, PHI, TGT, ACC]

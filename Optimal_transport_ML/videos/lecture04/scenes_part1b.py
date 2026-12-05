@@ -159,10 +159,10 @@ class S07_General(RScene):
         pdots = VGroup(*[Dot(Q.p(x, 0.0 if x < THIRD else 1.0), color=PLAN, radius=0.07) for x in xa])
         strip = Rectangle(width=Q.sx(0.2), height=Q.sy(1.4), stroke_width=0, fill_color=ACC,
                           fill_opacity=0.25).move_to(Q.p(0.6, 0.5))
-        strl = T("carries α's mass there", size=22, color=ACC).move_to([3.45, -3.25, 0])
+        strl = T("carries α's mass there", size=22, color=ACC).move_to([3.45, -3.45, 0])
         band = Rectangle(width=Q.sx(1.3), height=Q.sy(0.14), stroke_width=0, fill_color=ACC,
                          fill_opacity=0.3).move_to(Q.p(0.5, 0))
-        bandl = T("carries ⅓ = β's mass at 0", size=22, color=ACC).move_to([3.45, -3.25, 0])
+        bandl = T("carries ⅓ = β's mass at 0", size=22, color=ACC).move_to([3.45, -3.45, 0])
         cl = T("coupling π", size=26, color=PLAN).next_to(sq, UP, buff=0.1).align_to(sq, RIGHT)
         self.say("ge_coupling")
         self.play(FadeOut(VGroup(order, pc, pc2, pcplot)), FadeIn(planc), run_time=0.5)
@@ -327,11 +327,11 @@ class S07_General(RScene):
         par2 = DashedVMobject(Q.curve(xa2, (xa2 - 1) ** 2, color=COST, sw=2), num_dashes=24)
         ar2 = Polygon(Q.p(THIRD, 0), *[Q.p(x, (x - 1) ** 2) for x in xa2], Q.p(1, 0), stroke_width=0, fill_color=SRC,
                       fill_opacity=0.35)
-        strip = Rectangle(width=Q.sx(2 / 3), height=Q.sy(THIRD), stroke_width=0, fill_color=COST,
-                          fill_opacity=0.5).move_to(Q.p(THIRD, 0), aligned_edge=UL)
+        strip = Rectangle(width=Q.sx(2 / 3), height=Q.sy(THIRD), stroke_width=0, fill_color=TGT,
+                          fill_opacity=0.4).move_to(Q.p(THIRD, 0), aligned_edge=UL)
         t1 = T("1/81", size=22, color=SRC).next_to(Q.p(THIRD / 2, 1 / 9), UP, buff=0.12)
         t2 = T("8/81", size=22, color=SRC).move_to(Q.p(0.5, 0.11))
-        t3 = T("− 2/9", size=22, color=INK).move_to(Q.p(0.67, -THIRD / 2))
+        t3 = T("− 2/9", size=22, color=TGT).move_to(Q.p(0.67, -THIRD / 2))
         bl = VGroup(M(r"\int_0^1 f = \tfrac{1}{81} + \tfrac{8}{81} - \tfrac{2}{3}\cdot\tfrac{1}{3} = -\tfrac{1}{9}", size=32,
                       color=SRC),
                     M(r"\tfrac13 \cdot 0 + \tfrac23 \cdot \tfrac13 = \tfrac{2}{9}", size=32, color=TGT),
@@ -373,8 +373,8 @@ class S08_Slack(RScene):
         hy = T("y: target", size=22, color=TGT).next_to(sq, UP, buff=0.12).align_to(sq, LEFT)
         lines2 = VGroup(Line(Q2.p(0, 0), Q2.p(1, 0), color=DIM, stroke_width=2),
                         Line(Q2.p(0, 1), Q2.p(1, 1), color=DIM, stroke_width=2))
-        ylab = VGroup(T("y = 0", size=20, color=MUTED).next_to(Q2.p(-0.15, 0), RIGHT, buff=0.05).shift(0.2 * DOWN),
-                      T("y = 1", size=20, color=MUTED).next_to(Q2.p(-0.15, 1), RIGHT, buff=0.05).shift(0.2 * DOWN))
+        ylab = VGroup(T("y = 0", size=20, color=MUTED).next_to(Q2.p(-0.15, 0), LEFT, buff=0.1),
+                      T("y = 1", size=20, color=MUTED).next_to(Q2.p(-0.15, 1), LEFT, buff=0.1))
         xx = np.linspace(0, 1, 121)
         s0 = np.where(xx <= THIRD, 0.0, 2 * xx - 2 / 3)
         s1 = np.where(xx <= THIRD, 2 / 3 - 2 * xx, 0.0)
@@ -462,8 +462,8 @@ class S08_Slack(RScene):
         # two bells
         Bp = Plane(-4, 6, 0, 0.42, -6.0, 1.0, -0.6, 2.0)
         xb = np.linspace(-4, 6, 300)
-        b0 = Bp.density(xb, gauss(xb, 0, 1), -0.6, Bp.sy(1.0), SRC, fill=0.3)
-        b1 = Bp.density(xb, gauss(xb, 1, 2), -0.6, Bp.sy(1.0), TGT, fill=0.3)
+        b0 = Bp.density(xb, gauss(xb, 0, 1), 0, Bp.sy(1.0), SRC, fill=0.3)
+        b1 = Bp.density(xb, gauss(xb, 1, 2), 0, Bp.sy(1.0), TGT, fill=0.3)
         bax = Bp.hline(0)
         b0l = T("mean 0, sd 1", size=22, color=SRC).next_to(Bp.p(0, gauss(0, 0, 1)), UP, buff=0.1).shift(0.9 * LEFT)
         b1l = T("mean 1, sd 2", size=22, color=TGT).next_to(Bp.p(3.4, gauss(3.4, 1, 2)), UP, buff=0.1).shift(0.9 * RIGHT)
@@ -980,7 +980,7 @@ class S12_Alternate(RScene):
 
         e_f1, _ = tc.new_entries(C - f1[:, None], color=COST)
         cm2 = circles(C - f1[:, None], 0)
-        lab2 = T("column minima of C − f: again 4, 4, 2", size=22, color=TGT).next_to(tc.grid, DOWN, buff=0.2)
+        lab2 = T("column minima again: 4, 4, 2", size=22, color=TGT).next_to(tc.grid, DOWN, buff=0.2)
         stuck = tag("stuck at 4.2 < 4.4", BAD, size=22).move_to([3.0, -2.5, 0])
         self.say("alt_stuck")
         self.play(FadeOut(rm1), FadeOut(lab1), Transform(tc.entries, e_f1), run_time=0.6)
@@ -995,8 +995,7 @@ class S12_Alternate(RScene):
         mv = VGroup(T("+1 to f1, f2;   −1 to g1, g3", size=24, color=ACC),
                     T("→ (1, 3, 0) and (3, 4, 1): the best prices", size=24, color=ACC),
                     T("bill: +0.5 + 0.3 − 0.4 − 0.2 = +0.2", size=24, color=ACC)).arrange(DOWN, buff=0.12, aligned_edge=LEFT)
-        mv.move_to([2.8, -2.55, 0])
-        fit(mv, 6.6)
+        mv.move_to([2.3, -2.55, 0])
         self.say("alt_why")
         self.play(FadeOut(cm2), FadeOut(lab2), FadeOut(stuck), Transform(tc.entries, e_c), run_time=0.5)
         self.play(Create(tight), FadeIn(tl), run_time=0.6)
@@ -1030,9 +1029,9 @@ class S12_Alternate(RScene):
         softv = -epsm * np.log(np.exp(-Vs / epsm).sum(axis=0))
         Hm = Plane(0, 4.8, -2.2, 1.8, -5.6, 1.6, -3.0, 1.4)
         hcurve = Hm.curve(yy, np.clip(ENV["envV"], -2.2, 1.8), color=TGT, sw=4)
-        scurve = Hm.curve(yy, np.clip(softv, -2.2, 1.8), color=ACC, sw=4)
+        scurve = DashedVMobject(Hm.curve(yy, np.clip(softv, -2.2, 1.8), color=TGT, sw=4), num_dashes=40)
         hard = T("hard minimum: corners", size=24, color=TGT).move_to([4.3, 0.6, 0])
-        soft = T("soft minimum: rounded", size=24, color=ACC).move_to([4.3, -0.1, 0])
+        soft = T("soft minimum: rounded (dashed)", size=24, color=TGT).move_to([4.3, -0.1, 0])
         ar = VGroup()
         card = VGroup(T("Lecture 7", size=30, color=ACC, weight=BOLD),
                       T("entropic regularisation · Sinkhorn's algorithm", size=26),
@@ -1126,29 +1125,30 @@ class S13_Lipschitz(RScene):
         self.play(FadeIn(mm[2]), Indicate(ec, color=TGT, scale_factor=1.0), run_time=0.8)
         self.sync()
 
-        th = VGroup(T("candidates: c-transforms,", size=24), T("all with the cost's Lipschitz constant,", size=24),
-                    T("bounded after a shift", size=24),
-                    T("⇒ a compact family: a best one exists", size=26, color=ACC)) \
+        th = VGroup(T("better and better candidates:", size=24), T("same slope bound, bounded after a shift", size=24),
+                    T("⇒ they settle on a limit:", size=26, color=ACC),
+                    T("the best bill is reached", size=26, color=ACC)) \
             .arrange(DOWN, buff=0.13).move_to([3.6, -2.2, 0])
         rngc = np.random.default_rng(5)
-        others = VGroup()
-        for k_ in range(4):
-            f2 = np.array(fi) + rngc.uniform(-0.6, 0.6, len(fi))
-            e2 = np.min([np.abs(x - yy) - f for x, f in zip(xi, f2)], axis=0)
-            others.add(L.curve(yy, np.clip(e2, -1.4, 2.6), color=TGT, sw=2).set_stroke(opacity=0.4))
-        bestl = T("the best one", size=22, color=ACC).next_to(L.p(0.2, 2.6), RIGHT, buff=0.1)
+        noise = rngc.uniform(-0.8, 0.8, len(fi))
+        seq = []
+        for k_, a_ in enumerate((1.0, 0.55, 0.3, 0.12)):
+            e2 = np.min([np.abs(x - yy) - f for x, f in zip(xi, np.array(fi) + a_ * noise)], axis=0)
+            seq.append(L.curve(yy, np.clip(e2, -1.4, 2.6), color=TGT, sw=2).set_stroke(opacity=0.35 + 0.12 * k_))
+        bestl = T("the limit", size=22, color=ACC).next_to(L.p(0.2, 2.6), RIGHT, buff=0.1)
         K = "lip_theory"
         self.say(K)
-        self.play(mm.animate.shift(1.4 * UP), run_time=0.4)
+        self.play(mm.animate.shift(1.4 * UP), ec.animate.set_stroke(opacity=0.0), run_time=0.4)
         upto(self, K, "The candidates can be taken")
-        self.play(FadeIn(th[0]), LaggedStart(*[Create(o) for o in others], lag_ratio=0.2), run_time=1.0)
-        self.play(FadeIn(th[1]), run_time=0.4)
+        self.play(FadeIn(th[0]), Create(seq[0]), run_time=0.7)
+        for c_ in seq[1:]:
+            self.play(Create(c_), run_time=0.45)
         upto(self, K, "On a bounded space")
-        self.play(FadeIn(th[2]), run_time=0.4)
+        self.play(FadeIn(th[1]), run_time=0.4)
         upto(self, K, "A theorem of analysis")
-        self.play(FadeIn(th[3]), run_time=0.5)
-        upto(self, K, "so the best bill")
-        self.play(ec.animate.set_color(ACC), FadeIn(bestl), run_time=0.6)
+        self.play(FadeIn(th[2]), run_time=0.5)
+        upto(self, K, "their limit reaches it")
+        self.play(ec.animate.set_stroke(opacity=1.0).set_color(ACC), FadeIn(bestl), FadeIn(th[3]), run_time=0.7)
         self.sync()
 
         frame, items, box = recap_box(["the c-transform f^c is the best answer to f",

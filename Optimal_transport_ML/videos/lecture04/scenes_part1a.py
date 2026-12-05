@@ -283,11 +283,11 @@ class S01_Transport(RScene):
         ghosts = VGroup()
         rng = np.random.default_rng(3)
         for k in range(6):
-            g = Table3(None, cw=0.42, ch=0.3, rows=None, cols=None, grid_color=PLAN)
+            g = Table3(None, cw=0.36, ch=0.26, rows=None, cols=None, grid_color=PLAN)
             for i in range(3):
                 for j in range(3):
                     g.add(g.fill_cell(i, j, PLAN, float(rng.uniform(0.05, 0.6))))
-            g.move_to([-5.6 + 1.5 * (k % 3), 2.85 - 1.05 * (k // 3), 0]).set_opacity(0.0)
+            g.move_to([-6.2 + 1.24 * k, 2.5, 0]).set_opacity(0.0)
             ghosts.add(g)
         cert = T("a certificate: no plan costs less than 4.4", size=28, color=ACC)
         fit(cert, 7.2).move_to([-2.7, -3.45, 0])
@@ -529,8 +529,8 @@ class S03_WeakDuality(RScene):
 
         cols = (1.95, 3.5, 4.6, 5.65)
         hdr = VGroup(T("route", size=22, color=MUTED).move_to([cols[0], 2.3, 0]),
-                     T("amount × price", size=22, color=ACC).move_to([cols[1], 2.3, 0]),
-                     T("amount × cost", size=22, color=COST).move_to([cols[3], 2.3, 0]))
+                     T("billed", size=22, color=ACC).move_to([cols[1], 2.3, 0]),
+                     T("cost", size=22, color=COST).move_to([cols[3], 2.3, 0]))
         billed = np.array(D["sh_billed"])
         rows = VGroup()
         for k, (i, j) in enumerate(used):
@@ -572,7 +572,7 @@ class S03_WeakDuality(RScene):
         t36 = VGroup(tick(D["sh_cheap_bill"], ACC), T("3.6", size=26, color=ACC).move_to(P.p(D["sh_cheap_bill"], 0) + 0.65 * UP))
         t46 = VGroup(tick(D["sh_col_cost"], PLAN), T("4.6", size=26, color=PLAN).move_to(P.p(D["sh_col_cost"], 0) + 0.65 * UP))
         q44 = VGroup(DashedLine(P.p(4.4, 0) + 0.45 * DOWN, P.p(4.4, 0) + 0.45 * UP, color=MUTED, stroke_width=3),
-                     T("4.4 ?", size=26, color=MUTED).move_to(P.p(4.4, 0) + 0.8 * DOWN))
+                     T("4.4 ?", size=26, color=MUTED).move_to(P.p(4.4, 0) + 1.0 * DOWN))
         self.say("wd_line")
         self.play(FadeOut(wd_ex), run_time=0.5)
         self.play(Create(nl), FadeIn(bl), FadeIn(cl), run_time=0.9)
@@ -584,12 +584,12 @@ class S03_WeakDuality(RScene):
         self.sync()
 
         t44a = VGroup(tick(4.4, ACC), T("bill 4.4", size=26, color=ACC).move_to(P.p(4.4, 0) + 0.65 * UP + 0.55 * LEFT))
-        t44b = T("plan 4.4", size=26, color=PLAN).move_to(P.p(4.4, 0) + 0.65 * DOWN + 0.55 * RIGHT)
+        t44b = T("plan 4.4", size=26, color=PLAN).move_to(P.p(4.4, 0) + 1.0 * DOWN + 0.2 * LEFT)
         left_zone = Rectangle(width=P.sx(4.4 - 3.0), height=0.18, stroke_width=0, fill_color=ACC,
                               fill_opacity=0.25).move_to(P.p(3.0, 0), aligned_edge=LEFT)
         right_zone = Rectangle(width=P.sx(5.2 - 4.4), height=0.18, stroke_width=0, fill_color=PLAN,
                                fill_opacity=0.25).move_to(P.p(4.4, 0), aligned_edge=LEFT)
-        ct = tag("certificate of optimality", ACC, size=26).move_to(2.2 * DOWN)
+        ct = tag("certificate of optimality", ACC, size=26).move_to(2.95 * DOWN)
         self.say("wd_certificate")
         self.play(FadeOut(q44), FadeIn(t44a), run_time=0.5)
         self.play(FadeIn(left_zone), run_time=0.6)
@@ -599,11 +599,11 @@ class S03_WeakDuality(RScene):
         self.play(FadeIn(ct, shift=0.1 * UP), run_time=0.5)
         self.sync()
 
-        chk = VGroup(T("✓  9 inequalities  f_i + g_j ≤ C_ij", size=24), T("✓  row and column sums of the plan", size=24),
+        chk = VGroup(T("✓  9 inequalities  f_i + g_j ≤ C_ij", size=24), T("✓  row and column sums; amounts ≥ 0", size=24),
                      T("✓  2 totals: bill and cost", size=24)).arrange(DOWN, buff=0.14, aligned_edge=LEFT)
         chk.move_to([-3.2, -2.75, 0])
         self.say("wd_check")
-        self.play(ct.animate.move_to([3.6, -2.4, 0]), FadeIn(chk[0]), run_time=0.6)
+        self.play(ct.animate.move_to([3.9, -3.1, 0]), FadeIn(chk[0]), run_time=0.6)
         self.hold(1.0)
         self.play(FadeIn(chk[1]), run_time=0.5)
         self.hold(0.8)
@@ -958,7 +958,7 @@ class S05_Slackness(RScene):
         tsc = Table3(csl, center=[3.6, 0.6, 0], color=COST, title="slack for these prices", title_color=COST)
         red = tsc.fill_cell(1, 0, BAD, 0.45)
         r21 = DashedLine(sh.pw(1), sh.ps(0), color=BAD, stroke_width=5, dash_length=0.12)
-        why = T("route W2 → S1:  4 + 4 = 8 > 6", size=26, color=BAD).move_to([3.6, -1.6, 0])
+        why = T("route W2 → S1:  4 + 4 = 8 > 6", size=26, color=BAD).move_to([4.15, -1.6, 0])
         self.say("cs_violation")
         self.play(FadeOut(tpc), FadeOut(calc2), FadeIn(tsc), run_time=0.6)
         self.hold(max(self.dur("cs_violation") * 0.35 - 0.6, 0.3))
@@ -988,7 +988,7 @@ class S05_Slackness(RScene):
             t0 = self.renderer.time
             self.play(FadeIn(marks[k]), Create(rts[k]), Create(segs[k]), run_time=0.5)
             self.wait(max(step - (self.renderer.time - t0), 0.05))
-        ticks = VGroup(tpc2.row_sums(["✓", "✓", "✓"], color=PLAN), tpc2.col_sums(["✓", "✓", "✓"], color=PLAN))
+        ticks = VGroup(tpc2.row_sums(["✓", "✓", "✓"], color=ACC), tpc2.col_sums(["✓", "✓", "✓"], color=ACC))
         self.play(FadeIn(ticks), run_time=0.5)
         self.sync()
         marks, loop = VGroup(*marks), VGroup(*segs, *rts, ticks)
@@ -1120,7 +1120,7 @@ class S06_Rates(RScene):
         kk = VGroup(*[DashedLine(P.p(t, 4.0), P.p(t, L), color=MUTED, stroke_width=2)
                       for t, L in ((-0.3, 5.0), (0.1, 4.2))])
         kl = VGroup(T("W1 → S1 empty", size=20, color=MUTED).next_to(P.p(-0.3, 4.0), UP, buff=0.12).shift(0.85 * RIGHT),
-                    T("W2 → S1 empty", size=20, color=MUTED).next_to(P.p(0.1, 4.0), UP, buff=0.12).shift(0.85 * LEFT + 0.45 * UP))
+                    T("W2 → S1 empty", size=20, color=MUTED).move_to(P.p(0.1, 4.0) + np.array([-1.0, 0.6, 0])))
         left_pts = [P.p(t, L) for t, L in zip(ts, Ls) if t <= -0.3 + 1e-9]
         right_pts = [P.p(t, L) for t, L in zip(ts, Ls) if t >= 0.1 - 1e-9]
         cl = VMobject(color=PLAN, stroke_width=3).set_points_as_corners(left_pts[::-1])

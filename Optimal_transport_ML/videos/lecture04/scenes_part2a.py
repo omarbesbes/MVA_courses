@@ -306,8 +306,8 @@ class S16_Brenier(P2):
         self.play(FadeIn(b4[1]), run_time=0.4)
         self.at("and it is the gradient")
         self.play(FadeIn(b4[2:]), run_time=0.6)
-        nxt = T("maps and gradients: explained next", size=24, color=MUTED).next_to(frame, DOWN, buff=0.3)
-        self.at("Maps and gradients")
+        nxt = T("gradients: explained next", size=24, color=MUTED).next_to(frame, DOWN, buff=0.3)
+        self.at("Gradients are explained")
         self.play(FadeIn(nxt), run_time=0.5)
         self.sync()
 
@@ -1046,12 +1046,7 @@ class S19_BrenierProof(P2):
         self.sync()
 
         # kinks are rare: on a segment, the jumps of the slope can be listed and covered
-        side_len = 2.4
-        panel = Square(side_len, color=DIM, stroke_width=2).move_to([-4.75, 0.85, 0])
-        blob = blob_image(side_len - 0.1).move_to(panel)
-        crease = DashedLine(panel.get_corner(DL) + 0.3 * UP + 0.1 * RIGHT, panel.get_corner(UR) + 0.6 * DOWN + 0.1 * LEFT,
-                            color=PHI, stroke_width=5, dash_length=0.14)
-        pl = T("kinks of φ: zero volume", size=24, color=PHI).next_to(panel, DOWN, buff=0.25)
+        thm = T("a theorem: the kinks of a convex function fill zero volume", size=26).move_to([0, 2.4, 0])
         S = Plane(0, 1, 0, 1, -1.6, 6.2, -1.45, 1.75)
         sax = VGroup(Line(S.p(0, 0), S.p(1, 0), color=DIM, stroke_width=2),
                      Line(S.p(0, 0), S.p(0, 1), color=DIM, stroke_width=2),
@@ -1064,18 +1059,20 @@ class S19_BrenierProof(P2):
         cuts = [0.0] + sorted(k for k, _ in kinks) + [1.0]
         slope_curve = VGroup(*[Line(S.p(a, slope_at(a)), S.p(b, slope_at(b, left=True)), color=PHI, stroke_width=5)
                                for a, b in zip(cuts, cuts[1:])])
-        bounds = VGroup(DashedLine(S.p(0, slope_at(0)), S.p(1, slope_at(0)), color=MUTED, stroke_width=2,
-                                   dash_length=0.08),
-                        DashedLine(S.p(0, slope_at(1)), S.p(1, slope_at(1)), color=MUTED, stroke_width=2,
-                                   dash_length=0.08))
+        lo, hi = slope_at(0), slope_at(1)
+        band = VGroup(Rectangle(width=S.R - S.L, height=(hi - lo) * (S.T - S.B), stroke_width=0, fill_color=MUTED,
+                                fill_opacity=0.1).move_to(S.p(0, lo), aligned_edge=DL),
+                      DashedLine(S.p(0, lo), S.p(1, lo), color=MUTED, stroke_width=2, dash_length=0.08),
+                      DashedLine(S.p(0, hi), S.p(1, hi), color=MUTED, stroke_width=2, dash_length=0.08))
         jumps = VGroup(*[Line(S.p(k, slope_at(k, left=True)), S.p(k, slope_at(k)), color=ACC, stroke_width=4)
                          for k, _ in kinks])
         kdots = VGroup(*[Dot(S.p(k, 0), radius=0.06, color=ACC) for k, _ in kinks])
         st = VGroup(T("on a segment: the slope of φ never decreases,", size=24),
                     T("and stays in a bounded range", size=24)).arrange(DOWN, buff=0.12).move_to([2.3, 2.4, 0])
         size_mark = 0.08
-        sbar = Line(S.p(0.04, 0.72), S.p(0.04, 0.72 + size_mark), color=ACC, stroke_width=6)
+        sbar = Line(S.p(0.04, 0.55), S.p(0.04, 0.55 + size_mark), color=ACC, stroke_width=6)
         sbl = T("a size", size=22, color=ACC).next_to(sbar, RIGHT, buff=0.15)
+        jsum = T("all the jumps together: at most the range", size=22).next_to(S.p(0.03, 0.875), RIGHT, buff=0)
         big = [i for i, (_, j) in enumerate(kinks) if j > size_mark]
         nums = VGroup(*[T(str(i + 1), size=20, color=ACC).next_to(S.p(k, 0), DOWN, buff=0.12)
                         for i, (k, _) in enumerate(kinks)])
@@ -1088,42 +1085,54 @@ class S19_BrenierProof(P2):
                           for i, (k, _) in enumerate(kinks)])
         clabs = VGroup(*[M(lb, size=28, color=ACC).next_to(covers[i], DOWN, buff=0.12)
                          for i, lb in enumerate([r"\varepsilon", r"\varepsilon/2", r"\varepsilon/4", r"\varepsilon/8"])])
-        csum = M(r"\varepsilon + \tfrac{\varepsilon}{2} + \tfrac{\varepsilon}{4} + \cdots \le 2\varepsilon", size=36,
-                 color=ACC).move_to([-4.75, -2.2, 0])
-        csl = T("as small as we like", size=22, color=MUTED).next_to(csum, DOWN, buff=0.2)
+        rtt = T("total length of the intervals:", size=24, color=MUTED).move_to([-4.45, 1.5, 0])
+        rt = MM(r"\varepsilon", r"+ \tfrac{\varepsilon}{2}", r"+ \tfrac{\varepsilon}{4} + \cdots", r"\le 2\varepsilon",
+                size=40, color=ACC).move_to([-4.45, 0.8, 0])
+        rts = T("as small as we like", size=24, color=ACC).move_to([-4.45, 0.15, 0])
+        side_len = 1.9
+        panel = Square(side_len, color=DIM, stroke_width=2).move_to([-5.45, -1.6, 0])
+        blob = blob_image(side_len - 0.08).move_to(panel)
+        crease = DashedLine(panel.get_corner(DL) + 0.25 * UP + 0.1 * RIGHT,
+                            panel.get_corner(UR) + 0.45 * DOWN + 0.1 * LEFT, color=PHI, stroke_width=5, dash_length=0.12)
+        pl = VGroup(T("in the plane:", size=22, color=MUTED), T("the kinks of φ,", size=22, color=PHI),
+                    T("zero volume", size=22, color=PHI)).arrange(DOWN, buff=0.08, aligned_edge=LEFT)
+        pl.next_to(panel, RIGHT, buff=0.25)
         nomass = tag("α has a density: the kinks carry no mass", ACC, size=24).move_to([0, -3.4, 0])
         self.say("bp_ae")
         self.play(FadeOut(VGroup(wax, bowl, bl, wt, wd, wl, smc, ch, chl)), run_time=0.5)
         self.at("A theorem says")
-        self.play(FadeIn(panel), FadeIn(blob), run_time=0.6)
-        self.play(Create(crease), FadeIn(pl), run_time=0.7)
+        self.play(FadeIn(thm), run_time=0.6)
         self.at("On a segment of the line")
-        self.play(Create(sax), FadeIn(st), run_time=0.6)
+        self.play(FadeOut(thm), FadeIn(st), Create(sax), run_time=0.6)
+        self.play(FadeIn(band), run_time=0.4)
         self.play(LaggedStart(*[Create(p) for p in slope_curve], lag_ratio=0.3), FadeIn(jumps), run_time=1.2)
-        self.play(FadeIn(bounds), run_time=0.5)
         self.at("So, for each size")
         self.play(FadeIn(sbar), FadeIn(sbl), run_time=0.5)
         self.play(*[jumps[i].animate.set_stroke(width=8) for i in big],
                   *[jumps[i].animate.set_stroke(opacity=0.4) for i in range(len(kinks)) if i not in big], run_time=0.6)
-        self.at("and all the kinks can be listed")
+        self.at("because all the jumps")
+        self.play(FadeIn(jsum), run_time=0.5)
+        self.at("All the kinks can therefore")
         self.play(jumps.animate.set_stroke(width=4, opacity=1), FadeOut(sbar), FadeOut(sbl), run_time=0.4)
         self.play(LaggedStart(*[AnimationGroup(FadeIn(kdots[i]), FadeIn(nums[i])) for i in range(len(kinks))],
                               lag_ratio=0.4), run_time=1.4)
         self.play(Create(cline), FadeIn(cdots), run_time=0.5)
         self.at("Cover the first")
-        self.play(FadeIn(covers[0]), FadeIn(clabs[0]), run_time=0.5)
+        self.play(FadeIn(covers[0]), FadeIn(clabs[0]), FadeIn(rtt), FadeIn(rt[0]), run_time=0.5)
         self.at("the second by one")
-        self.play(FadeIn(covers[1]), FadeIn(clabs[1]), run_time=0.5)
+        self.play(FadeIn(covers[1]), FadeIn(clabs[1]), FadeIn(rt[1]), run_time=0.5)
         self.at("and so on")
         self.play(LaggedStart(*[FadeIn(c) for c in covers[2:]], *[FadeIn(lb) for lb in clabs[2:]], lag_ratio=0.25),
-                  run_time=0.9)
+                  FadeIn(rt[2]), run_time=0.9)
         self.at("the total length")
-        self.play(FadeIn(csum), FadeIn(csl), run_time=0.7)
+        self.play(FadeIn(rt[3]), run_time=0.5)
+        self.play(FadeIn(rts), run_time=0.5)
         self.at("Since alpha has a density")
-        self.play(FadeIn(nomass), run_time=0.6)
+        self.play(FadeIn(panel), FadeIn(blob), Create(crease), FadeIn(pl), run_time=0.8)
+        self.play(FadeIn(nomass), run_time=0.5)
         self.sync()
-        kinks_group = VGroup(panel, crease, pl, sax, slope_curve, bounds, jumps, kdots, nums, st, cline, cdots, covers,
-                             clabs, csum, csl, nomass)
+        kinks_group = VGroup(panel, crease, pl, sax, band, jsum, slope_curve, jumps, kdots, nums, st, cline, cdots, covers,
+                             clabs, rtt, rt, rts, nomass)
 
         # the map
         a1 = T("all source points, except a set carrying no mass,", size=28).move_to([0, 2.0, 0])
@@ -1233,7 +1242,7 @@ class S19_BrenierProof(P2):
         self.play(FadeIn(ctag), run_time=0.5)
         self.at("Here phi can be taken")
         self.play(Create(kax), Create(vee), FadeIn(vl), run_time=0.9)
-        self.at("and all the mass sits")
+        self.at("All the mass sits")
         self.play(FadeIn(kmass, scale=0.5), FadeIn(kml), run_time=0.7)
         self.sync()
         counter = VGroup(ctitle, cax, mass, tb, tbl, cnames, splits, ctag, kax, vee, vl, kmass, kml)
@@ -1259,7 +1268,7 @@ class S19_BrenierProof(P2):
         self.say("bp_ml")
         self.play(FadeOut(counter), run_time=0.6)
         self.play(FadeIn(net, lag_ratio=0.05), FadeIn(nin), FadeIn(nout), run_time=1.2)
-        self.at("called an input-convex")
+        self.at("an input-convex network")
         self.play(FadeIn(nl), run_time=0.6)
         self.at("Its gradient")
         self.play(GrowArrow(arr), FadeIn(grad), run_time=0.7)
@@ -1278,4 +1287,323 @@ class S19_BrenierProof(P2):
         self.play(FadeOut(VGroup(net, nin, nout, nl, arr, grad, gl)), run_time=0.6)
         self.play(FadeIn(frame), run_time=0.4)
         self.reveal("br_recap", items)
+        self.end()
+
+
+# ================================================================== S20
+def fmt2(x):
+    return f"{x:.2f}".replace("-", "−")
+
+
+def probe_values(x, v):
+    """|x - y_j|^2 - v_j for the five depots (the cost of cells.npz is the squared distance)."""
+    return ((LC_Y - np.asarray(x, float)) ** 2).sum(1) - np.asarray(v, float)
+
+
+def wall_segment(SQ, v, j, k):
+    """The wall between the Laguerre cells of depots j and k (0-based), as two scene points."""
+    poly = laguerre_polys(LC_Y, v)[j]
+    a = 2 * (LC_Y[k] - LC_Y[j])
+    b = LC_Y[k] @ LC_Y[k] - LC_Y[j] @ LC_Y[j] + v[j] - v[k]
+    on = sorted([p for p in poly if abs(a @ p - b) < 1e-9], key=lambda p: p[0])
+    return SQ.p(*on[0]), SQ.p(*on[-1])
+
+
+def vtag(j, size=30):
+    t = M(f"v_{j}", size=size, color=BG)
+    box = RoundedRectangle(width=t.width + 0.24, height=t.height + 0.16, corner_radius=0.08, fill_color=TGT,
+                           fill_opacity=1, stroke_width=0)
+    return VGroup(box, t.move_to(box))
+
+
+XA, XB = np.array([0.56, 0.22]), np.array([0.70, 0.08])   # the probe point: in the cell of depot 3, then of depot 2
+RAISE = 0.04                                             # illustrative raise of v_3 (not shown as a number)
+
+
+class S20_SemiDiscrete(P2):
+    def construct(self):
+        head = chapter_card(self, 6, "Semi-discrete transport", "sm_title", header=("6.1", "One price per depot"))
+        SQ = Plane(0, 1, 0, 1, -6.2, -1.4, -3.0, 1.8)
+        side = SQ.R - SQ.L
+        frame = Square(side, color=DIM, stroke_width=2).move_to(SQ.p(0.5, 0.5))
+        pop = Square(side, stroke_width=0, fill_color=SRC, fill_opacity=0.22).move_to(SQ.p(0.5, 0.5))
+        dots = VGroup(*[Circle(radius=0.1, color=INK, stroke_width=2, fill_color=TGT, fill_opacity=1)
+                        .move_to(SQ.p(*y)) for y in LC_Y]).set_z_index(3)
+        ylabs = VGroup(*[M(f"y_{j + 1}", size=30, color=TGT).next_to(d, DOWN, buff=0.12) for j, d in enumerate(dots)])
+        vtags = VGroup(*[vtag(j + 1).next_to(d, UP, buff=0.1) for j, d in enumerate(dots)])
+        CX = 2.75
+
+        # the example: a population and five depots
+        e1 = T("population α: uniform on the square", size=26, color=SRC)
+        e2 = VGroup(T("m = 5 depots; depot j sits at", size=26), M(r"y_j", size=34, color=TGT)).arrange(RIGHT, buff=0.15)
+        e3 = VGroup(T("and must serve a share", size=26), M(r"b_j", size=34, color=TGT)).arrange(RIGHT, buff=0.15)
+        e4 = M(r"b = (" + ",\\ ".join(f"{x:g}" for x in LC_B) + ")", size=36, color=TGT)
+        e5 = T("the shares add up to 1", size=22, color=MUTED)
+        for m, y in ((e1, 1.6), (e2, 0.95), (e3, 0.35), (e4, -0.45), (e5, -1.05)):
+            m.move_to([CX, y, 0])
+        assert abs(sum(LC_B) - 1) < 1e-12
+        self.say("sm_example")
+        self.play(FadeIn(frame), FadeIn(pop), FadeIn(e1), run_time=0.8)
+        self.at("to be served by")
+        self.play(LaggedStart(*[GrowFromCenter(d) for d in dots], lag_ratio=0.15), run_time=0.8)
+        self.at("Depot j sits")
+        self.play(FadeIn(e2), FadeIn(ylabs), run_time=0.7)
+        self.at("and must serve")
+        self.play(FadeIn(e3), run_time=0.5)
+        self.play(FadeIn(e4), FadeIn(e5), run_time=0.6)
+        self.sync()
+
+        # one price per depot
+        v1 = T("unloading prices: m numbers, one per depot", size=26)
+        v2 = M(r"v_1,\ \dots,\ v_m", size=40, color=TGT)
+        v3 = boxed(M(r"v_j = g(y_j)", size=40, color=TGT), color=TGT, buff=0.2)
+        v4 = T("the price at depot j", size=24, color=MUTED)
+        for m, y in ((v1, 0.95), (v2, 0.25), (v3, -0.6), (v4, -1.35)):
+            m.move_to([CX, y, 0])
+        self.say("sm_v")
+        self.play(FadeOut(VGroup(e1, e2, e3, e5)), e4.animate.move_to([CX, 1.75, 0]), run_time=0.6)
+        self.play(FadeIn(v1), run_time=0.5)
+        self.at("one per depot")
+        self.play(LaggedStart(*[FadeIn(t, shift=0.1 * DOWN) for t in vtags], lag_ratio=0.15), run_time=0.9)
+        self.at("we write them")
+        self.play(FadeIn(v2), run_time=0.5)
+        self.at("v j is the price")
+        self.play(FadeIn(v3), FadeIn(v4), run_time=0.6)
+        self.sync()
+
+        # the loading prices: the c-bar-transform of the v_j
+        f1 = VGroup(T("keep the target's prices", size=26, color=TGT), M(r"v_j", size=34, color=TGT))
+        f1.arrange(RIGHT, buff=0.15)
+        f2 = T("loading prices: their best answer", size=26, color=SRC)
+        f3 = MM(r"f", r"= v^{\bar c}", size=44)
+        f3[0].set_color(SRC)
+        f3l = VGroup(M(r"\bar c", size=32, color=MUTED), T("-transform", size=24, color=MUTED)).arrange(RIGHT, buff=0.05)
+        f5 = T("only m points: a minimum of m numbers", size=24, color=MUTED)
+        f4 = MM(r"f(x)", r"= \min_j\ ", r"c(x, y_j)", r"- v_j", size=44)
+        f4[0].set_color(SRC)
+        f4[2].set_color(COST)
+        f4[3].set_color(TGT)
+        for m, y in ((f1, 0.95), (f2, 0.35), (f3, -0.4), (f5, -1.15), (f4, -2.1)):
+            m.move_to([CX, y, 0])
+        f3.shift(0.9 * LEFT)
+        f3l.next_to(f3, RIGHT, buff=0.4)
+        probe = Circle(radius=0.09, color=INK, stroke_width=2, fill_color=SRC, fill_opacity=1).move_to(SQ.p(*XA))
+        probe.set_z_index(4)
+        pxl = M(r"x", size=32, color=SRC).next_to(probe, LEFT, buff=0.15)
+        plines = VGroup(*[Line(SQ.p(*XA), SQ.p(*y), color=COST, stroke_width=2.5) for y in LC_Y])
+        self.say("sm_f")
+        self.play(FadeOut(VGroup(v1, v2, v3, v4)), run_time=0.5)
+        self.play(FadeIn(f1), run_time=0.5)
+        self.at("and take the loading")
+        self.play(FadeIn(f2), run_time=0.5)
+        self.at("the c-bar-transform")
+        self.play(FadeIn(f3), FadeIn(f3l), run_time=0.6)
+        self.at("It is convenient")
+        self.play(FadeIn(f5), run_time=0.5)
+        self.at("So f of x")
+        self.play(FadeIn(probe), FadeIn(pxl), run_time=0.4)
+        self.play(Create(plines), FadeIn(f4), run_time=0.9)
+        self.sync()
+
+        # the semi-dual: a function of m numbers
+        E1 = MM(r"E(v)", r"= \int \min_j \big(c(x, y_j) - v_j\big)\, d\alpha(x)", size=38)
+        E1[0].set_color(ACC)
+        E2 = M(r"+ \sum_j v_j\, b_j", size=38)
+        E3 = VGroup(T("we maximise", size=26), M(r"E", size=34, color=ACC)).arrange(RIGHT, buff=0.15)
+        E4 = VGroup(T("an optimisation over functions becomes one over", size=24), tag("m numbers", ACC, size=24))
+        E4.arrange(DOWN, buff=0.2)
+        for m, y in ((E1, 0.6), (E3, -1.35), (E4, -2.45)):
+            m.move_to([CX, y, 0])
+        E1.shift(0.1 * LEFT)
+        E2.next_to(E1[1], DOWN, buff=0.25, aligned_edge=LEFT).shift(0.3 * RIGHT)
+        self.say("sm_E")
+        self.play(FadeOut(VGroup(f1, f2, f3, f3l, f5, e4, plines, probe, pxl)), f4.animate.move_to([CX, 1.75, 0]),
+                  run_time=0.7)
+        self.at("E of v equals")
+        self.play(FadeIn(E1), run_time=0.8)
+        self.at("plus the sum")
+        self.play(FadeIn(E2), run_time=0.6)
+        self.at("We maximise")
+        self.play(FadeIn(E3), run_time=0.5)
+        self.at("An optimisation over")
+        self.play(FadeIn(E4), run_time=0.6)
+        self.sync()
+
+        # Laguerre cells: a probe point, its five values, the smallest wins
+        t = ValueTracker(0.0)
+
+        def probe_at():
+            return XA + t.get_value() * (XB - XA)
+
+        def probe_group():
+            x = probe_at()
+            vals = probe_values(x, V_END)
+            jm = int(np.argmin(vals))
+            g = VGroup()
+            for j, y in enumerate(LC_Y):
+                win = j == jm
+                g.add(DashedLine(SQ.p(*x), SQ.p(*y), color=ACC if win else COST, stroke_width=4 if win else 2.5,
+                                 dash_length=0.1))
+            for j, y in enumerate(LC_Y):
+                win = j == jm
+                lab = T(fmt2(vals[j]), size=24 if win else 22, color=ACC if win else INK,
+                        weight=BOLD if win else NORMAL)
+                lab.set_stroke(BG, width=5, background=True)
+                u = np.append(y - x, 0.0)
+                u = u / np.linalg.norm(u)
+                off = 0.27 + abs(u[0]) * lab.width / 2 + abs(u[1]) * lab.height / 2
+                g.add(lab.move_to(SQ.p(*y) + off * u))
+            dot = Circle(radius=0.09, color=INK, stroke_width=2, fill_color=SRC, fill_opacity=1).move_to(SQ.p(*x))
+            g.add(dot.set_z_index(4), M(r"x", size=32, color=SRC).next_to(dot, DR, buff=0.04))
+            return g
+        pg = probe_group()
+        jA = int(np.argmin(probe_values(XA, V_END))) + 1
+        jB = int(np.argmin(probe_values(XB, V_END))) + 1
+        assert (jA, jB) == (3, 2)
+        c1 = T("at each depot, for this point x:", size=24, color=MUTED)
+        c2 = MM(r"|x - y_j|^2", r"- v_j", size=40)
+        c2[0].set_color(COST)
+        c2[1].set_color(TGT)
+        c3 = VGroup(T("the smallest wins: x goes to depot", size=26), T(str(jA), size=26, color=ACC, weight=BOLD))
+        c3.arrange(RIGHT, buff=0.15)
+        c3b = T(str(jB), size=26, color=ACC, weight=BOLD)
+        c4 = boxed(VGroup(T("the points that choose depot j:", size=26),
+                          VGroup(T("its Laguerre cell", size=26, color=ACC), M(r"L_j", size=34, color=ACC))
+                          .arrange(RIGHT, buff=0.15)).arrange(DOWN, buff=0.12), color=DIM, buff=0.25)
+        c5 = VGroup(T("each point: the trip's cost minus", size=24), T("the depot's price, the smallest", size=24))
+        c5.arrange(DOWN, buff=0.1)
+        for m, y in ((c1, 1.65), (c2, 1.0), (c3, 0.2), (c4, -1.0), (c5, -2.45)):
+            m.move_to([CX, y, 0])
+        c3b.move_to(c3[1])
+        cells = cell_mobs(SQ, V_END)
+        lpos = [(0.1, 0.08), (0.92, 0.08), (0.5, 0.79), (0.1, 0.56), (0.92, 0.56)]   # a free spot inside each cell
+        assert [int(np.argmin(probe_values(q, V_END))) for q in lpos] == [0, 1, 2, 3, 4]
+        lnames = VGroup(*[M(f"L_{j + 1}", size=32, color=INK).move_to(SQ.p(*q)) for j, q in enumerate(lpos)])
+        for l in lnames:
+            l.set_stroke(BG, width=5, background=True)
+        head = self.new_head(head, "6.2", "Laguerre cells")
+        self.say("sm_cells")
+        self.play(FadeOut(VGroup(f4, E1, E2, E3, E4, ylabs, vtags)), run_time=0.6)
+        self.play(FadeIn(pg), FadeIn(c1), FadeIn(c2), run_time=0.9)
+        self.at("one depot achieves")
+        self.play(FadeIn(c3), Indicate(pg[5 + jA - 1], color=ACC, scale_factor=1.3), run_time=0.8)
+        self.at("The points that choose")
+        self.play(FadeIn(cells), FadeOut(pop), FadeIn(c4), FadeIn(lnames), run_time=0.9)
+        self.at("Each point goes")
+        self.remove(pg)
+        mover = always_redraw(probe_group)
+        self.add(mover)
+        self.play(t.animate.set_value(1.0), run_time=2.2, rate_func=smooth)
+        mover.clear_updaters()
+        self.play(FadeTransform(c3[1], c3b), FadeIn(c5), run_time=0.6)
+        self.sync()
+
+        # equal prices: Voronoi cells; the walls are straight lines
+        s = ValueTracker(0.0)
+        moving = always_redraw(lambda: cell_mobs(SQ, (1 - s.get_value()) * V_END))
+        w1 = T("all prices equal: the nearest depot", size=26)
+        w2 = tag("Voronoi cells", ACC, size=24)
+        w3 = MM(r"|x - y_j|^2 - v_j", r"=", r"|x - y_k|^2 - v_k", size=36)
+        w4 = M(r"\iff\ 2\langle x,\, y_k - y_j\rangle = |y_k|^2 - |y_j|^2 + v_j - v_k", size=32)
+        w5 = T("the squared terms of x cancel: a straight line", size=24, color=ACC)
+        w6 = T("Laguerre cells: polygons, like Voronoi cells", size=26)
+        for m, y in ((w1, 1.65), (w2, 1.05), (w3, 0.1), (w4, -0.65), (w5, -1.35), (w6, -2.4)):
+            m.move_to([CX, y, 0])
+        p0, p1 = wall_segment(SQ, np.zeros(5), 2, 1)
+        wall = Line(p0, p1, color=ACC, stroke_width=7).set_z_index(2)
+        self.say("sm_voronoi")
+        self.play(FadeOut(VGroup(mover, c1, c2, c3[0], c3b, c4, c5, lnames)), run_time=0.6)
+        self.remove(cells)
+        self.add(moving)
+        self.play(FadeIn(w1), s.animate.set_value(1.0), run_time=1.8)
+        self.at("These cells are called")
+        self.play(FadeIn(w2), run_time=0.5)
+        self.at("With the squared distance")
+        self.play(FadeIn(w3), Create(wall), run_time=0.8)
+        self.at("because the squared terms")
+        self.play(FadeIn(w4), run_time=0.7)
+        self.play(FadeIn(w5), run_time=0.5)
+        self.at("So in the plane")
+        self.play(FadeOut(wall), FadeIn(w6), s.animate.set_value(0.0), run_time=1.6)
+        moving.clear_updaters()
+        self.sync()
+
+        # raising v_j makes depot j cheaper: its cell grows
+        r = ValueTracker(0.0)
+        bump = np.array([0, 0, 1.0, 0, 0])
+        grow = always_redraw(lambda: cell_mobs(SQ, V_END + r.get_value() * RAISE * bump))
+        old3 = DashedVMobject(Polygon(*[SQ.p(*p) for p in laguerre_polys(LC_Y, V_END)[2]], color=ACC, stroke_width=3),
+                              num_dashes=60).set_z_index(2)
+        b1 = MM(r"|x - y_j|^2", r"- v_j", size=44)
+        b1[0].set_color(COST)
+        b1[1].set_color(ACC)
+        b1b = SurroundingRectangle(b1[1], buff=0.1, color=ACC, stroke_width=2, corner_radius=0.08)
+        b2 = VGroup(T("careful with the sign:", size=24, color=MUTED), M(r"v_j", size=32, color=TGT),
+                    T("is subtracted", size=24, color=MUTED)).arrange(RIGHT, buff=0.12)
+        b3 = VGroup(T("raise", size=26), M(r"v_3", size=34, color=TGT), T(": depot 3 looks cheaper", size=26))
+        b3.arrange(RIGHT, buff=0.12)
+        b4 = T("its cell grows, its neighbours shrink", size=26, color=ACC)
+        for m, y in ((b1, 1.4), (b2, 0.65), (b3, -0.4), (b4, -1.2)):
+            m.move_to([CX, y, 0])
+        b1b.move_to(b1[1])
+        t3 = vtag(3).next_to(dots[2], UP, buff=0.1).set_z_index(3)
+        up3 = Arrow(ORIGIN, 0.5 * UP, buff=0, color=ACC, stroke_width=5).next_to(t3, RIGHT, buff=0.1)
+        self.say("sm_bonus")
+        self.play(FadeOut(VGroup(w1, w2, w3, w4, w5, w6)), run_time=0.5)
+        self.play(FadeIn(b1), run_time=0.5)
+        self.at("the price v j is subtracted")
+        self.play(Create(b1b), FadeIn(b2), run_time=0.6)
+        self.at("So raising")
+        self.remove(moving)
+        self.add(grow)
+        self.play(FadeIn(b3), FadeIn(t3), GrowArrow(up3), FadeIn(old3), run_time=0.7)
+        self.at("its cell grows")
+        self.play(r.animate.set_value(1.0), FadeIn(b4), run_time=1.8)
+        grow.clear_updaters()
+        self.sync()
+        square_stuff = VGroup(frame, dots, grow, old3, t3, up3, b1, b1b, b2, b3, b4)
+
+        # the running example on a line
+        P = Plane(-0.15, 1.15, 0, 1, -4.4, 4.4, -2.0, 0.2)
+        hb = 0.9
+        axes = running_axes(P, 0, 1)
+        block = uniform_block(P, 0, hb)
+        bars = VGroup(atom(P, 0, 1, hb / 3), atom(P, 1, 1, 2 * hb / 3))
+        blab = VGroup(T("1/3", size=22, color=TGT).next_to(bars[0], UP, buff=0.1),
+                      T("2/3", size=22, color=TGT).next_to(bars[1], UP, buff=0.1))
+        rtags = VGroup(vtag(1).next_to(blab[0], UP, buff=0.12), vtag(2).next_to(blab[1], UP, buff=0.12))
+        names = VGroup(M(r"\alpha", size=32, color=SRC).move_to(P.p(-0.15, 0) + 0.35 * LEFT + 0.45 * UP),
+                       M(r"\beta", size=32, color=TGT).move_to(P.p(-0.15, 1) + 0.35 * LEFT + 0.3 * UP))
+        rf = MM(r"x^2 - v_1", r"=", r"(x - 1)^2 - v_2", r"\iff", r"\text{wall} = \frac12 + \frac{v_1 - v_2}{2}",
+                size=38)
+        rf[4].set_color(ACC)
+        rf.move_to([0, 2.4, 0])
+        rfl = T("on the wall, the two depots tie", size=22, color=MUTED).next_to(rf[:3], DOWN, buff=0.15)
+        half = 0.5
+        wall_r = DashedLine(P.p(half, 0) + 0.15 * DOWN, P.p(half, 1) + 0.1 * DOWN, color=ACC, stroke_width=4,
+                            dash_length=0.12)
+        cl0 = Rectangle(width=P.p(half, 0)[0] - P.p(0, 0)[0], height=0.12, stroke_width=0, fill_color=TGT,
+                        fill_opacity=0.9).move_to(P.p(0, 0), aligned_edge=LEFT).set_z_index(2)
+        cl1 = Rectangle(width=P.p(1, 0)[0] - P.p(half, 0)[0], height=0.12, stroke_width=0, fill_color=TGT,
+                        fill_opacity=0.4).move_to(P.p(half, 0), aligned_edge=LEFT).set_z_index(2)
+        wl = T("equal prices: the wall at 1/2", size=24, color=ACC).next_to(P.p(half, 1), UP, buff=0.25)
+        br = Brace(VGroup(cl0), DOWN, buff=0.5, color=INK)
+        brl = VGroup(T("cell of 0: mass", size=26), T("1/2", size=26, color=ACC, weight=BOLD)).arrange(RIGHT, buff=0.15)
+        brl.next_to(br, DOWN, buff=0.15)
+        want = tag("wanted: 1/3", ACC, size=24).next_to(brl, RIGHT, buff=0.4)
+        self.say("sm_running")
+        self.play(FadeOut(square_stuff), run_time=0.6)
+        self.play(FadeIn(axes), FadeIn(block), FadeIn(names), run_time=0.6)
+        self.at("the depots are 0 and 1")
+        self.play(FadeIn(bars), FadeIn(blab), run_time=0.6)
+        self.at("With prices")
+        self.play(FadeIn(rtags), FadeIn(rf[:3]), FadeIn(rfl), run_time=0.7)
+        self.at("the wall between")
+        self.play(FadeIn(rf[3:]), run_time=0.7)
+        self.at("With equal prices")
+        self.play(Create(wall_r), FadeIn(cl0), FadeIn(cl1), FadeIn(wl), run_time=0.8)
+        self.at("the cell of 0 holds")
+        self.play(GrowFromCenter(br), FadeIn(brl), run_time=0.7)
+        self.at("but it should hold")
+        self.play(FadeIn(want), Indicate(blab[0], color=ACC, scale_factor=1.4), run_time=0.8)
         self.end()
