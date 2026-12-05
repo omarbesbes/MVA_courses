@@ -323,7 +323,9 @@ class RScene(Scene):
         if not getattr(self, "_timeline", None):
             return
         key = self._timeline[-1]["key"]
-        texts = [t for m in self.mobjects for t in _text_leaves(m) if t.get_fill_opacity() > 0.05]
+        # a formula reports a fill opacity of 0 at its top level (its glyphs carry it): look at the glyphs
+        texts = [t for m in self.mobjects for t in _text_leaves(m)
+                 if max([g.get_fill_opacity() for g in t.family_members_with_points()] or [0.0]) > 0.05]
         found = []
         for t in texts:
             x0, x1, y0, y1 = _box(t)
@@ -335,6 +337,8 @@ class RScene(Scene):
         for i, a in enumerate(texts):
             ax0, ax1, ay0, ay1 = _box(a)
             for b in texts[i + 1:]:
+                if a in b.get_family() or b in a.get_family():
+                    continue
                 bx0, bx1, by0, by1 = _box(b)
                 if min(ax1, bx1) - max(ax0, bx0) > 0.03 and min(ay1, by1) - max(ay0, by0) > 0.03:
                     found.append(f"text overlap: {_label(a)} / {_label(b)}")

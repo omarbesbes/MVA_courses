@@ -157,7 +157,7 @@ PICTURES = {
     "many_cost": "Two bars: 'standing still: 0', 'rotation: 2' [rot_energy] (red).",
     "many_grad_def": "A hill drawn with contour lines; green arrows perpendicular to the contours, longer "
                      "where steeper; '∇f'.",
-    "many_grad_probe": "'phi' -> '∇phi', product -> dot product, in the probe formula.",
+    "many_grad_probe": "'phi' -> '∇phi', product -> dot product, in the probe formula; then 'dot product: a · b = a1 b1 + a2 b2'.",
     "many_gradient": "Box 'least energy  =>  v is a gradient (no swirl)'; 'course book'.",
     "many_why": "'v = gradient + swirl'; a right triangle: the gradient field and the swirl as perpendicular sides, v the hypotenuse; 'energy(v) = energy(gradient) + energy(swirl)'.",
     "many_trap": "Tag 'a curve of densities does not fix v (except on a line)'.",
@@ -208,7 +208,7 @@ PICTURES = {
     "cvx_fail2": "'partial_t rho + partial_x(rho v)' with the product rho v highlighted red.",
     "cvx_momentum": "'m = rho v' (momentum = flux).",
     "cvx_linear": "'partial_t rho + div m = 0' tagged 'linear' (div, as spoken).",
-    "cvx_energy": "Several planes 2km - k^2 rho (lines in a slice) and their upper envelope m^2/rho: a bowl. 'm^2/rho = max over k of (2km - k^2 rho)'.",
+    "cvx_energy": "Several planes 2km - k^2 rho (lines in a slice) and their upper envelope m^2/rho: a bowl. 'm^2/rho = max over k of (2km - k^2 rho)'. Then the identity 'm^2/rho - (2km - k^2 rho) = (m - k rho)^2 / rho >= 0'.",
     "cvx_check": "Points (rho 1, m 2) -> 4, (3, 0) -> 0, midpoint (2, 1) -> 0.5 [J_12, J_30, J_21]; "
                  "'0.5 < 2'.",
     "cvx_inf": "The axis rho = 0: '∞ if m ≠ 0'.",

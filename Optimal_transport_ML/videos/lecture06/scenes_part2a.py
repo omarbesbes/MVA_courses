@@ -85,36 +85,6 @@ class P2(RScene):
     def at(self, frac):
         self.hold(self._t0 + frac * (self.voice_end - self._t0) - self.renderer.time)
 
-    def check_layout(self):
-        """RScene's check, but formulas count too: a MathTex reports a fill opacity of 0 at its top level (its
-        glyphs carry the opacity), so RScene.check_layout skips every formula. Same rules otherwise."""
-        if not getattr(self, "_timeline", None):
-            return
-        def visible(t):
-            return max([m.get_fill_opacity() for m in t.family_members_with_points()] or [0.0]) > 0.05
-        texts = [t for m in self.mobjects for t in _text_leaves(m) if visible(t)]
-        found = []
-        for t in texts:
-            x0, x1, y0, y1 = _box(t)
-            if x0 < -FRAME_X + SAFE or x1 > FRAME_X - SAFE or y0 < -FRAME_Y + SAFE or y1 > FRAME_Y - SAFE:
-                found.append(f"at the frame edge: {_label(t)}")
-            fs = getattr(t, "font_size", None)
-            if fs is not None and fs < MIN_FONT:
-                found.append(f"text too small ({fs:.0f}): {_label(t)}")
-        for i, a in enumerate(texts):
-            ax0, ax1, ay0, ay1 = _box(a)
-            for b in texts[i + 1:]:
-                if a in b.get_family() or b in a.get_family():
-                    continue
-                bx0, bx1, by0, by1 = _box(b)
-                if min(ax1, bx1) - max(ax0, bx0) > 0.03 and min(ay1, by1) - max(ay0, by0) > 0.03:
-                    found.append(f"text overlap: {_label(a)} / {_label(b)}")
-        beat = self._timeline[-1]
-        for w in found:
-            if w not in beat.setdefault("warnings", []):
-                beat["warnings"].append(w)
-                print(f"[layout] {type(self).__name__} {beat['key']}: {w}", flush=True)
-
     def at_text(self, phrase, lead=0.0):
         txt = NARRATION.get(self._key, "")
         i = txt.find(phrase)
@@ -671,6 +641,22 @@ class S17_CondExp(P2):
         self.play(FadeIn(n2), run_time=0.6)
         self.at_text("both averages")
         self.play(FadeIn(eq5, scale=1.2), run_time=0.6)
+        self.sync()
+
+        # chapter 5 recap
+        box = boxed(VGroup(T("a generative model moves noise onto the data", size=32),
+                           T("many motions do it", size=32),
+                           VGroup(T("our tool:", size=32, color=ACC), M(r"\mathbb{E}[Y \mid X],", size=42, color=ACC),
+                                  T("the best guess of Y from X", size=32, color=ACC)).arrange(RIGHT, buff=0.22))
+                    .arrange(DOWN, buff=0.45), color=ACC, buff=0.4)
+        fit(box, 12.5).move_to(0.3 * DOWN)
+        self.say("ce_recap")
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
+        self.play(FadeIn(box[0]), FadeIn(box[1][0]), run_time=0.7)
+        self.at_text("many motions")
+        self.play(FadeIn(box[1][1]), run_time=0.5)
+        self.at_text("Our tool")
+        self.play(FadeIn(box[1][2]), run_time=0.6)
         self.end()
 
 

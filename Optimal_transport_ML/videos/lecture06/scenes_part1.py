@@ -1103,8 +1103,12 @@ class S06_ManyVelocities(RScene):
         gp = M(r"\frac{d}{dt}\,\mathbb{E}\big[\varphi(X_t)\big] = \mathbb{E}\big[\nabla\varphi(X_t)\cdot v_t(X_t)\big]",
                size=34).move_to([3.4, -2.2, 0])
         fit(gp, 6.6)
+        dp = VGroup(T("dot product:", size=24, color=MUTED), M(r"a \cdot b = a_1 b_1 + a_2 b_2", size=32)) \
+            .arrange(RIGHT, buff=0.2).move_to([3.4, -3.15, 0])
         self.say("many_grad_probe")
         self.play(FadeIn(gp, shift=0.1 * UP), run_time=0.8)
+        self.hold(max(0.55 * self.dur("many_grad_probe") - 0.8, 0.3))
+        self.play(FadeIn(dp), run_time=0.6)
         self.sync()
 
         box = boxed(VGroup(T("least energy", size=30, color=ACC),
@@ -1112,7 +1116,7 @@ class S06_ManyVelocities(RScene):
         box.move_to([0, 1.2, 0])
         cb = T("course book", size=22, color=MUTED).next_to(box, DOWN, buff=0.15)
         self.say("many_gradient")
-        self.play(FadeOut(VGroup(contours, garr, gl)), gp.animate.move_to([0, -2.6, 0]), run_time=0.6)
+        self.play(FadeOut(VGroup(contours, garr, gl, dp)), gp.animate.move_to([0, -2.6, 0]), run_time=0.6)
         self.hold(max(self.dur("many_gradient") - 4.5, 0.5))
         self.play(FadeIn(box), FadeIn(cb), run_time=0.8)
         self.sync()
@@ -1504,7 +1508,7 @@ class S10_Paths(RScene):
         for r, (_, v, _) in zip(chart, rows):          # whole numbers without decimals
             if abs(v - round(v)) < 1e-9:
                 r[2].become(T(f"{v:.0f}", size=24, color=r[2].get_color()).move_to(r[2], aligned_edge=LEFT))
-        fit(chart, 5.4).move_to([3.9, -1.5, 0])
+        fit(chart, 5.4).move_to([3.5, -1.5, 0])
         ctitle = T("action", size=26, color=MUTED).next_to(chart, UP, buff=0.3)
         mover = Dot(G.p(0, 1), color=ACC, radius=0.09)
 
@@ -1728,11 +1732,17 @@ class S11_Convex(RScene):
         env = J.curve(ms, ms ** 2, color=FLOW, sw=5)
         jl = M(r"\frac{m^2}{\rho} = \max_k \big(2km - k^2 \rho\big)", size=36).next_to(J.p(0, 4.8), UP, buff=0.25)
         jsl = T("slice at ρ = 1: each plane is a line", size=24, color=MUTED).next_to(J.p(0, -2.0), DOWN, buff=0.2)
+        jid = M(r"\frac{m^2}{\rho} - \big(2km - k^2\rho\big) = \frac{(m - k\rho)^2}{\rho} \ge 0", size=30)
+        jid.move_to([-3.2, -3.15, 0])
+        fit(jid, 6.2)
         self.say("cvx_energy")
+        t0 = self.renderer.time
         self.play(FadeIn(en3), run_time=0.7)
         self.hold(2.5)
         self.play(LaggedStart(*[Create(p) for p in planes], lag_ratio=0.1), FadeIn(jsl), run_time=1.5)
         self.play(FadeIn(jl), run_time=0.6)
+        self.hold(max(t0 + 0.55 * self.dur("cvx_energy") - self.renderer.time, 0.3))
+        self.play(FadeIn(jid), run_time=0.6)
         self.hold(max(self.remaining() - 2.5, 0.3))
         self.play(Create(env), run_time=1.0)
         self.sync()
@@ -1753,7 +1763,7 @@ class S11_Convex(RScene):
                       DashedLine(K.p(0.5, D['J_21']), K.p(0.5, 2.0), color=MUTED, stroke_width=2))
         ktit = T("(density, momentum) along a segment", size=24, color=MUTED).next_to(K.p(0.5, 4.6), UP, buff=0.1)
         self.say("cvx_check")
-        self.play(FadeOut(VGroup(planes, env, jl, jsl)), run_time=0.5)
+        self.play(FadeOut(VGroup(planes, env, jl, jsl, jid)), run_time=0.5)
         self.play(FadeIn(kax), FadeIn(ktit), FadeIn(kl[0]), FadeIn(kv[0]), run_time=0.6)
         self.hold(1.5)
         self.play(FadeIn(kl[1]), FadeIn(kv[1]), Create(kch), run_time=0.6)

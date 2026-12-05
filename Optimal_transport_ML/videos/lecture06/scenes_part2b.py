@@ -312,9 +312,9 @@ class S22_CostChain(Beat):
         self.beat("cc_atoms")
         self.play(FadeOut(VGroup(chart, ctitle, br, brl, m1, m2, m3)), run_time=0.6)
         self.play(FadeIn(ctitle2), *grow_bars(VGroup(chart2[0])), run_time=0.7)
-        self.cue("the flow map costs")
+        self.cue("the flow map also costs")
         self.play(*grow_bars(VGroup(chart2[1])), run_time=0.6)
-        self.cue("the action, computed")
+        self.cue("The action, computed")
         self.play(*grow_bars(VGroup(chart2[2])), run_time=0.6)
         self.cue("and the pairs cost")
         self.play(*grow_bars(VGroup(chart2[3])), run_time=0.6)
@@ -322,6 +322,21 @@ class S22_CostChain(Beat):
         self.play(GrowFromCenter(br2), FadeIn(brl2), run_time=0.7)
         self.cue("Optimal destinations")
         self.play(FadeIn(fin), run_time=0.6)
+        self.sync()
+
+        # ---- cc_recap: the chapter in three lines
+        rec = boxed(VGroup(T("average the straight trips", 30, FLOW),
+                           T("right densities, no crossings, least squares", 30),
+                           T("never above its pairs; can exceed W₂²", 30, OPT))
+                    .arrange(DOWN, buff=0.32), color=ACC, buff=0.4)
+        fit(rec, 12.0).move_to(0.2 * DOWN)
+        self.beat("cc_recap")
+        self.play(FadeOut(self.others(head)), run_time=0.6)
+        self.play(FadeIn(rec[0]), FadeIn(rec[1][0], shift=0.1 * UP), run_time=0.7)
+        self.cue("The averaged field")
+        self.play(FadeIn(rec[1][1], shift=0.1 * UP), run_time=0.6)
+        self.cue("It never costs")
+        self.play(FadeIn(rec[1][2], shift=0.1 * UP), run_time=0.6)
         self.end()
 
 
@@ -559,7 +574,7 @@ class S24_Tweedie(Beat):
         self.beat("tw_check")
         self.play(FadeOut(e1), FadeOut(e2), run_time=0.5)
         self.play(FadeIn(e4n), run_time=0.5)
-        self.cue("hyperbolic tangent of y")
+        self.cue("of y over sigma")
         self.play(FadeIn(e4[0]), run_time=0.7)
         self.cue("that is, 1.2")
         self.play(FadeIn(e4[1]), run_time=0.6)
@@ -800,8 +815,7 @@ class S26_Sampling(Beat):
         PR = Plane(-3.2, 2.6, 0, 1, 1.5, 6.3, -1.5, 1.2)
         zs = load_npz("schedules.npz")
         ts = zs["t"]
-        keep = (ts <= 0.997) | (ts >= 1.0)          # drop the last few samples (the change of variables saturates)
-        ts_k, lin, vp = ts[keep], zs["linear"][keep], zs["vp"][keep]
+        ts_k, lin, vp = ts, zs["linear"], zs["vp"]
         zd = load_npz("sde.npz")
         td, pd_ = zd["t"], zd["paths"]
 
@@ -976,6 +990,24 @@ class S26_Sampling(Beat):
                   *[vpC[i].animate.set_stroke(ACC) for i in low_idx], run_time=0.8)
         self.cue("The schedule changes")
         self.play(FadeIn(e2), run_time=0.6)
+        self.sync()
+
+        # ---- smp_recap: the chapter in four lines
+        rec = boxed(VGroup(T("score: uphill on the density", 30, SCORE),
+                           T("Tweedie: denoising ↔ score ↔ velocity", 30),
+                           T("flow, or noise + score correction", 30, FLOW),
+                           T("schedule: paths change, final map does not", 30))
+                    .arrange(DOWN, buff=0.32), color=ACC, buff=0.4)
+        fit(rec, 12.0).move_to(0.2 * DOWN)
+        self.beat("smp_recap")
+        self.play(FadeOut(self.others(head)), run_time=0.6)
+        self.play(FadeIn(rec[0]), FadeIn(rec[1][0], shift=0.1 * UP), run_time=0.7)
+        self.cue("Tweedie's formula")
+        self.play(FadeIn(rec[1][1], shift=0.1 * UP), run_time=0.6)
+        self.cue("Sampling can follow")
+        self.play(FadeIn(rec[1][2], shift=0.1 * UP), run_time=0.6)
+        self.cue("The schedule changes")
+        self.play(FadeIn(rec[1][3], shift=0.1 * UP), run_time=0.6)
         self.end()
 
 
