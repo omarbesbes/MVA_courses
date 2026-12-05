@@ -1,0 +1,349 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+
+% ---------------------------------------------------------------------------------------------
+% Talk, version 2: context, method and limitations in balance (3 + 3 + 3 slides).
+% Build: latexmk -pdf slides.tex
+% Figures: slides_v2/figures (TALK=1 python figures/fig_v2_*.py) and slides/figures (talk_*.py)
+% ---------------------------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{figures/}{../slides/figures/}}
+
+\definecolor{ink}{HTML}{0B0B0B}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{rhblue}{HTML}{2A78D6}
+\definecolor{rhorange}{HTML}{EB6834}
+\definecolor{rhgray}{HTML}{898781}
+\definecolor{paper}{HTML}{FCFCFB}
+
+\usetheme{default}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=paper}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamercolor{structure}{fg=rhblue}
+\setbeamercolor{alerted text}{fg=rhorange}
+\setbeamercolor{block title}{fg=ink,bg=rhblue!12}
+\setbeamercolor{block body}{fg=ink,bg=rhblue!5}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamerfont{block title}{series=\bfseries,size=\normalsize}
+\setbeamertemplate{itemize items}{\raisebox{0.15ex}{\small\textbullet}}
+% the part of the talk is printed above each title: Context, The authors' solution, Limitations
+\setbeamertemplate{frametitle}{\vspace{0.35em}{\color{rhgray}\footnotesize\insertsectionhead}\par\vspace{-0.1em}\insertframetitle\par\vspace{-0.3em}{\color{rhblue}\rule{2.2em}{1.2pt}}}
+\setbeamertemplate{footline}{\hfill{\color{rhgray}\footnotesize\insertframenumber\,/\,\inserttotalframenumber}\hspace{1em}\vspace{0.6em}}
+\setlength{\leftmargini}{1.2em}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\msum}{\oplus}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\LN}{\operatorname{LN}}
+\newcommand{\src}[1]{{\color{rhgray}\footnotesize #1}}
+\newcommand{\key}[1]{\textbf{\color{rhblue}#1}}
+
+\title{Directions or Polytopes?}
+\author{Omar Besbes}
+\institute{Master MVA, ENS Paris-Saclay}
+\date{}
+
+\begin{document}
+
+% ------------------------------------------------------------------------------------------ title
+\begin{frame}[plain]
+  \vspace{2.2em}
+  {\Huge\bfseries Directions or Polytopes?}\par\vspace{0.5em}
+  {\Large Context, method and limits of the Minkowski representation hypothesis}\par\vspace{0.3em}
+  {\color{rhblue}\rule{3em}{1.5pt}}\par\vspace{1.3em}
+  {\large Omar Besbes}\par
+  {\color{ink2}Master MVA, ENS Paris-Saclay}\par\vspace{2.2em}
+  \src{On: T.~Fel, B.~Wang et al., \emph{Into the Rabbit Hull: From Task-Relevant Concepts in DINO to Minkowski
+  Geometry}, ICLR 2026.}
+\end{frame}
+
+% ============================================================================================
+\section{Context}
+% ============================================================================================
+
+\begin{frame}{What is in the features of DINOv2?}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.5\textwidth}
+    \begin{itemize}
+      \item \textbf{DINOv2}, a vision transformer: an image becomes 261 tokens in $\R^{768}$ (256 patches, a class
+      token, 4 registers).
+      \item Trained \textbf{without labels}: a student matches a teacher's distribution over learned prototypes,
+      on different crops of the same image.
+      \item Used \textbf{frozen}: one linear layer gives classification, segmentation, depth. Also a backbone in
+      robotics, medical imaging, generative models.
+    \end{itemize}
+    \column{0.46\textwidth}
+    \begin{block}{The question}
+      What do the features contain, and how is it organised, so that a linear read-out works for so many tasks?
+    \end{block}
+    \begin{itemize}
+      \item Attribution maps say \emph{where} the model looks, not \emph{what} it computes.
+      \item Concept-based interpretability looks for variables inside the activations. Single neurons are a poor
+      choice: they respond to unrelated concepts.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The working hypothesis: concepts are sparse directions}
+  \[ x=\sum_{j=1}^{c} z_j\,d_j,\qquad \|z\|_0\le k\ll c,\qquad c\gg d,\qquad |\langle d_i,d_j\rangle|\ \text{small} \]
+  {\small\color{ink2}$x$: a token, $d_j$: unit atoms (the concepts), $z$: a sparse code. The linear representation hypothesis (LRH).}
+  \smallskip
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+    \textbf{Why plausible: superposition}
+    \begin{itemize}
+      \item Sparse features can share dimensions with little interference.
+      \item Near-orthogonality is cheap in high dimension: 32,000 random unit vectors in $\R^{768}$ have inner
+      products of $0.036$ typically, $0.23$ at most.
+      \item Ideal packing: a Grassmannian frame; Welch bound $\mu\ge0.036$.
+    \end{itemize}
+    \column{0.48\textwidth}
+    \textbf{When is a dictionary identifiable?}
+    \begin{itemize}
+      \item From the \key{statistics of the codes}, not from the set of activations:
+      \item sparse enough codes are unique (Donoho \& Elad);
+      \item so is the dictionary, given diverse supports (Aharon et al.);
+      \item independent non-Gaussian codes: ICA (Comon).
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Finding concepts is dictionary learning}
+  \centering
+  $A\approx Z\,D$: activations (one token per row) $=$ codes $\times$ dictionary, under a constraint.\par\medskip
+  \includegraphics[width=0.85\textwidth]{fig_dictionaries}\par
+  \raggedright
+  \begin{itemize}
+    \item \key{Each constraint presupposes a geometry}, and the method can only return concepts of that shape.
+    \item Sparse autoencoders (SAEs) do this at scale, but two runs give different dictionaries. The
+    \textbf{archetypal SAE} keeps atoms in the hull of the data: stable. It is the tool of the paper.
+    \item Beyond directions: dense features, circular features, polytopes for categories, conceptual spaces.
+  \end{itemize}
+\end{frame}
+
+% ============================================================================================
+\section{The authors' solution}
+% ============================================================================================
+
+\begin{frame}{A dictionary of 32,000 concepts, and what it reveals}
+  {\small Archetypal SAE on the last layer: $c=32{,}000$ atoms, 8 active per token, 1.4M ImageNet images, $R^2>88\%$.}
+  \medskip
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+    \textbf{Part I: what tasks use}
+    \begin{itemize}
+      \item Importance of concept $i$ for output $j$: $\E[Z_i]\,(DW^\top)_{ij}$, exact for a linear probe.
+      \item Each task uses a low-dimensional family: borders (segmentation), monocular cues (depth).
+      \item \key{Elsewhere} concepts fire \emph{around} the object, only if it is present: where a concept fires
+      is not what it is about.
+      \item Register-only concepts: blur, light, style.
+    \end{itemize}
+    \column{0.48\textwidth}
+    \textbf{Part II: where the LRH strains}
+    \begin{itemize}
+      \item Three \textbf{dense} positional concepts, each on about a quarter of all tokens.
+      \item Atoms \textbf{cluster}: inner products up to $\pm0.9$ (random: $\pm0.2$; Grassmannian: $\pm0.066$).
+      \item \textbf{Antipodal} pairs $d_i\approx-d_j$: one signed axis, two atoms.
+      \item Tokens of one image form \textbf{smooth}, low-dimensional clouds, not explained by position.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The proposal: the Minkowski representation hypothesis}
+  \[ \text{(i)}\ \ \cX=\cP_1\msum\cdots\msum\cP_m,\qquad
+     \text{(ii)}\ \ x=\sum_{i\in S}\sum_{j\in\cT_i}z_ja_j,\quad z_{\cT_i}\ \text{in the simplex},\quad |S|\ll m \]
+  {\small\color{ink2}$a_j$: archetypes, grouped in tiles $\cT_i$; $\cP_i$: the hull of a tile; $\msum$: Minkowski sum; $S$: active tiles.}
+  \medskip
+  \centering
+  \includegraphics[width=0.88\textwidth]{fig_proposal}\par
+  \raggedright
+  \begin{itemize}
+    \item A rabbit token $=$ a point of an ``animal'' polytope $+$ one of a ``position'' polytope $+$ \dots
+    \item A concept is a \key{point or a region}, not a direction; more of it means closer to an archetype.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Why attention, what evidence, what consequences}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+    \textbf{Theory}
+    \begin{itemize}
+      \item One head: $y=\sum_j\alpha_jv_j\in\conv\{v_j\}$, since softmax weights are $\ge0$ and sum to 1.
+      \item Several heads, projected and added:
+      $y\in\bigoplus_hW_O^{(h)}\conv(V_h)$. Tiles $=$ heads, codes $=$ attention weights.
+      \item Sharp attention picks a vertex, exponentially fast in the margin.
+    \end{itemize}
+    \column{0.48\textwidth}
+    \textbf{Evidence} (``compatible, not proof'')
+    \begin{itemize}
+      \item \textbf{E1}: straight lines between tokens leave the data; graph paths do not.
+      \item \textbf{E2}: archetypal analysis per image beats the SAE from 10 archetypes.
+      \item \textbf{E3}: co-activations of archetypes are block-diagonal.
+    \end{itemize}
+    \textbf{Consequences}
+    \begin{itemize}
+      \item Steering saturates at the archetype.
+      \item The decomposition cannot be read off one layer.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% ============================================================================================
+\section{Limitations}
+% ============================================================================================
+
+\begin{frame}{1. Box or simplex: the two hypotheses are nested}
+  \centering
+  \includegraphics[width=0.92\textwidth]{talk_hexagon}\par
+  \raggedright\medskip
+  \begin{columns}[T,onlytextwidth]
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item A bounded linear feature is a tile with two archetypes, $\{0, Md\}$: \key{LRH $\subset$ MRH}.
+      \item The difference: inside a tile, codes share a \key{unit budget} (simplex), instead of being free
+      (box).
+    \end{itemize}
+    \column{0.48\textwidth}
+    \begin{itemize}
+      \item Hexagon $=$ three segments $=$ two triangles: \textbf{one set, both hypotheses}. Only the law of the
+      codes differs.
+      \item Same reason why non-identifiability is no argument: dictionaries are identified by their codes.
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{2. No polytope after the last LayerNorm}
+  \begin{columns}[c,onlytextwidth]
+    \column{0.6\textwidth}
+    \textbf{The attention argument is about softmax}: true for random weights, polytopes rebuilt for every
+    image, equality needs rank $\ge260$ (a head has 64), and 54\% of a token's within-image structure comes
+    from MLPs.
+    \medskip
+    \begin{block}{Proposition}
+      $\LN(x)=\gamma\odot u+\beta$ with $\|u\|^2=d$, $\mathbf 1^\top u=0$: tokens lie on an ellipsoid $\cE$.
+      $\cE$ contains no segment, so a Minkowski sum inside $\cE$ has single points as summands.
+    \end{block}
+    \textbf{On DINOv2}: $\|u\|/\sqrt d=1\pm10^{-7}$; a chord between two tokens leaves $\cE$ by 10\% of its half-length.
+    \column{0.36\textwidth}
+    \centering
+    \includegraphics[width=0.9\linewidth]{talk_ellipse}\par
+    \small Exact Minkowski geometry is impossible; at best a local approximation.
+  \end{columns}
+\end{frame}
+
+\begin{frame}{3. Signatures E1 and E2 do not discriminate}
+  \centering
+  \includegraphics[width=0.8\textwidth]{talk_chords}\par
+  \raggedright
+  \begin{itemize}
+    \item \textbf{E1}: in high dimension the midpoint of a chord is far from every sample, even inside a
+    \emph{convex} support (a). A \key{Gaussian} with the tokens' covariance gives the paper's curves (b):
+    $0.50$ and $0.19$, against $0.50$ and $0.16$ for the tokens.
+    \item \textbf{E2}: with ten centroids per image, $k$-means also beats the SAE ($0.21<0.227$), and PCA does
+    better still ($0.15$): any per-image fit beats one shared dictionary.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{3. Signature E3: a sum is not a union}
+  \centering
+  \includegraphics[width=0.92\textwidth]{talk_coactivation}\par
+  \raggedright\medskip
+  \begin{itemize}
+    \item Blocks mean that each token uses \emph{one} group of archetypes: a \key{union} of polytopes, i.e.\
+    clusters (a: 99.9\% of co-activation inside four blocks).
+    \item Tiles that add up activate together: the archetypes are sums $a_i+b_j$, and co-activation is dense
+    (b: no blocks).
+    \item On DINOv2 (c) the blocks follow the image classes: evidence for clusters, not for tiles that add up.
+  \end{itemize}
+\end{frame}
+
+% ============================================================================================
+\section{Conclusion}
+% ============================================================================================
+
+\begin{frame}{Conclusion}
+  \begin{columns}[T,onlytextwidth]
+    \column{0.31\textwidth}
+    \textbf{Context}
+    \begin{itemize}
+      \item Interpretability reads features as sparse directions and extracts them by dictionary learning.
+      \item Each method presupposes a geometry.
+    \end{itemize}
+    \column{0.31\textwidth}
+    \textbf{The authors' solution}
+    \begin{itemize}
+      \item A stable 32,000-concept dictionary of DINOv2.
+      \item Evidence that the linear picture is too narrow.
+      \item A hypothesis: sums of polytopes.
+    \end{itemize}
+    \column{0.31\textwidth}
+    \textbf{Limitations}
+    \begin{itemize}
+      \item The hypotheses are nested: box or simplex.
+      \item No exact polytope after LayerNorm.
+      \item The signatures are passed without archetypes.
+    \end{itemize}
+  \end{columns}
+  \bigskip
+  \begin{block}{What would count as evidence}
+    The joint law of the codes of a group of atoms, \key{box or simplex}, measured on factors of known value,
+    before the last normalisation, and per head with attention weights as codes.
+  \end{block}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------ backup
+\appendix
+\section{Backup}
+
+\begin{frame}{Backup: the nested proposition}
+  \textbf{Proposition.} If $x=\sum_{j\in S}z_jd_j$ with $|S|\le k$ and $0\le z_j\le M$, then $x$ satisfies MRH (ii) with
+  the same active set and tiles $\cT_j=\{0,\,Md_j\}$. Conversely, an MRH code is a non-negative linear code
+  with one equality $\sum_{j\in\cT_i}z_j=1$ per active tile.\par\medskip
+  \textbf{Proof.} $z_jd_j=(1-\tfrac{z_j}{M})\,0+\tfrac{z_j}{M}\,(Md_j)$ is a convex combination of the two archetypes.\par\medskip
+  \textbf{Repair of the definition.} (i) sums all tiles, (ii) uses few: the set described is
+  $\bigcup_{S}\bigoplus_{i\in S}\cP_i$, the counterpart of the union of cones of sparse coding.\par\medskip
+  \textbf{Tile $\{a,b,c\}$.} $x=a+\lambda_b(b-a)+\lambda_c(c-a)$: $(\lambda_b,\lambda_c)$ in a triangle (MRH) or a square
+  (two independent features).
+\end{frame}
+
+\begin{frame}{Backup: no segment after LayerNorm, and the identifiability proof}
+  \textbf{LayerNorm.} $u$ lies on a sphere $\mathbb S$. For $u\neq u'$ on $\mathbb S$, $\|(1-s)u+su'\|<\sqrt d$: open segments miss
+  $\mathbb S$. $u\mapsto\gamma\odot u+\beta$ is affine and injective ($\gamma_k\neq0$; on DINOv2 $0.19\le\gamma_k\le14.9$),
+  so segments between outputs miss $\cE$. A summand with two points would put a segment in $\cE$.\par\medskip
+  \textbf{The paper's non-identifiability proof} writes $h_\cX=(h_\cX-s)+s$ for any sublinear $0\le s\le h_\cX$. But
+  $h_\cX-s$ need not be sublinear. Triangle $T$ centred at $0$, $Q=[-0.1,0.1]\times\{0\}$, $s=h_Q$: at $u,v$ ($60^\circ$, $120^\circ$),
+  $h_T-s=0.45$, but at $u+v$ it is $1>0.9$.\par\medskip
+  \textbf{What holds}: supports decompose non-uniquely (hexagon), for linear codes too; dictionaries are identified
+  from the sparsity and the law of their codes.
+\end{frame}
+
+\begin{frame}{Backup: the signatures at a glance}
+  \centering\small
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    & DINOv2 tokens & Null (no archetypes) & Planted structure\\
+    \midrule
+    (E1) midpoint dist.\ / chord & $0.50$ (graph $0.16$) & Gaussian: $0.50$ ($0.19$) & simplex: $0.49$ ($0.15$)\\
+    (E2) error at 10 per image & AA $0.18$ & $k$-means $0.21$, PCA $0.15$ & SAE (paper) $0.227$\\
+    (E3) co-activation & blocks $\approx$ classes & union: $99.9\%$ in blocks & sum: no blocks\\
+    \bottomrule
+  \end{tabular}
+  \bigskip
+
+  \raggedright
+  \textbf{Data.} Patch tokens of 1,000 Imagenette images, last layer of DINOv2 ViT-B/14 with registers, after the
+  final normalisation; a random-weights twin; Gaussian nulls; synthetic polytopes, unions and sums. CPU only.
+\end{frame}
+
+\end{document}

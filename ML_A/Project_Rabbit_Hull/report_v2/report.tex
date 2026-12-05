@@ -1,0 +1,601 @@
+\documentclass[sigconf,nonacm,screen]{acmart}
+
+% ---------------------------------------------------------------------------------------------
+% Project report, version 2: context, method and limitations in balance.
+% Build: latexmk -pdf report.tex
+% Figures: report_v2/figures (code/figures/fig_v2_*.py) and report/figures (code/figures/fig_*.py)
+% ---------------------------------------------------------------------------------------------
+\settopmatter{printacmref=false,printfolios=true}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\graphicspath{{figures/}{../report/figures/}}
+\setlist{nosep,leftmargin=*}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\LN}{\operatorname{LN}}
+\newcommand{\msum}{\oplus}
+\newcommand{\bigmsum}{\bigoplus}
+\newcommand{\simplex}{\Delta}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cQ}{\mathcal{Q}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\diam}{\operatorname{diam}}
+\newcommand{\softmax}{\operatorname{softmax}}
+
+\title{Directions or Polytopes? Context, Method and Limits of the Minkowski Representation Hypothesis}
+\subtitle{Project report on ``Into the Rabbit Hull'' (Fel, Wang et al., ICLR 2026)}
+
+\author{Omar Besbes}
+\affiliation{%
+  \institution{Master MVA, ENS Paris-Saclay}
+  \city{Gif-sur-Yvette}
+  \country{France}}
+
+\begin{abstract}
+Vision transformers trained without labels, such as DINOv2, support many tasks through a single linear
+layer, and interpretability asks what their features contain. Its standard working assumption, the
+linear representation hypothesis (LRH), reads an activation as a sparse sum of many directions and turns
+interpretability into dictionary learning. Fel, Wang et al.\ (ICLR 2026) carry out this programme on
+DINOv2 at scale, with a dictionary of 32,000 concepts: they describe which concepts each task uses, show
+how the dictionary departs from the LRH, and propose the Minkowski representation hypothesis (MRH), in
+which a token is a sum of convex mixtures of archetypes. This report presents, in turn, the context of
+this work, the authors' solution, and its limitations. We show that the LRH with bounded codes is the
+special case of the MRH whose polytopes are segments, so that the two differ only in how the codes of a
+group are coupled, which the set of activations cannot reveal; that the final layer normalisation of the
+network leaves no room for an exact Minkowski sum; and that the three empirical signatures offered for
+the MRH are reproduced by data without archetypes.
+\end{abstract}
+
+\begin{document}
+
+\maketitle
+
+% =============================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+DINOv2~\cite{oquab2024dinov2} is a vision transformer trained on 142 million unlabelled images. Its
+frozen features, read by a single linear layer, classify images, segment them and estimate depth. What
+these features encode, and how it is organised, is the question of \emph{interpretability}. For a few
+years the field has worked under the \emph{linear representation hypothesis}
+(LRH)~\cite{elhage2022superposition,park2024linear}: an activation is a sparse combination of many more
+directions than there are dimensions, and the directions are the concepts. Finding them is a
+dictionary-learning problem, solved at scale by sparse autoencoders
+(SAEs)~\cite{bricken2023monosemanticity,cunningham2024sparse}.
+
+\citet{fel2026rabbit} apply this programme to DINOv2 with a dictionary of 32,000 concepts. They ask which
+concepts each task relies on and find specialised families, among them ``Elsewhere'' concepts that fire
+around an object rather than on it. They then measure the dictionary against the LRH and report what it
+does not predict: dense positional concepts, antipodal pairs, clustered and anisotropic atoms, smooth
+token clouds within an image. They finally propose an alternative, the \emph{Minkowski representation
+hypothesis} (MRH): a token is a sum of a few convex combinations of ``archetypes'', so that the
+activations form a Minkowski sum of polytopes. They support it by an argument on attention and three
+empirical signatures, and draw consequences for steering and for the identifiability of concepts.
+
+This report gives equal room to three questions. \S\ref{sec:context} presents the context in which the
+method was developed: self-supervised vision transformers, concept-based interpretability, the LRH and
+the dictionary-learning methods that implement it, and the alternatives to directions.
+\S\ref{sec:method} presents the authors' solution: their dictionary, what it reveals about tasks and
+geometry, the hypothesis they draw from it, and the argument and evidence they give.
+\S\ref{sec:limits} examines its limitations with short proofs and toy examples, checked on DINOv2. We
+find that the two hypotheses are nested, the LRH with bounded codes being the special case of the MRH whose
+polytopes are segments, so that only the joint law of the codes can tell them apart; that the final layer
+normalisation of DINOv2 places every token on an ellipsoid that contains no segment, hence no exact
+Minkowski sum; and that each empirical signature is reproduced by data without archetypes.
+
+% =============================================================================================
+\section{Context: concepts as sparse directions}
+\label{sec:context}
+
+\subsection{Self-supervised vision transformers}
+\label{sec:vit}
+
+A vision transformer~\cite{dosovitskiy2021image} cuts an image into patches and turns each patch into a
+vector, a \emph{token}. The model studied here, DINOv2 ViT-B/14 with
+registers~\cite{oquab2024dinov2,darcet2024registers}, maps a $224\times224$ image to $t=261$ tokens of
+dimension $d=768$: 256 patch tokens on a $16\times16$ grid, one class token used for image-level outputs,
+and four \emph{registers}, extra tokens added because, without them, the network repurposes some background
+patches for global computations. Each of the 12 blocks adds to every token the output of a multi-head
+attention layer (12 heads of dimension 64) and of an MLP, each preceded by a layer
+normalisation~\cite{ba2016layer}; a last normalisation is applied to the output. A head computes, for
+token $i$,
+\begin{equation}
+  y_i=\sum_{j=1}^{t}\alpha_{ij}\,v_j,\qquad
+  \alpha_{i\cdot}=\softmax\big(q_i^\top k_1/\sqrt{d_k},\dots,q_i^\top k_t/\sqrt{d_k}\big),
+  \label{eq:attention}
+\end{equation}
+where $q_i$, $k_j$ and $v_j$ are linear maps of the normalised tokens (query, key, value), so that $y_i$
+is a convex combination of the values. DINOv2 is trained without labels by
+self-distillation~\cite{caron2021emerging}: a student network must reproduce, on another crop of the same
+image, the output of a teacher that is a moving average of itself; both output a distribution over $K$ learned
+prototypes, and the student minimises the cross-entropy $-\sum_kp^{\mathrm t}_k\log p^{\mathrm s}_k$ to the
+teacher's distribution, which is centred and sharpened to avoid collapse. The same objective applied to
+masked patch tokens~\cite{zhou2022ibot} trains the patch features, and the KoLeo
+regulariser~\cite{sablayrolles2019spreading} adds $-\frac1n\sum_i\log\min_{j\neq i}\|f_i-f_j\|$ over a
+batch of normalised features $f_i$, pushing each feature away from its nearest neighbour. Used frozen, the features support many tasks through \emph{linear
+probes}: classification, segmentation and depth estimation each need only one linear layer on top. They
+also serve as backbones in robotics and medical imaging, as priors for generative models and as measures
+of similarity between image distributions, as surveyed in the introduction of~\citet{fel2026rabbit}. This
+wide use makes the question of their content both natural and pressing: what do the features contain,
+and how is it organised, that a single linear read-out works for so many tasks? And how can an objective
+without labels produce it?
+
+\subsection{From attribution to concepts}
+\label{sec:concepts}
+
+Attribution methods such as saliency maps~\cite{simonyan2014deep} show \emph{where} a model looks, not
+\emph{what} it computes. Concept-based interpretability looks instead for interpretable variables inside
+the activations: a direction separating images of a concept from others~\cite{kim2018tcav}, clusters of
+activations of image segments~\cite{ghorbani2019towards}, or non-negative factors of the activation
+matrix~\cite{fel2023craft}. Single neurons are a poor choice of variable: they respond to several unrelated
+concepts, they depend on an arbitrary basis, and there are only $d$ of them.
+
+\subsection{Superposition and the linear representation hypothesis}
+\label{sec:lrh}
+
+\citet{elhage2022superposition} showed on toy models that a network can store many more features than
+it has dimensions, provided the features are sparse: each is a direction, the directions are nearly
+orthogonal, and since few features are active at once, interference stays small. This phenomenology is
+the \emph{linear representation hypothesis}. In the form used by the paper, a representation
+$x\in\R^d$ satisfies the LRH if
+\begin{equation}
+  x=\sum_{j=1}^{c} z_j d_j ,\qquad \|z\|_0\le k\ll c,\qquad c\gg d,
+  \label{eq:lrh}
+\end{equation}
+for a dictionary of unit \emph{atoms} $d_1,\dots,d_c$ with small mutual coherence
+$\mu=\max_{i\neq j}|\langle d_i,d_j\rangle|$. Coherence cannot be made arbitrarily small: for $c$ unit
+vectors in $\R^d$, $\mu\ge\sqrt{(c-d)/(d(c-1))}$~\cite{welch1974lower}, which is $0.036$ for the paper's
+$c=32{,}000$ and $d=768$. Arrangements that come close to this bound are Grassmannian
+frames~\cite{strohmer2003grassmannian}, and the LRH predicts that a network packing many features would
+approach them. Near-orthogonality is cheap in high dimension: random unit vectors have inner products of
+order $1/\sqrt d$, which is $0.036$ for $d=768$, and the largest of the $5\times10^8$ inner products between
+32,000 random atoms is only about $0.23$. Exponentially many vectors can thus be nearly
+orthogonal~\cite{johnson1984extensions}, which is what superposition exploits.
+
+\subsection{Concept extraction as dictionary learning}
+\label{sec:dictionary}
+
+If the LRH holds, finding the concepts means factorising the matrix $A\in\R^{N\times d}$ of activations,
+one token per row, as
+\begin{equation}
+  A\approx ZD,\qquad \min_{Z,D}\ \|A-ZD\|_F^2\ \ \text{under a constraint},
+  \label{eq:factorisation}
+\end{equation}
+with codes $Z\in\R^{N\times c}$ and dictionary $D\in\R^{c\times d}$ whose rows are the atoms. The paper
+places the classical methods in this one family (Table~\ref{tab:methods}). As \citet{hindupur2025projecting}
+stress, each constraint presupposes a geometry of the concepts, and each method can only return concepts
+of that shape: a centroid, a direction, a cone, a hull, a few rays (Figure~\ref{fig:dictionaries}). Sparse
+dictionary learning goes back to models of the visual cortex~\cite{olshausen1996emergence}. SAEs make it
+scale: an encoder computes the codes in one pass, a sparsity mechanism keeps $k$ of them, either an
+$\ell_1$ penalty or a hard top-$k$ selection~\cite{gao2024scaling}, possibly over a whole
+batch~\cite{bussmann2024batchtopk}, and the decoder is the dictionary.
+
+\begin{table}
+  \caption{Concept extraction as the factorisation~\eqref{eq:factorisation} under a constraint.}
+  \label{tab:methods}
+  \footnotesize
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Method & Constraint & A concept is\\
+    \midrule
+    $k$-means~\cite{ghorbani2019towards} & each row of $Z$ is one-hot & a centroid\\
+    PCA & $DD^\top=I$ & a direction\\
+    NMF~\cite{lee1999learning,fel2023craft} & $Z\ge0$, $D\ge0$ & a non-negative part\\
+    Archetypal analysis~\cite{cutler1994archetypal} & rows of $Z$ in the simplex, & an extreme point\\
+    & rows of $D$ in $\conv(A)$ & \\
+    Sparse autoencoder & $Z=\Psi_\theta(A)$, $\|Z_i\|_0\le k$ & a direction, few active\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{fig_dictionaries}
+  \caption{The geometry presupposed by each concept-extraction method. One data set in the plane (grey),
+  factorised by five methods; the coloured set is the set of reconstructions each method allows: (a) three
+  centroids, (b) a line through the mean, (c) the cone spanned by two non-negative atoms, (d) the hull of
+  three archetypes, (e) three rays, for a code with one active atom. The cross marks the origin.}
+  \Description{Five panels with the same triangular point cloud: three centroids, a line, a cone from the origin, a triangle around the cloud, and three rays from the origin.}
+  \label{fig:dictionaries}
+\end{figure*}
+
+Archetypal analysis~\cite{cutler1994archetypal,morup2012archetypal} deserves a word, since the paper
+builds on it. It writes the data as $A\approx\Gamma(BA)$ with $\Gamma$ and $B$ row-stochastic: the
+archetypes $BA$ are convex mixtures of data points, and each point is approximated by a convex mixture of
+archetypes, that is, by a point of their hull (Figure~\ref{fig:dictionaries}d). It is solved by alternating
+projected gradient steps onto the simplex. Whatever the method, a dictionary is judged by its fidelity
+(the fraction of variance it explains), its sparsity, and the interpretability of its atoms, usually
+inspected through the images that activate them most and heat maps of where they fire.
+SAEs have a known weakness: two runs on the same data learn different dictionaries~\cite{paulo2025sparse},
+which undermines any interpretation of individual atoms. The \emph{archetypal SAE}~\cite{fel2025archetypal}
+fixes this by borrowing the constraint of archetypal analysis: each atom must be a convex combination of
+points of the data, written $D=SC$ with $S$ row-stochastic and $C$ a fixed set of centroids of the
+activations. Atoms stay in the region occupied by the data and are reproducible across runs. This is the
+tool of the paper.
+
+Instability raises the question of \emph{identifiability}: when do the activations determine the
+dictionary? Classical sparse coding has precise answers, and they rest on the statistics of the codes
+rather than on the set of activations. A code with fewer than $(1+1/\mu)/2$ non-zero entries is the unique
+sparsest representation of its signal~\cite{donoho2003optimally}; given enough signals with diverse sparse
+supports, the dictionary itself is unique up to permutation and scaling~\cite{aharon2006uniqueness}; and
+when the coordinates of the codes are independent and non-Gaussian, independent component analysis
+recovers them up to the same ambiguities~\cite{comon1994independent}. A dense code whose coordinates are
+independent Gaussians, by contrast, could be rotated freely: no method could recover its atoms.
+
+\subsection{Beyond directions}
+\label{sec:beyond}
+
+The LRH has been questioned from several sides. Some features are dense rather than
+sparse~\cite{sun2025dense}. Some are irreducibly multi-dimensional, such as the days of the week arranged
+on a circle~\cite{engels2025not}. Categorical variables can be represented as polytopes, whose vertices
+are the categories~\cite{park2025geometry}. The linear regions of a network have been proposed as units of
+interpretation~\cite{black2022polytope}, and activations can be decomposed into local low-dimensional
+regions rather than global directions~\cite{shafran2026directions}. In cognitive science, the theory of
+\emph{conceptual spaces}~\cite{gardenfors2000conceptual} holds that a concept is a convex region of a space
+of quality dimensions (colour, size, texture) organised around prototypes, so that everything between two
+members of a concept is a member. These questions matter beyond description: SAE directions are used to
+\emph{steer} models by adding a multiple of an atom to an activation~\cite{templeton2024scaling}, and the
+heat maps of where a concept fires are used to audit what a model relies on. Both uses depend on what a
+concept geometrically is.
+
+% =============================================================================================
+\section{The authors' solution}
+\label{sec:method}
+
+\subsection{A dictionary of 32,000 concepts}
+\label{sec:sae}
+
+The authors train an archetypal SAE on the last-layer tokens of DINOv2 for 1.4 million ImageNet images,
+solving
+\begin{equation}
+  \min_{Z,D}\ \|A-ZD\|_F^2\quad\text{s.t.}\quad Z\ge0,\ \ \|Z_i\|_0\le k,\ \ D_i\in\conv(A),
+  \label{eq:asae}
+\end{equation}
+with $c=32{,}000$ atoms, $k=8$ active atoms per token on average (BatchTopK), and the hull of the data
+approximated by 128,000 $k$-means centroids. After 50 epochs the dictionary explains more than 88\% of
+the variance of the tokens. The codes $Z$ carry the statistics of the representation (which concepts fire,
+how often, how strongly) and the dictionary $D$ its geometry. The 32,000 concepts are released in an
+interactive viewer.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=\textwidth]{fig_proposal}
+  \caption{Two pictures of a representation. (a) Linear: a token is a sparse sum of directions. (b)
+  Minkowski: a token is the sum of one point of each active polytope, here a triangle and a segment, so the
+  set of tokens is their Minkowski sum, a pentagon. (c) Why attention suggests (b): a head outputs a convex
+  combination of its value vectors, a point of their hull; the weights are given in brackets.}
+  \Description{Three diagrams: arrows from the origin combining into a point; a triangle plus a segment giving a pentagon; four points with their hull and a weighted average inside.}
+  \label{fig:proposal}
+\end{figure*}
+
+\subsection{What tasks use}
+\label{sec:tasks}
+
+For a linear probe $W\in\R^{o\times d}$ with $o$ outputs, predictions factor through the codes:
+$Y=AW^\top=Z(DW^\top)=ZW'$. The entry $W'_{ij}$ is the alignment of concept $i$ with output $j$, and the
+paper scores concept $i$ by $\E[Z_i]\,W'_{ij}$, its mean activation times its alignment. For a linear
+model this is gradient times input in the basis of concepts, the optimal attribution for the usual
+deletion and insertion criteria~\cite{fel2023holistic}. With probes for classification (ImageNet),
+segmentation (ADE20K) and depth (NYU Depth v2), three findings emerge. Each task draws on a compact family
+of concepts: the top-100 concepts of a task are more aligned with each other than random atoms, and their
+spectrum decays faster, so tasks use low-dimensional subspaces. The families are interpretable:
+segmentation relies on border detectors, and depth on three families of monocular cues (perspective,
+shading, changes of texture frequency), identified by perturbing images. Most strikingly, among the top
+concepts of many classes is an ``Elsewhere'' concept, which fires on the tokens \emph{around} the object
+and only when the object is present; masking the object switches it off~\cite{petsiuk2018rise}. Where a
+concept fires is thus not what it is about, a warning for every heat map. Finally, the paper computes the \emph{footprint} of each concept, its mean activation at each of the 261
+token positions, and the entropy of this footprint: low for a concept tied to a few positions, $\ln
+261\approx5.6$ for one that fires everywhere. Most concepts are spread out, but a tail is localised on the
+edges of the image, on the class token, or on the registers, and hundreds of concepts fire only on the four
+registers. These encode global properties of the scene: motion blur, illumination, lens distortion,
+rendering style.
+
+\subsection{Where the linear picture strains}
+\label{sec:strain}
+
+The authors then measure the dictionary against the LRH. Three concepts fire on roughly a quarter of all
+tokens each and encode the position of a token on the grid (left, right, bottom): they are dense, not
+sparse. The inner products between atoms reach $\pm0.9$, against $\pm0.2$ for random unit vectors and
+$\pm0.066$ for a Grassmannian frame computed numerically; atoms form clusters. The singular values of $D$
+fall from 22.5 to about 3.5, whereas a tight frame would have them all equal to $\sqrt{c/d}=6.46$: atoms
+crowd a few directions. Some pairs are antipodal, $d_i\approx-d_j$, such as vertical against horizontal
+lines: with non-negative codes, a signed axis needs one atom per sign. Usage, on the other hand, shows little
+structure: the spectrum of the co-activation matrix $Z^\top Z$ lies between those of random codes of the
+same sparsity and of the same matrix with shuffled entries, and co-activation correlates only weakly with
+similarity of atoms ($r=0.28$ between $Z^\top Z$ and $DD^\top$). Turning from the dictionary to the
+tokens themselves, a principal component analysis of the 256 tokens of one image, coloured by its first
+three components, gives maps that are smooth and follow the objects; fifteen components explain about
+80\% of the variance. Position does not explain this smoothness. It can be decoded linearly from the early
+layers, then its code collapses to a two-dimensional sheet in the last ones, aligned with intermediate
+principal components only, and the maps stay smooth once it is projected out. The paper reads the smooth
+clouds as tokens that interpolate between landmarks, and relates them to the prototype heads of the
+training objective, which assign each image softly to learned landmarks.
+
+\subsection{The Minkowski representation hypothesis}
+\label{sec:mrh}
+
+Synthesising these observations, the authors propose that a token is a sum of convex mixtures of
+\emph{archetypes}, in the spirit of conceptual spaces. Let $a_1,\dots,a_c\in\R^d$ be archetypes,
+partitioned into \emph{tiles} $\cT_1,\dots,\cT_m$, and let $\cP_i=\conv\{a_j:\ j\in\cT_i\}$. Writing
+$\cP\msum\cQ=\{p+q:\ p\in\cP,\ q\in\cQ\}$ for the Minkowski sum, the set $\X$ of activations of a layer
+satisfies the MRH if
+\begin{equation}
+  \text{(i)}\ \ \X=\bigmsum_{i=1}^{m}\cP_i ,\qquad
+  \text{(ii)}\ \ x=\sum_{i\in S}\ \sum_{j\in\cT_i} z_j a_j,\quad z_{\cT_i}\in\simplex,\quad |S|\ll m,
+  \label{eq:mrh}
+\end{equation}
+where $\simplex$ is the probability simplex and $S$ the set of active tiles. A token showing a rabbit
+would be the sum of a point of an ``animal'' polytope near its rabbit archetype, of a point of a
+``position'' polytope, and of a point of a ``depth'' polytope (Figure~\ref{fig:proposal}). A concept is then
+a point or a region rather than a direction, and evidence for it is proximity to an archetype rather than
+the size of an inner product. With a single tile, \eqref{eq:mrh} is archetypal
+analysis~\cite{cutler1994archetypal}.
+
+
+
+\subsection{Why attention would produce it}
+\label{sec:attention-theory}
+
+The hypothesis is grounded in the mechanism of the network. We state the paper's three results in our
+notation, with proofs in our words.
+
+\begin{lemma}[One head]
+\label{lem:head}
+For a head with values $v_1,\dots,v_t$, every output~\eqref{eq:attention} lies in
+$\conv\{v_1,\dots,v_t\}$. If the logits can reach every vector of $\R^t$ up to an additive constant as the
+query varies, every point of the relative interior of the hull is an output.
+\end{lemma}
+\begin{proof}
+The weights are non-negative and sum to one, so $y$ is a convex combination of the values. Conversely,
+softmax ignores additive constants, so for target weights $\alpha>0$ the logits $\log\alpha$ give
+$\softmax(\log\alpha)=\alpha$. Weights are never zero, hence the relative interior.
+\end{proof}
+
+An affine map keeps the codes of a convex combination and moves the archetypes:
+$W\sum_jz_ja_j+b=\sum_jz_j(Wa_j+b)$ when $\sum_jz_j=1$. A multi-head layer projects each head and adds the
+results, which gives the Minkowski structure.
+
+\begin{proposition}[Several heads]
+\label{prop:mha}
+With $H$ heads, values $v_{h,j}$, weights $\alpha_{h}$ and output projections $W_O^{(h)}$,
+\begin{equation}
+  y=\sum_{h=1}^{H}W_O^{(h)}\sum_{j=1}^{t}\alpha_{h,j}\,v_{h,j}\ \in\ \bigmsum_{h=1}^{H}\conv\{W_O^{(h)}v_{h,j}\}_j .
+  \label{eq:mha}
+\end{equation}
+\end{proposition}
+\begin{proof}
+A linear map sends the hull of a finite set to the hull of its image, so each term of the outer sum lies in
+the corresponding polytope, and a sum of one point from each set lies in their Minkowski sum.
+\end{proof}
+
+In the language of~\eqref{eq:mrh}, tiles are heads, archetypes are projected values, and codes are attention
+weights (Figure~\ref{fig:proposal}c). Finally, sharp attention selects vertices.
+
+\begin{lemma}[Low temperature]
+\label{lem:temp}
+If $\alpha=\softmax(s/\tau)$ has a unique largest logit $s_{j^\star}$ and margins $\Delta_j=s_{j^\star}-s_j$,
+then $\|\sum_j\alpha_jv_j-v_{j^\star}\|\le\diam\{v_j\}\sum_{j\neq j^\star}e^{-\Delta_j/\tau}$.
+\end{lemma}
+\begin{proof}
+$\sum_j\alpha_jv_j-v_{j^\star}=\sum_{j\neq j^\star}\alpha_j(v_j-v_{j^\star})$, each $\|v_j-v_{j^\star}\|$ is at
+most the diameter, and $\alpha_j\le e^{s_j/\tau}/e^{s_{j^\star}/\tau}=e^{-\Delta_j/\tau}$.
+\end{proof}
+
+\noindent Likewise, attention restricted to a subset of tokens selects the hull of their values, a face of
+the polytope when the subset maximises a linear function. Block-sparse attention would thus produce a union
+of smaller polytopes.
+
+\subsection{Evidence and consequences}
+\label{sec:evidence}
+
+Three observations on last-layer tokens are offered as ``compatible evidence, not proof''. (E1) Along the
+straight segment between two tokens, the distance to the nearest token grows to a peak of about 13 at the
+midpoint, whereas along a shortest path in the $k$-nearest-neighbour graph of the tokens it stays around 4
+to 5: feasible moves would follow faces of polytopes rather than straight lines. (E2) Archetypal analysis
+fitted on the 256 tokens of one image, the one-tile case of the MRH, reconstructs them better than the SAE
+(error $0.227$) as soon as it has ten archetypes (0.32, 0.26, 0.19 for 3, 5, 10). (E3) The co-activation
+matrix $A^\top A$ of the codes of an archetypal analysis with about 1,000 archetypes becomes
+block-diagonal after clustering, which is read as the tiles.
+
+Three consequences follow if the hypothesis holds. (I1) Concepts are landmarks and regions. (I2) Steering
+has a natural end point: moving a token towards an archetype saturates when the archetype is reached,
+whereas moving along a direction eventually leaves the data. For a token at the origin, an archetype
+$a=(2,1)$ and a direction $v=(1,0)$, the distance $\|tv-a\|=\sqrt{(t-2)^2+1}$ never falls below one, while
+moving along $a$ reaches it at $t=1$. This would explain why steering with SAE directions stops working at
+large amplitudes. (I3) The decomposition is not identifiable from one layer.
+Support functions $h_C(u)=\sup_{x\in C}\langle u,x\rangle$ add under Minkowski sums,
+$h_{\cP\msum\cQ}=h_\cP+h_\cQ$, so decomposing $\X$ amounts to splitting one function into a sum, which can be
+done in many ways. For instance, for every $\lambda\in(0,1)$,
+$[-1,1]^2=[-\lambda,\lambda]e_1\msum[\lambda-1,1-\lambda]e_1\msum[-1,1]e_2$. Concept
+extraction should then use the attention weights and the earlier layers, to ``explain a layer through the
+sequence of transformations that formed it''. The authors present the MRH as a working hypothesis, and
+refrain from claiming that their results contradict the LRH.
+
+% =============================================================================================
+\section{Limitations}
+\label{sec:limits}
+
+We ask three questions of the hypothesis: what it asserts that the LRH does not
+(\S\ref{sec:nested}), what the attention argument establishes (\S\ref{sec:layernorm}), and whether the
+evidence could have come out otherwise (\S\ref{sec:signatures}). Our checks use the patch tokens of 1,000
+Imagenette validation images (ten ImageNet classes) at the last layer of DINOv2 ViT-B/14 with registers,
+after the final normalisation, a twin network with random weights, Gaussian samples with the same mean and
+covariance as the tokens, and synthetic data whose geometry we control. All run on a CPU; the code and the result
+files are in the project repository.
+
+\subsection{Box or simplex: what the hypothesis asserts}
+\label{sec:nested}
+
+A Minkowski sum of convex sets is convex, and a point of $\bigmsum_{i=1}^m\cP_i$ takes a contribution from
+every tile, whereas~\eqref{eq:mrh}(ii) uses a few. The set that the paper describes in words (``a union
+over attention patterns'') is $\X=\bigcup_{S\in\cS}\bigmsum_{i\in S}\cP_i$, a union over admissible active
+sets $\cS$: the counterpart of sparse coding, whose activations fill a union of cones. In this form the two
+hypotheses can be compared.
+
+\begin{proposition}[Nested hypotheses]
+\label{prop:nested}
+Let $x=\sum_{j\in S}z_jd_j$ with $|S|\le k$ and $0\le z_j\le M$. Then $x$ satisfies~\eqref{eq:mrh}(ii) with
+the same active set and the two-point tiles $\cT_j=\{0,\,Md_j\}$. Conversely, a code
+satisfying~\eqref{eq:mrh}(ii) is a non-negative linear code over the archetypes, subject to one equality
+$\sum_{j\in\cT_i}z_j=1$ per active tile.
+\end{proposition}
+\begin{proof}
+$z_jd_j=(1-z_j/M)\,0+(z_j/M)\,Md_j$ is a convex combination of the two archetypes of $\cT_j$ (each tile with
+its own copy of the origin). The converse is a rewriting.
+\end{proof}
+
+Codes computed on finite data are bounded, so the code of an SAE is a block-convex code whose tiles are
+segments. The hypotheses part ways only at tiles with three archetypes or more, and there the difference
+lies in the codes: for a tile $\{a,b,c\}$, the coordinates of $a+\lambda_b(b-a)+\lambda_c(c-a)$ range over
+the triangle $\lambda_b+\lambda_c\le1$ under the MRH, and over a square for two independent bounded
+features. Inside a tile, features share a unit budget, as the values of a categorical variable do. This
+budget is a property of the codes, not of the set they generate. Let $g_1,g_2,g_3$ be unit vectors at
+$0^\circ$, $60^\circ$ and $120^\circ$, $S_k=[-g_k/2,g_k/2]$, and $T$ the unit equilateral triangle
+centred at the origin with edges parallel to the $g_k$. The regular hexagon $H$ with unit sides satisfies
+\begin{equation}
+  H=S_1\msum S_2\msum S_3=T\msum(-T),
+  \label{eq:hexagon}
+\end{equation}
+because the edges of a planar Minkowski sum are those of its summands sorted by angle. The first form is
+a linear code with three bounded features in the plane, the second a block-convex code with two ternary
+tiles (Figure~\ref{fig:hexagon}). No property of $H$ decides between them; the law of the points does.
+A test of the MRH against the LRH must therefore bear on the joint statistics of the codes.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=0.86\textwidth]{fig_hexagon}
+  \caption{One support, two hypotheses. The regular hexagon is (a) the sum of three segments, i.e.\ the
+  set generated by three bounded linear features in the plane, and (b) the sum of a triangle and its
+  reflection, i.e.\ a block-convex code with two three-way tiles. The law of the points differs: (c) sparse
+  linear codes load the centre and the three generators, (d) codes concentrated near the archetypes load
+  the corners. Both clouds have 4,000 points and the same support.}
+  \Description{Four panels showing a regular hexagon written as a sum of three segments and as a sum of two triangles, and two point clouds with this support.}
+  \label{fig:hexagon}
+\end{figure*}
+
+The same example qualifies consequence (I3). The paper's proof picks any sublinear $s$ with
+$0\le s\le h_\X$ and writes $h_\X=(h_\X-s)+s$; but $h_\X-s$ need not be sublinear. For the triangle $T$
+and the segment $Q=[-0.1,0.1]\times\{0\}$, $s=h_Q$ satisfies $0\le s\le h_T$, yet $f=h_T-s$ takes the value
+$0.45$ at the unit directions $u,v$ at $60^\circ$ and $120^\circ$ and the value $1>0.9$ at $u+v$. What
+holds is that a polytope can decompose into indecomposable summands in several ways, as~\eqref{eq:hexagon}
+shows. But, as recalled in \S\ref{sec:dictionary}, dictionaries are identified from the sparsity and the law
+of their codes, never from a support alone, and the MRH has the same resources.
+
+\subsection{No polytope after layer normalisation}
+\label{sec:layernorm}
+
+Proposition~\ref{prop:mha} is correct, but it is a property of softmax: it holds for random weights and
+any input, and its polytopes are spanned by the values of the current image, whereas the MRH posits
+archetypes shared by all images. Reaching every point of the hull needs $\rank K+1\ge t=261$, while the
+logits $Kq$ span at most $d_k=64$ dimensions (rank 64 on DINOv2). And a token is not an attention update:
+once the mean token of each image is removed, 54\% of the final token comes from MLP updates, which are
+not convex combinations. The last step of the network matters most.
+
+\begin{proposition}[No segment after layer normalisation]
+\label{prop:ellipsoid}
+Let $\LN(x)=\gamma\odot u+\beta$ with $u=(x-\mu(x)\one)/\sigma(x)$, $\mu$ and $\sigma$ the mean and
+standard deviation of the coordinates of $x$, and assume $\gamma_k\neq0$ for all $k$. Then no point
+strictly between two distinct outputs is an output, and a set of outputs that is a Minkowski sum
+$\cP_1\msum\dots\msum\cP_m$ has single points as summands.
+\end{proposition}
+\begin{proof}
+$u$ satisfies $\one^\top u=0$ and $\|u\|^2=d$: it lies on a sphere $\mathbb{S}$. For $u\neq u'$ on
+$\mathbb{S}$ and $0<s<1$, strict convexity of the norm gives $\|(1-s)u+su'\|<\sqrt d$. The map
+$\Phi(u)=\gamma\odot u+\beta$ is affine and injective, so the open segment between two outputs is the image
+of a segment that misses $\mathbb{S}$, and misses the ellipsoid $\cE=\Phi(\mathbb{S})$. If some $\cP_i$
+contained $p\neq p'$, then $\sum_{j\ne i}q_j+[p,p']$, with $q_j\in\cP_j$, would be a segment in $\cE$.
+\end{proof}
+
+On 256,000 DINOv2 tokens the constraint $\|u\|^2=d$ holds to a relative precision of $10^{-7}$ (the size of
+the stabilising constant neglected above), with $0.19\le\gamma_k\le14.9$. Item (i) of~\eqref{eq:mrh} can
+therefore hold only approximately, at scales where the ellipsoid is flat; the per-token statement (ii), like
+the LRH, survives. The chords leave the ellipsoid only slightly: the midpoint of a chord between two tokens
+of one image lies at 10\% of the half-chord from $\cE$ (Figure~\ref{fig:chords}a), far less than the peak of
+signature (E1).
+
+\subsection{Signatures that do not discriminate}
+\label{sec:signatures}
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=0.9\textwidth]{fig_chords}
+  \caption{Signature (E1). (a) Normalised tokens lie on an ellipsoid; a chord leaves it, slightly. (b)
+  Distance from the midpoint of a chord to the nearest sample, divided by the chord, for 20,000 points from
+  three convex supports and a sphere: in high dimension the nearest sample is an endpoint ($0.5$) whatever
+  the support. (c) The paper's test on 50,000 DINOv2 tokens and on a Gaussian with the same mean and
+  covariance: the profiles coincide along the straight path (solid) and are both low along the path in the
+  neighbour graph (dashed).}
+  \Description{Three panels: a schematic of an ellipsoid with a chord, a plot of midpoint distance against dimension, and distance profiles along paths for DINOv2 tokens and a Gaussian.}
+  \label{fig:chords}
+\end{figure*}
+
+\paragraph{(E1) Chords leave the sample, not the support.} Let $\rho$ be the distance from the midpoint of
+a chord to the nearest sample, divided by the chord; $\rho=\frac12$ means that the nearest sample is an
+endpoint, the ``triangle'' of the paper. For 20,000 points drawn uniformly in a simplex (one polytope), in a
+cube (a sum of segments) or from a Gaussian, every chord stays inside the support, yet $\rho$ rises from
+$0.01$ in dimension 2 to $0.49$--$0.50$ from dimension 50 on (Figure~\ref{fig:chords}b): a finite sample
+cannot fill a high-dimensional body~\cite{beyer1999nearest}. On DINOv2 we recover the paper's picture,
+$\rho=0.50$ on the straight path and $0.16$ on the graph path, and again ($0.50$ and $0.19$) on a Gaussian
+with the same mean and covariance, which has a convex support and no archetype (Figure~\ref{fig:chords}c);
+the graph path stays near the data by construction. The test measures sampling in high dimension, not
+the shape of the support.
+
+\paragraph{(E2) Matching the SAE is not specific to convex mixing.} Our per-image archetypal analyses
+reproduce the paper's errors (0.32, 0.25 and 0.18 for 3, 5 and 10 archetypes). On the same images,
+$k$-means with ten centroids reaches $0.21$ and PCA with nine components $0.15$, both below the SAE's
+$0.227$. Any model refitted on each image beats a single dictionary shared by all images; the comparison
+does not single out polytopes.
+
+\paragraph{(E3) A sum is not a union.} Block-diagonal co-activations mean that each token uses the
+archetypes of a single group: the signature of a union of polytopes, that is, of clusters. Tiles that add
+up predict the opposite. If $x=p+q$ with $p\in\cP_1$ and $q\in\cP_2$, the vertices of the token set are the
+sums $a_i+b_j$, on which one admissible code is the product $\alpha_i\beta_j$, which activates every pair.
+On synthetic data in $\R^{20}$ (Figure~\ref{fig:coactivation}a--b), a union of four triangles gives four
+blocks holding 99.9\% of the off-diagonal co-activation, whereas for a sum of two triangles 97\% of the pairs
+co-activate and no partition into blocks does markedly better than chance. On DINOv2, 200 archetypes fitted
+on the tokens of 100 images form blocks that largely follow the image classes (adjusted mutual information
+$0.62$; Figure~\ref{fig:coactivation}c). Signature (E3) shows that similar tokens share archetypes, as any
+clustering would; it gives no sign of tiles that add up.
+
+\begin{figure*}
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig_coactivation}
+  \caption{Signature (E3): normalised co-activation matrices of archetypal analyses. (a) A union of four
+  triangles gives blocks. (b) A Minkowski sum of two triangles gives none. (c) DINOv2, 200 archetypes fitted
+  on 100 images and ordered by the class each draws most of its usage from: the blocks largely follow the
+  ten classes.}
+  \Description{Three matrix plots: a block-diagonal matrix, a dense matrix, and a matrix with ten blocks along the diagonal.}
+  \label{fig:coactivation}
+\end{figure*}
+
+% =============================================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+The first parts of the paper are a careful natural history of a large dictionary, and nothing above
+questions them: a non-negative, sparse, nearly orthogonal code is too narrow a description of DINOv2, since
+some variables are always active, some are signed, and atoms cluster. The MRH is a legitimate refinement,
+and it asks a question that the LRH does not formulate: do features compete inside groups? Our analysis
+locates the answer in the joint law of the codes of a group, box or simplex, to be measured on factors of
+known value, before the last normalisation, and per head with the attention weights as codes. Position is
+such a factor, and there additivity does hold: the mean token at a grid position is a row effect plus a
+column effect to 97\%, although each effect is a curve rather than a simplex and position carries only 5\%
+of the variance of the tokens. Our study has its own limits. It uses one model, 1,000 images of ten classes
+and at most 50,000 tokens; its null models match first and second moments only; and without access to the
+paper's dictionary, the box-or-simplex test on its codes remains to be done.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}
