@@ -208,7 +208,7 @@ def tangent_bowl(P, pts=(-1.0, -0.5, 0.0, 0.5, 1.0), half=0.55):
 # ================================================================== S21
 class S21_Gradient(R2):
     def construct(self):
-        head = self.section("6.2", "Climbing E: the gradient")
+        head = self.section("6.3", "Climbing E: the gradient")
         f1 = MathTex(r"\frac{\partial E}{\partial v_j}", "=", "b_j", "-", r"\alpha\big(L_j(v)\big)", font_size=50)
         f1[2].set_color(TGT)
         f1[4].set_color(SRC)
@@ -427,7 +427,7 @@ class S21_Gradient(R2):
         nums_ = VGroup(*[outlined(T(str(j + 1), size=20, color=INK)).next_to(dots[j], LEFT, buff=0.12) for j in range(5)])
         ul = T("uniform mass on the unit square", size=24, color=SRC).next_to(fr, UP, buff=0.15)
         self.say("gr_2d")
-        head = self.swap_header(head, "6.3", "Gradient ascent in the plane")
+        head = self.swap_header(head, "6.4", "Gradient ascent in the plane")
         self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
         self.play(FadeIn(fr), FadeIn(mass), FadeIn(ul), run_time=0.7)
         self.cue("five depots")
@@ -643,7 +643,7 @@ def lloyd_rounds(Y0, n):
 
 class S22_Quantization(R2):
     def construct(self):
-        head = self.section("6.4", "Quantization")
+        head = self.section("6.5", "Quantization")
         prob = M(r"\min_{y_1, \dots, y_m,\ b}\ W_2^2\Big(\alpha,\ \sum_{j=1}^{m} b_j\,\delta_{y_j}\Big)", size=40)
         prob.move_to([0.9, 2.15, 0])
         pl = T("choose m points and their weights", size=24, color=MUTED).next_to(prob, DOWN, buff=0.2)
