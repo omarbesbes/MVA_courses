@@ -868,7 +868,7 @@ class S05_Continuity(RScene):
         # in the plane: a small square
         self.say("cont_2d")
         self.play(FadeOut(VGroup(bax, dens, area, ain, aout, lin, lout, la, lb, bal, n_in, n_out, n_rate, n_in_l,
-                                 n_out_l, rd)), eq.animate.move_to([3.3, -2.6, 0]).set_opacity(0.4), run_time=0.6)
+                                 n_out_l, rd)), eq.animate.move_to([3.3, -2.6, 0]).fade(0.6), run_time=0.6)
         sq = Square(side_length=2.0, color=INK, stroke_width=3).move_to([-3.2, 0.2, 0])
         c = sq.get_center()
         fl = VGroup(Arrow(c + 2.2 * LEFT, c + 1.0 * LEFT, buff=0, color=FLOW, stroke_width=5),
@@ -1150,6 +1150,15 @@ class S06_ManyVelocities(RScene):
         trap = tag("a motion of the density does not fix v (except on a line)", BAD, size=24).move_to([0, -3.2, 0])
         self.say("many_trap")
         self.play(FadeIn(trap), run_time=0.6)
+        self.sync()
+
+        rec = bullets(["a velocity field moves the particles",
+                       "density: continuity equation, mass conserved",
+                       "many fields move the same densities",
+                       "the gradient field has the least energy"], size=28)
+        rec.move_to(0.2 * DOWN)
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
+        self.reveal("many_recap", list(rec))
         self.end()
 
 
@@ -1317,7 +1326,7 @@ class S08_Theorem(RScene):
                          for zz in NORM_Q])
         mn = T("minimiser: McCann", size=28, color=OPT).next_to(thm, DOWN, buff=0.45)
         self.say("bb_minimiser")
-        self.play(curves.animate.set_opacity(0.25), run_time=0.4)
+        self.play(curves.animate.set_stroke(opacity=0.25), run_time=0.4)
         self.play(LaggedStart(*[Create(l) for l in lines], lag_ratio=0.08), FadeIn(mn), run_time=1.6)
         self.sync()
 
@@ -1562,8 +1571,13 @@ class S10_Paths(RScene):
         self.say("gp_mixture")
         self.play(FadeOut(unev), run_time=0.3)
         self.play(FadeIn(nomix), run_time=0.6)
-        self.hold(max(self.remaining() - 2.5, 0.3))
+        mlen = T(f"its length {D['path_mixture_length']:.2f} > W₂ = {D['path_straight_length']:.2f}", size=24,
+                 color=BAD).move_to(tlab.get_center())
+        fit(mlen, 6.0)
+        self.hold(max(self.remaining() - 7.5, 0.3))
         show_row(4)
+        self.hold(max(self.remaining() - 3.5, 0.3))
+        self.play(FadeOut(ticks), FadeOut(tlab), FadeIn(mlen), run_time=0.6)
         self.sync()
 
         # energy of the mixture against time
@@ -1581,7 +1595,7 @@ class S10_Paths(RScene):
         mlab = T("McCann: 17 at every time", size=24, color=OPT).next_to(E.p(0.5, 0), UP, buff=0.08)
         top = T(f"{D['mix_energy_0.05']:.0f} at t = 0.05", size=24, color=BAD).next_to(E.p(0.05, D["mix_energy_0.05"]), RIGHT, buff=0.25)
         self.say("gp_mix_why")
-        self.play(FadeOut(VGroup(gax, p0, p1, l0, l1, c_str, c_bent, c_cor, c_clk, ticks, tlab, nomix, en2, en2n)),
+        self.play(FadeOut(VGroup(gax, p0, p1, l0, l1, c_str, c_bent, c_cor, c_clk, mlen, nomix, en2, en2n)),
                   FadeOut(mover), run_time=0.5)
         self.play(FadeIn(eax), Create(mline), FadeIn(mlab), run_time=0.7)
         self.play(Create(ecurve), run_time=1.5)

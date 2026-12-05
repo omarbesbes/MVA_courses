@@ -64,7 +64,7 @@ def scene_sections():
                 continue
             m = re.search(r'section\("([^"]*)",\s*"([^"]*)"\)', line)
             if cur and m and cur not in out:
-                out[cur] = f"{m.group(1)} · {m.group(2)}"
+                out[cur] = f"{m.group(1)} · {m.group(2)}" if m.group(1) else m.group(2)
     return out
 
 

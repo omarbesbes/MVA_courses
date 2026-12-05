@@ -7,7 +7,7 @@ from fractions import Fraction
 from common import *
 from scenes_part1 import D, NORM_Q, toy_cloud, bell_pair, space_time, f2
 
-RX, CW = 4.5, 4.6                      # the formula column on the right
+RX, CW = 4.4, 4.6                      # the formula column on the right
 LIGHT_OPT = interpolate_color(ManimColor(OPT), ManimColor(WHITE), 0.45)   # approximate optimal pairs
 
 
@@ -50,7 +50,7 @@ def nice(v, nd=2):
     return f"{v:.{nd}f}"
 
 
-def mat(rows, size=32, color=INK, nd=2, h_buff=1.0, v_buff=0.62):
+def mat(rows, size=32, color=INK, nd=2, h_buff=0.85, v_buff=0.55):
     """A 2 x 2 matrix in round brackets; numbers are formatted by nice()."""
     ent = [[r if isinstance(r, str) else nice(r, nd) for r in row] for row in rows]
     m = Matrix(ent, left_bracket="(", right_bracket=")", h_buff=h_buff, v_buff=v_buff,
@@ -99,12 +99,14 @@ def legend_line(text, color, size=24, dashed=False):
     return VGroup(ln, T(text, size=size, color=color)).arrange(RIGHT, buff=0.15)
 
 
-def cost_bars(rows, width=2.4, size=26, fmts=None):
+def cost_bars(rows, width=1.8, size=26, fmts=None):
     """hbars with one number format per row."""
     chart = hbars(rows, max_value=max(r[1] for r in rows), width=width, size=size)
     for r, (_, v, c), fm in zip(chart, rows, fmts or ["{:.3f}"] * len(rows)):
-        r[2].become(T(fm.format(v), size=size, color=c).next_to(r[1], RIGHT, buff=0.18))
-    return chart
+        num = T(fm.format(v), size=size, color=c).next_to(r[1], RIGHT, buff=0.18)
+        r.remove(r[2])
+        r.add(num)
+    return chart.center()
 
 
 def show_bar(scene, row, run_time=0.7):
@@ -166,7 +168,7 @@ class S29_Gaussians(PScene):
                     T("for any Gaussian target", size=26, color=OPT)).arrange(DOWN, buff=0.15)
         rr.move_to([RX, 1.4, 0])
         book = tag("course book", ACC, size=24).next_to(rr, DOWN, buff=0.3)
-        notround = T("now: a start that is not round", size=26, color=ACC).move_to([RX, -1.4, 0])
+        notround = T("now: a start that is not round", size=24, color=ACC).move_to([RX, -1.4, 0])
         self.say("ga_round")
         self.play(FadeOut(Group(cloud, shape, slab, sig, labs, name)), run_time=0.6)
         self.play(Create(circ), FadeIn(rr[0]), run_time=0.8)
@@ -180,25 +182,27 @@ class S29_Gaussians(PScene):
         e0, e1 = G.ellipse(S0, SRC, sw=4), G.ellipse(S1, TGT, sw=4)
         l0 = M(r"\alpha_0", size=36, color=SRC).move_to(G.p(2.35, -0.5))
         l1 = M(r"\alpha_1", size=36, color=TGT).move_to(G.p(1.55, 1.5))
-        s0 = VGroup(M(r"\Sigma_0 =", size=36, color=SRC), mat(S0, size=32, color=SRC)).arrange(RIGHT, buff=0.2)
+        s0 = VGroup(M(r"\Sigma_0 =", size=34, color=SRC), mat(S0, size=28, color=SRC, v_buff=0.5)).arrange(RIGHT, buff=0.2)
         n0 = T(f"variances {S0[0, 0]:.0f} across and {S0[1, 1]:.0f} up", size=24, color=SRC)
-        s1 = VGroup(M(r"\Sigma_1 =", size=36, color=TGT), mat(S1, size=32, color=TGT)).arrange(RIGHT, buff=0.2)
+        s1 = VGroup(M(r"\Sigma_1 =", size=34, color=TGT), mat(S1, size=28, color=TGT, v_buff=0.5)).arrange(RIGHT, buff=0.2)
         n1 = T(f"tilted {tilt:.0f}°, variances {ev[1]:.0f} and {ev[0]:.0f}", size=24, color=TGT)
-        s0.move_to([RX, 2.35, 0])
-        n0.next_to(s0, DOWN, buff=0.15)
-        s1.move_to([RX, 0.75, 0])
-        n1.next_to(s1, DOWN, buff=0.15)
+        s0.move_to([RX, 2.45, 0])
+        n0.next_to(s0, DOWN, buff=0.12)
+        s1.next_to(n0, DOWN, buff=0.32).set_x(RX)
+        n1.next_to(s1, DOWN, buff=0.12)
         self.say("ga_ex")
         self.play(FadeOut(VGroup(rr, book, notround, anyt)), ReplacementTransform(circ, e0), run_time=0.8)
         self.play(FadeIn(s0), FadeIn(n0), FadeIn(l0), run_time=0.6)
         self.cue("Our target")
-        self.play(Create(e1), FadeIn(l1), FadeIn(s1), run_time=0.8)
+        self.play(Create(e1), FadeIn(l1), run_time=0.8)
         self.cue("tilted by")
         self.play(FadeIn(n1), run_time=0.5)
+        self.cue("In the usual coordinates")
+        self.play(FadeIn(s1), run_time=0.6)
         self.sync()
 
         fl = VGroup(T("independent pairs:", size=26), T("the field is linear", size=26, color=FLOW),
-                    T("flow map: an exact formula", size=26)).arrange(DOWN, buff=0.14).move_to([RX, -1.35, 0])
+                    T("flow map: an exact formula", size=26)).arrange(DOWN, buff=0.14).move_to([RX, -1.6, 0])
         prop = tag("course book, Prop. 16.8", ACC, size=24).next_to(fl, DOWN, buff=0.25)
         self.say("ga_field")
         self.play(FadeIn(fl[0]), FadeIn(fl[1]), run_time=0.6)
@@ -245,6 +249,7 @@ class S29_Gaussians(PScene):
         self.play(k.animate.set_value(nT), FadeIn(leg[0]), run_time=2.5, rate_func=linear)
         for m in list(trails) + list(movers):
             m.clear_updaters()
+        self.play(trails.animate.set_stroke(opacity=0.35), run_time=0.4)
         self.cue("Now the optimal map")
         self.play(LaggedStart(*[Create(s) for s in segs], lag_ratio=0.05), FadeIn(leg[1]), run_time=1.5)
         self.play(FadeIn(oends), run_time=0.4)
@@ -271,7 +276,7 @@ class S29_Gaussians(PScene):
         self.sync()
 
         rows = [("flow map", D["hr_cost_fm"], FLOW), ("W₂²", D["hr_W2sq"], OPT)]
-        chart = cost_bars(rows, width=2.2).move_to([RX, -1.05, 0])
+        chart = cost_bars(rows).move_to([RX, -1.05, 0])
         ctit = T("cost", size=24, color=MUTED).next_to(chart, UP, buff=0.2)
         exc = tag(f"+{D['hr_excess_pct']:.0f}%", BAD, size=26).next_to(chart, DOWN, buff=0.3)
         self.say("ga_cost")
@@ -295,7 +300,7 @@ class S29_Gaussians(PScene):
         cend = VGroup(*[Dot(H.p(Tc @ q), radius=0.07, color=OPT) for q in p0])
         straight = VGroup(*[DashedLine(H.p(q), H.p(Tc @ q), color=OPT, stroke_width=2.5) for q in p0])
         r1 = T("ellipses with the same axes", size=26).move_to([RX, 2.4, 0])
-        r2 = VGroup(T("both maps", size=26), M("=", size=36), mat(Tc, size=32)).arrange(RIGHT, buff=0.2)
+        r2 = VGroup(T("both maps", size=26), M("=", size=36), mat(Tc, size=32, nd=1)).arrange(RIGHT, buff=0.2)
         r2.move_to([RX, 1.4, 0])
         r3 = T(f"across × {nice(Tc[0, 0], 1)},  up × {nice(Tc[1, 1], 1)}", size=26).move_to([RX, 0.4, 0])
         r4 = tag("optimal", OPT, size=26).move_to([RX, -0.3, 0])
@@ -313,9 +318,9 @@ class S29_Gaussians(PScene):
         self.play(LaggedStart(*[Create(c) for c in curves], lag_ratio=0.05), FadeIn(r5), run_time=1.4)
         self.sync()
 
-        sch = VGroup(T("tilted ellipses:", size=26),
-                     tag("no schedule helps (course book)", BAD, size=24)).arrange(DOWN, buff=0.2)
-        sch.move_to([RX, -2.4, 0])
+        sch = VGroup(T("tilted ellipses:", size=26), tag("no schedule helps", BAD, size=24),
+                     T("(course book)", size=24, color=MUTED)).arrange(DOWN, buff=0.15)
+        sch.move_to([RX, -2.35, 0])
         self.say("ga_sched")
         self.play(FadeIn(sch, shift=0.1 * UP), run_time=0.7)
         self.end()
@@ -337,10 +342,10 @@ class S30_Symmetry(PScene):
         self.sync()
 
         # ---- exercise 1: the flow follows any affine change of coordinates
-        TL = M(r"\alpha_0", size=44, color=SRC).move_to([-5.2, 1.3, 0])
-        TR = M(r"g(\alpha_0)", size=44, color=SRC).move_to([-1.7, 1.3, 0])
-        BL = M(r"\alpha_1", size=44, color=TGT).move_to([-5.2, -1.6, 0])
-        BR = M(r"g(\alpha_1)", size=44, color=TGT).move_to([-1.7, -1.6, 0])
+        TL = M(r"\alpha_0", size=44, color=SRC).move_to([-4.7, 1.3, 0])
+        TR = M(r"g(\alpha_0)", size=44, color=SRC).move_to([-1.4, 1.3, 0])
+        BL = M(r"\alpha_1", size=44, color=TGT).move_to([-4.7, -1.6, 0])
+        BR = M(r"g(\alpha_1)", size=44, color=TGT).move_to([-1.4, -1.6, 0])
         top = Arrow(TL.get_right(), TR.get_left(), buff=0.25, color=INK, stroke_width=4)
         bot = Arrow(BL.get_right(), BR.get_left(), buff=0.25, color=INK, stroke_width=4)
         gt = M("g", size=38).next_to(top, UP, buff=0.12)
@@ -350,7 +355,7 @@ class S30_Symmetry(PScene):
         ml = VGroup(T("flow map", size=24, color=FLOW), M("M", size=38, color=FLOW)).arrange(DOWN, buff=0.1)
         ml.next_to(left, LEFT, buff=0.15)
         mr = M(r"g \circ M \circ g^{-1}", size=38, color=FLOW).next_to(right, RIGHT, buff=0.15)
-        uar = T("undo g, apply M, redo g", size=26, color=ACC).move_to([-3.2, -2.9, 0])
+        uar = T("undo g, apply M, redo g", size=26, color=ACC).move_to([-2.9, -2.9, 0])
         RC = 4.3
         gdef = VGroup(M(r"g(x) = Lx + b", size=38),
                       T("a linear map L, then a shift b", size=24, color=MUTED)).arrange(DOWN, buff=0.15)
@@ -384,8 +389,10 @@ class S30_Symmetry(PScene):
         segA = Line(ringA[1].get_center(), ringA[6].get_center(), color=ACC, stroke_width=4)
         segB = Line(ringB[1].get_center(), ringB[6].get_center(), color=ACC, stroke_width=4)
         ghost = Circle(radius=rad, color=DIM, stroke_width=2).move_to(cB)
-        labA = T("rotation: distances kept", size=24, color=OPT).move_to(cA + 1.9 * DOWN)
-        labB = T("shear: distances changed", size=24, color=BAD).move_to(cB + 1.9 * DOWN)
+        labA = VGroup(T("rotation:", size=24, color=OPT), T("distances kept", size=24, color=OPT))
+        labA.arrange(DOWN, buff=0.08).move_to(cA + 2.0 * DOWN)
+        labB = VGroup(T("shear:", size=24, color=BAD), T("distances changed", size=24, color=BAD))
+        labB.arrange(DOWN, buff=0.08).move_to(cB + 2.0 * DOWN)
         RC2 = 4.4
         okk = VGroup(T("rotation, mirror,", size=26), T("uniform scaling, shift:", size=26),
                      T("the optimal map follows", size=26, color=OPT)).arrange(DOWN, buff=0.12).move_to([RC2, 1.7, 0])
@@ -422,8 +429,8 @@ class S30_Symmetry(PScene):
                               stroke_width=3, max_tip_length_to_length_ratio=0.35, tip_length=0.14) for a in th])
         RC3 = 4.4
         c1 = T("round start, wide target", size=26).move_to([RC3, 2.4, 0])
-        c2 = VGroup(T("optimal map", size=26, color=OPT), M("=", size=36), mat(Ts, size=30, color=OPT))
-        c2.arrange(RIGHT, buff=0.2).move_to([RC3, 1.45, 0])
+        c2 = VGroup(T("optimal map", size=26, color=OPT), M("=", size=36), mat(Ts, size=28, color=OPT))
+        c2.arrange(RIGHT, buff=0.2).move_to([RC3 - 0.15, 1.45, 0])
         c3 = T("flow matching finds it", size=26, color=FLOW).move_to([RC3, 0.5, 0])
         c4 = VGroup(T("shear", size=26, color=ACC), M("g =", size=36, color=ACC), mat(Ash, size=30, color=ACC))
         c4.arrange(RIGHT, buff=0.2).move_to([RC3, -0.85, 0])
@@ -441,20 +448,21 @@ class S30_Symmetry(PScene):
         self.play(ApplyMatrix(Ash, VGroup(grid, hl, circ, wide, maps), about_point=K.c), FadeIn(c5), run_time=2.0)
         self.sync()
 
-        r1 = T("flow matching follows the shear:", size=26, color=FLOW).move_to([RC3, 2.4, 0])
-        r2 = VGroup(M("g", size=34), mat(Ts, size=28), M(r"g^{-1} =", size=34), mat(sh, size=28, color=FLOW))
-        r2.arrange(RIGHT, buff=0.15).move_to([RC3, 1.4, 0])
-        fit(r2, 5.2)
+        r1 = T("flow matching follows g:", size=26, color=FLOW).move_to([RC3, 2.4, 0])
+        r2 = VGroup(M("g", size=34), mat(Ts, size=30, h_buff=0.65), M(r"g^{-1} =", size=34),
+                    mat(sh, size=30, color=FLOW, h_buff=0.65))
+        r2.arrange(RIGHT, buff=0.15)
+        fit(r2, 4.8).move_to([RC3 - 0.05, 1.4, 0])
         r2[3].get_entries()[1].set_color(BAD)
         r2[3].get_entries()[2].set_color(BAD)
         r2b = T("(undo the shear, stretch, redo it)", size=24, color=MUTED).next_to(r2, DOWN, buff=0.15)
-        r3 = T("not symmetric → not optimal", size=26, color=BAD).move_to([RC3, 0.4, 0])
-        rows = [("flow matching", D["sh_cost_map"], FLOW), ("W₂²", D["sh_W2sq"], OPT)]
-        chart = cost_bars(rows, width=2.0, size=26, fmts=["{:.1f}", "{:.3f}"]).move_to([RC3, -0.95, 0])
+        r3 = T("not symmetric → not optimal", size=26, color=BAD).move_to([RC3, -0.1, 0])
+        rows = [("flow map", D["sh_cost_map"], FLOW), ("W₂²", D["sh_W2sq"], OPT)]
+        chart = cost_bars(rows, size=26, fmts=["{:.1f}", "{:.3f}"]).move_to([RC3, -1.3, 0])
         exc = tag(f"+{D['sh_excess_pct']:.0f}%", BAD, size=26).next_to(chart, DOWN, buff=0.3)
         self.say("sym_res")
         self.play(FadeOut(VGroup(c1, c2, c3, c4, c5, hl)), maps.animate.set_color(FLOW), run_time=0.6)
-        self.play(FadeIn(r1), FadeIn(r2), run_time=0.8)
+        self.play(FadeIn(r1), FadeIn(r2), FadeIn(r2b), run_time=0.8)
         self.cue("The result is not")
         self.play(FadeIn(r3), run_time=0.5)
         self.cue("It costs")
@@ -473,7 +481,7 @@ class S30_Symmetry(PScene):
         concl = tag("independent pairs cannot always find the optimal map", BAD, size=26)
         concl.next_to(mor, DOWN, buff=0.6)
         self.say("sym_moral")
-        self.play(FadeOut(VGroup(grid, circ, wide, maps, r1, r2, r3, chart, exc)), run_time=0.6)
+        self.play(FadeOut(VGroup(grid, circ, wide, maps, r1, r2, r2b, r3, chart, exc)), run_time=0.6)
         self.play(FadeIn(m1, shift=0.1 * UP), run_time=0.6)
         self.cue("but optimal transport")
         self.play(FadeIn(m2, shift=0.1 * UP), run_time=0.6)
@@ -526,7 +534,7 @@ class S31_Couplings(PScene):
         for m in movers:
             m.clear_updaters()
 
-        res = bullets(["the motion: McCann's interpolation", "flow map = T", "loss floor C = 0",
+        res = bullets(["McCann's interpolation", "flow map = T", "loss floor C = 0",
                        "one Euler step is exact"], size=26, buff=0.2)
         res.move_to([RC, 0.15, 0])
         act = T(f"pairs (z, 4 + 2z): action {D['re_W2sq']:.0f}", size=26, color=ACC).move_to([RC, -1.9, 0])
@@ -543,7 +551,7 @@ class S31_Couplings(PScene):
         self.play(FadeIn(act), run_time=0.6)
         self.sync()
 
-        catch = tag("but: needs the optimal coupling", BAD, size=26).move_to([RC, -2.8, 0])
+        catch = tag("needs the optimal coupling", BAD, size=26).move_to([RC, -2.8, 0])
         self.say("cp_catch")
         self.play(FadeIn(catch, scale=1.1), run_time=0.6)
         self.sync()
@@ -552,23 +560,30 @@ class S31_Couplings(PScene):
         tz = load_npz("toy2d.npz")
         X0, X1, sig = tz["X0"], tz["X1"], tz["sig_ot"]
         n = len(X0)
-        B = Box2((-2.8, -0.55), 0.78)
+        B = Box2((-2.75, -0.5), 0.88)
         d0 = VGroup(*[Dot(B.p(q), radius=0.08, color=SRC) for q in X0])
         d1 = VGroup(*[Dot(B.p(q), radius=0.08, color=TGT) for q in X1])
         rand = VGroup(*[Line(B.p(a), B.p(b), color=PAIR, stroke_width=2.5) for a, b in zip(X0, X1)])
         match = VGroup(*[DashedLine(B.p(X0[i]), B.p(X1[sig[i]]), color=LIGHT_OPT, stroke_width=3,
                                     dash_length=0.1) for i in range(n)])
         RC2 = 4.3
+        nzc, dtc = tz["noise"], tz["data"]
+        inb = lambda a: a[(np.abs(a[:, 0]) < 4.0) & (np.abs(a[:, 1]) < 3.4)]
+        fn = scatter_image(inb(nzc), B.c, B.s, color=SRC, half_extent=4.1, dot=2, alpha=0.3)
+        fd = scatter_image(inb(dtc), B.c, B.s, color=TGT, half_extent=4.1, dot=2, alpha=0.3)
         mt = T("minibatch optimal transport", size=28, color=ACC).move_to([RC2, 2.4, 0])
-        mb = T(f"a batch: {n} noise + {n} data points", size=24).move_to([RC2, 1.8, 0])
-        lr = legend_line("random pairs", PAIR, size=24).move_to([RC2, 1.0, 0])
+        lc = VGroup(VGroup(Dot(radius=0.06, color=SRC), T("noise", size=24, color=SRC)).arrange(RIGHT, buff=0.12),
+                    VGroup(Dot(radius=0.06, color=TGT), T("data: three clusters", size=24, color=TGT))
+                    .arrange(RIGHT, buff=0.12)).arrange(RIGHT, buff=0.4).move_to([RC2, 1.8, 0])
+        mb = T(f"big dots: a batch of {n} + {n}", size=24).move_to([RC2, 1.25, 0])
+        lr = legend_line("random pairs", PAIR, size=24).move_to([RC2, 0.6, 0])
         mm = VGroup(T("pair them: least total", size=26, color=LIGHT_OPT),
                     T("squared distance", size=26, color=LIGHT_OPT),
                     T("(assignment problem, Lecture 2)", size=24, color=MUTED)).arrange(DOWN, buff=0.12)
         mm.move_to([RC2, -0.3, 0])
         self.say("cp_mini")
         self.play(FadeOut(VGroup(frame, a0, a1, lines, oc, res, act, catch)), run_time=0.6)
-        self.play(FadeIn(mt), run_time=0.5)
+        self.play(FadeIn(mt), FadeIn(fn), FadeIn(fd), FadeIn(lc), run_time=0.7)
         self.cue("In each training")
         self.play(LaggedStart(*[FadeIn(d) for d in d0], lag_ratio=0.04),
                   LaggedStart(*[FadeIn(d) for d in d1], lag_ratio=0.04), FadeIn(mb), run_time=1.0)
@@ -578,12 +593,12 @@ class S31_Couplings(PScene):
         self.sync()
 
         rows = [("random pairs", D["toy_pairs_cost_indep"], PAIR), ("matched", D["toy_pairs_cost_ot"], LIGHT_OPT)]
-        chart = cost_bars(rows, width=2.0, size=26, fmts=["{:.1f}", "{:.1f}"]).move_to([RC2, 0.45, 0])
+        chart = cost_bars(rows, size=26, fmts=["{:.1f}", "{:.1f}"]).move_to([RC2, -0.2, 0])
         ctit = T("average squared length", size=24, color=MUTED).next_to(chart, UP, buff=0.2)
-        lm = legend_line("matched pairs", LIGHT_OPT, size=24, dashed=True).move_to([RC2, 1.8, 0])
+        lm = legend_line("matched pairs", LIGHT_OPT, size=24, dashed=True).move_to([RC2, 1.3, 0])
         papers = VGroup(T("papers: straighter trajectories,", size=24),
-                        T("fewer sampling steps", size=24)).arrange(DOWN, buff=0.1).move_to([RC2, -1.0, 0])
-        appr = tag("only approximately optimal", BAD, size=24).move_to([RC2, -1.95, 0])
+                        T("fewer sampling steps", size=24)).arrange(DOWN, buff=0.1).move_to([RC2, -1.45, 0])
+        appr = tag("only approximately optimal", BAD, size=24).move_to([RC2, -2.4, 0])
         self.say("cp_mini2")
         self.play(FadeOut(VGroup(mm, mb, lr)), rand.animate.set_stroke(opacity=0.15), run_time=0.5)
         self.play(LaggedStart(*[Create(l) for l in match], lag_ratio=0.05), FadeIn(lm), run_time=1.2)
@@ -600,16 +615,16 @@ class S31_Couplings(PScene):
         # ---- reflow
         def card(lines_, color):
             return boxed(VGroup(*[T(s, size=26) for s in lines_]).arrange(DOWN, buff=0.1), color=color, buff=0.22)
-        k1 = card(["train the flow"], FLOW).move_to([-3.0, 1.7, 0])
-        k2 = card(["generate pairs:", "noise → its destination"], PAIR).move_to([-0.9, -1.4, 0])
-        k3 = card(["train again", "on these pairs"], FLOW).move_to([-5.1, -1.4, 0])
-        ar1 = CurvedArrow(k1.get_right() + 0.1 * RIGHT, k2.get_top() + 0.1 * UP, angle=-PI / 3, color=INK)
-        ar2 = CurvedArrow(k2.get_left() + 0.1 * LEFT, k3.get_right() + 0.1 * RIGHT, angle=-PI / 4, color=INK)
-        ar3 = CurvedArrow(k3.get_top() + 0.1 * UP, k1.get_left() + 0.1 * LEFT, angle=-PI / 3, color=INK)
+        k1 = card(["train the flow"], FLOW).move_to([-2.9, 1.8, 0])
+        k2 = card(["generate pairs:", "noise → destination"], PAIR).move_to([-0.25, -1.9, 0])
+        k3 = card(["train again", "on these pairs"], FLOW).move_to([-5.45, -1.9, 0])
+        ar1 = CurvedArrow(k1.get_right() + 0.15 * RIGHT, k2.get_top() + 0.15 * UP, angle=-PI / 3, color=INK)
+        ar2 = CurvedArrow(k2.get_left() + 0.15 * LEFT, k3.get_right() + 0.15 * RIGHT, angle=-PI / 3, color=INK)
+        ar3 = CurvedArrow(k3.get_top() + 0.15 * UP, k1.get_left() + 0.15 * LEFT, angle=-PI / 3, color=INK)
         rt = VGroup(T("reflow", size=30, color=ACC, weight=BOLD),
                     T("(rectified-flow papers)", size=24, color=MUTED)).arrange(DOWN, buff=0.12).move_to([RC2, 2.2, 0])
         self.say("cp_reflow")
-        self.play(FadeOut(VGroup(d0, d1, rand, match, mt, lm, chart, ctit, papers, appr)), run_time=0.6)
+        self.play(FadeOut(Group(fn, fd, lc, d0, d1, rand, match, mt, lm, chart, ctit, papers, appr)), run_time=0.6)
         self.play(FadeIn(rt), run_time=0.5)
         self.cue("after training")
         self.play(FadeIn(k1), run_time=0.5)
@@ -651,7 +666,7 @@ class S31_Couplings(PScene):
         g3 = VGroup(T("reflow: nothing to average,", size=26), T("the same map", size=26))
         g3.arrange(DOWN, buff=0.1).move_to([RC2, -0.3, 0])
         rows = [("flow map", D["hr_cost_fm"], FLOW), ("W₂²", D["hr_W2sq"], OPT)]
-        chart2 = cost_bars(rows, width=2.0).move_to([RC2, -1.75, 0])
+        chart2 = cost_bars(rows).move_to([RC2, -1.75, 0])
         self.say("cp_fixed")
         self.play(FadeOut(VGroup(k1, k2, k3, ar1, ar2, ar3, rt, f1, f2, f3)), run_time=0.6)
         self.play(Create(e0), Create(e1), FadeIn(st), FadeIn(g1), run_time=0.8)
@@ -670,38 +685,24 @@ class S31_Couplings(PScene):
 
 
 # ================================================================== S32
-def border_points(lab, u, i, j):
-    """Midpoints between neighbouring grid cells labelled i and j (the border between two cells)."""
+def border_rows(lab, u, i, j, box, win=7):
+    """The border between cells i and j as x(y), one point per grid row (these borders run from the top of the
+    picture to its bottom), lightly smoothed."""
     pts = []
-    A, B = lab[:, :-1], lab[:, 1:]                 # horizontal neighbours
-    r, c = np.nonzero(((A == i) & (B == j)) | ((A == j) & (B == i)))
-    pts += [(0.5 * (u[cc] + u[cc + 1]), u[rr]) for rr, cc in zip(r, c)]
-    A, B = lab[:-1, :], lab[1:, :]                 # vertical neighbours
-    r, c = np.nonzero(((A == i) & (B == j)) | ((A == j) & (B == i)))
-    pts += [(u[cc], 0.5 * (u[rr] + u[rr + 1])) for rr, cc in zip(r, c)]
-    return np.array(pts)
-
-
-def border_curve(pts, origin, box, step=0.12, win=5):
-    """Order border points by their distance to the triple point, then smooth (a border is one arc)."""
-    keep = (np.abs(pts[:, 0]) <= box[0]) & (np.abs(pts[:, 1]) <= box[1])
-    pts = pts[keep]
-    d = np.linalg.norm(pts - origin, axis=1)
-    o = np.argsort(d)
-    pts, d = pts[o], d[o]
-    bins = np.arange(0, d.max() + step, step)
-    out = [origin]
-    for a, b in zip(bins[:-1], bins[1:]):
-        s = (d >= a) & (d < b)
-        if s.any():
-            out.append(pts[s].mean(0))
-    out = np.array(out)
-    if len(out) > win:                             # light moving average
+    for r in range(lab.shape[0]):
+        if abs(u[r]) > box[1]:
+            continue
+        row = lab[r]
+        c = np.nonzero(((row[:-1] == i) & (row[1:] == j)) | ((row[:-1] == j) & (row[1:] == i)))[0]
+        if len(c):
+            pts.append((0.5 * (u[c].mean() + u[c + 1].mean()), u[r]))
+    pts = np.array(pts)
+    if len(pts) > win:
         k = np.ones(win) / win
-        sm = np.c_[np.convolve(out[:, 0], k, "same"), np.convolve(out[:, 1], k, "same")]
+        sm = np.convolve(pts[:, 0], k, "same")
         h = win // 2
-        out[h:-h] = sm[h:-h]
-    return out
+        pts[h:-h, 0] = sm[h:-h]
+    return pts[np.abs(pts[:, 0]) <= box[0]]
 
 
 class S32_Atoms(PScene):
@@ -720,8 +721,8 @@ class S32_Atoms(PScene):
         noise = scatter_image(nz, Z.c, Z.s, color=SRC, half_extent=4.5, dot=3, alpha=0.6)
         pts = VGroup(*[Dot(Z.p(c), radius=0.12, color=TGT) for c in CEN])
         wtxt = f"1/{nK}"
-        wl = VGroup(*[T(wtxt, size=24, color=TGT).next_to(d, UP if c[1] > 0.5 else DOWN, buff=0.15)
-                      for d, c in zip(pts, CEN)])
+        wl = VGroup(*[M(rf"({nice(c[0])},\ {nice(c[1])})", size=30, color=INK)
+                      .next_to(d, UP if c[1] > 0.5 else DOWN, buff=0.15) for d, c in zip(pts, CEN)])
         RC = 4.3
         s1 = VGroup(T("noise: round, standard", size=26, color=SRC),
                     T(f"data: {nK} points, weight {wtxt} each", size=26, color=TGT)).arrange(DOWN, buff=0.15)
@@ -770,14 +771,13 @@ class S32_Atoms(PScene):
         mean = CEN.mean(0)
         mx = VGroup(Line(Z.p(mean) + 0.12 * (UL), Z.p(mean) + 0.12 * (DR)),
                     Line(Z.p(mean) + 0.12 * (UR), Z.p(mean) + 0.12 * (DL))).set_stroke(ACC, 5)
-        ml = T("mean", size=24, color=ACC).next_to(mx, RIGHT, buff=0.1).shift(0.18 * UP)
         i_mid = int(np.searchsorted(t3, 0.5))
-        e1 = VGroup(T("early: weights almost equal,", size=26), T("→ heads for the mean", size=26, color=ACC))
+        e1 = VGroup(T("early: weights almost equal,", size=26), T("→ heads for the mean ×", size=26, color=ACC))
         e1.arrange(DOWN, buff=0.1).move_to([RC, 1.0, 0])
         e2 = VGroup(T("late: all or nothing,", size=26), T("→ lands on one point", size=26, color=TGT))
         e2.arrange(DOWN, buff=0.1).move_to([RC, -0.6, 0])
         self.say("at_early")
-        self.play(FadeOut(VGroup(part, dirs, avg, fv, ex5, wnote, s1)), FadeIn(mx), FadeIn(ml), FadeIn(e1),
+        self.play(FadeOut(VGroup(part, dirs, avg, fv, ex5, wnote, s1)), FadeIn(mx), FadeIn(e1), FadeOut(wl),
                   run_time=0.6)
         self.add(trails, heads)
         self.play(kk.animate.set_value(i_mid), run_time=2.0, rate_func=linear)
@@ -801,20 +801,15 @@ class S32_Atoms(PScene):
             im.stretch_to_fit_width(jx.sum() * du * Z.s)
             im.stretch_to_fit_height(iy.sum() * du * Z.s)
             return im.move_to(Z.c)
-        shades = ["#173F63", "#1F5C8A", "#2C7CB5"]
+        shades = ["#11304F", "#1E5D91", "#3B88C4"]
         cim = cells_image(lab_fm, shades, 200)
-        tp = np.array([0.0, np.median(border_points(lab_fm, u, 0, 1)[:, 1].max())])
-        # the triple point of the flow's cells: where the borders 0|2 and 1|2 meet the border 0|1
-        b01 = border_points(lab_fm, u, 0, 1)
-        tp = np.array([0.0, b01[:, 1].max()])
-        fmb = VGroup(*[Z.poly(border_curve(border_points(lab_fm, u, i, j), tp, (BX, BY)), FLOW, sw=4)
-                       for i, j in ((0, 1), (0, 2), (1, 2))])
+        fmb = VGroup(*[Z.poly(border_rows(lab_fm, u, i, j, (BX, BY)), FLOW, sw=4) for i, j in ((0, 2), (1, 2))])
         c1 = VGroup(T("cells: the noise that", size=26), T("lands on each point", size=26)).arrange(DOWN, buff=0.1)
         c1.move_to([RC, 1.6, 0])
         c2 = legend_line("borders of the flow's cells", FLOW, size=24).move_to([RC, 0.6, 0])
         self.say("at_cells")
-        self.play(FadeOut(VGroup(trails, heads, mx, ml, e1, e2)), FadeOut(noise), run_time=0.6)
-        self.play(FadeIn(cim), FadeIn(c1), run_time=0.8)
+        self.play(FadeOut(VGroup(trails, heads, mx, e1, e2)), FadeOut(noise), run_time=0.6)
+        self.play(FadeIn(cim), FadeIn(c1), FadeIn(wl), run_time=0.8)
         self.bring_to_front(pts, wl)
         self.cue("In green")
         self.play(*[Create(b) for b in fmb], FadeIn(c2), run_time=1.0)
@@ -832,8 +827,8 @@ class S32_Atoms(PScene):
             psi = lambda q, m: ((q - CEN[m]) ** 2).sum() - gL[m]
             if psi(p_ + dvec, kk_) < psi(p_ + dvec, i):
                 dvec = -dvec
-            s_max = min([(BX if abs(dvec[0]) > 1e-9 else 1e9) / max(abs(dvec[0]), 1e-9) - p_[0] * np.sign(dvec[0]) / max(abs(dvec[0]), 1e-9),
-                         (BY - p_[1] * np.sign(dvec[1])) / max(abs(dvec[1]), 1e-9)])
+            s_max = min((np.sign(dvec[a]) * bb - p_[a]) / dvec[a] for a, bb in ((0, BX), (1, BY))
+                        if abs(dvec[a]) > 1e-9)
             return DashedLine(Z.p(p_), Z.p(p_ + s_max * dvec), color=OPT, stroke_width=4, dash_length=0.12)
         otb = VGroup(lag_border(0, 1, 2), lag_border(0, 2, 1), lag_border(1, 2, 0))
         o1 = VGroup(T("optimal map: three cells", size=26, color=OPT),
@@ -873,13 +868,31 @@ class S32_Atoms(PScene):
         self.play(FadeIn(d3), run_time=0.5)
         self.sync()
 
-        mo1 = tag("round Gaussian noise is not enough", BAD, size=26).move_to([RC, -2.0, 0])
-        mo2 = VGroup(T("flow matching, diffusion:", size=26), T("good maps, not the optimal one", size=26))
-        mo2.arrange(DOWN, buff=0.1).move_to([RC, -3.0, 0])
+        mo1 = tag("Gaussian noise is not enough", BAD, size=26).move_to([RC, -2.0, 0])
+        mo2 = VGroup(T("good transport maps,", size=26), T("but not the optimal one", size=26))
+        mo2.arrange(DOWN, buff=0.1).move_to([RC, -2.95, 0])
         self.say("at_moral")
         self.play(FadeIn(mo1, scale=1.1), run_time=0.6)
         self.cue("Flow matching and")
         self.play(FadeIn(mo2), run_time=0.6)
+        self.sync()
+
+        # ---- recap of chapter 8
+        rows = VGroup(T("chapter 8 in short", size=30, color=ACC, weight=BOLD),
+                      T("optimal: on a line; Gaussians with commuting covariances", size=28, color=OPT),
+                      T("not in general: tilted ellipse, three points", size=28, color=BAD),
+                      T("better couplings: straighter, not optimal", size=28, color=FLOW)).arrange(DOWN, buff=0.32)
+        rec = boxed(rows, color=ACC, buff=0.4)
+        fit(rec, 12.0).move_to(0.35 * DOWN)
+        self.say("at_recap")
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
+        self.play(FadeIn(rec[0]), FadeIn(rows[0]), run_time=0.6)
+        self.cue("the flow map is optimal")
+        self.play(FadeIn(rows[1], shift=0.1 * UP), run_time=0.6)
+        self.cue("In general it is not")
+        self.play(FadeIn(rows[2], shift=0.1 * UP), run_time=0.6)
+        self.cue("Better couplings")
+        self.play(FadeIn(rows[3], shift=0.1 * UP), run_time=0.6)
         self.end()
 
 
@@ -911,7 +924,7 @@ class S33_Schrodinger(PScene):
         env = VGroup(*[DashedVMobject(c, num_dashes=30) for c in env])
         RC = 4.3
         b1 = T("Brownian motion", size=30, color=ACC, weight=BOLD).move_to([RC, 2.2, 0])
-        b2 = T("a tiny random kick at each instant", size=24).move_to([RC, 1.6, 0])
+        b2 = T("tiny random kicks", size=26).move_to([RC, 1.6, 0])
         b3 = M(r"\text{variance} = \varepsilon\, t", size=40).move_to([RC, 0.5, 0])
         b4 = T("ε: the rate", size=26, color=MUTED).next_to(b3, DOWN, buff=0.25)
         self.say("sb_brown")
@@ -945,12 +958,12 @@ class S33_Schrodinger(PScene):
         self.sync()
 
         d1 = VGroup(T("Schrödinger bridge:", size=28, color=FLOW, weight=BOLD),
-                    T("among motions with this start and end,", size=24),
-                    T("the most likely for wiggling particles", size=24),
+                    T("right start and end,", size=26),
+                    T("the most likely motion", size=26),
                     T("= closest to free wiggling", size=26, color=ACC),
-                    T("(relative entropy)", size=24, color=MUTED)).arrange(DOWN, buff=0.15).move_to([RC, -0.9, 0])
-        fit(d1, 5.4)
+                    T("(relative entropy)", size=24, color=MUTED)).arrange(DOWN, buff=0.15).move_to([RC, 0.0, 0])
         self.say("sb_def")
+        self.play(FadeOut(q1[1:]), q1[0].animate.move_to([RC, 2.2, 0]), run_time=0.5)
         self.play(FadeIn(d1[0]), run_time=0.5)
         self.cue("among all random")
         self.play(FadeIn(d1[1]), run_time=0.5)
@@ -1064,7 +1077,7 @@ class S34_Multimarginal(PScene):
     def construct(self):
         head = self.section("9", "Going further")
         self.add(head)
-        ms, ss = np.array([-2.5, 1.0, 4.5]), np.array([0.6, 1.2, 0.8])   # three distributions (for the picture)
+        ms, ss = np.array([-3.5, -1.0, 5.5]), np.array([0.5, 0.8, 0.9])  # three distributions (for the picture)
         lam = np.ones(3) / 3
         mb, sb = lam @ ms, lam @ ss                        # their barycenter (on a line: average means and widths)
         P = Plane(-5, 7.5, 0, 1, -6.2, 6.2, -2.6, 0.4)
@@ -1074,6 +1087,7 @@ class S34_Multimarginal(PScene):
         nl = VGroup(*[M(rf"\nu_{i + 1}", size=34, color=TGT).move_to(P.p(m, 0) + (2.6 * gauss(m, m, s) + 0.3) * UP)
                       for i, (m, s) in enumerate(zip(ms, ss))])
         bary = P.density(xs, gauss(xs, mb, sb), 0, 2.6, ACC, fill=0.3)
+        blab = T("barycenter", size=24, color=ACC).move_to(P.p(mb, 0) + (2.6 * gauss(mb, mb, sb) + 0.3) * UP)
         bdef = VGroup(T("barycenter (Lecture 3):", size=26, color=ACC),
                       M(r"\text{minimises } \sum_k \lambda_k\, W_2^2(\,\cdot\,, \nu_k)", size=36)).arrange(DOWN, buff=0.15)
         bdef.move_to([2.6, 2.1, 0])
@@ -1082,14 +1096,14 @@ class S34_Multimarginal(PScene):
         self.cue("Lecture 3 defined")
         self.play(FadeIn(bdef[0]), run_time=0.5)
         self.cue("the distribution that")
-        self.play(FadeIn(bdef[1]), FadeIn(bary), run_time=0.8)
+        self.play(FadeIn(bdef[1]), FadeIn(bary), FadeIn(blab), run_time=0.8)
         self.sync()
 
         # ---- teams: one point per distribution, drawn jointly
-        ys = [2.0, 0.8, -0.4]
-        Ps = [Plane(-5, 7.5, 0, 1, -6.3, 1.4, y, y + 1) for y in ys]
+        ys = [1.6, 0.45, -0.7]
+        Ps = [Plane(-5, 7.5, 0, 1, -5.6, 1.6, y, y + 1) for y in ys]
         axes = VGroup(*[p.hline(0) for p in Ps])
-        sb3 = VGroup(*[p.density(xs, gauss(xs, m, s), 0, 1.3, TGT, fill=0.2) for p, m, s in zip(Ps, ms, ss)])
+        sb3 = VGroup(*[p.density(xs, gauss(xs, m, s), 0, 1.1, TGT, fill=0.2) for p, m, s in zip(Ps, ms, ss)])
         nl3 = VGroup(*[M(rf"\nu_{i + 1}", size=30, color=TGT).next_to(p.p(-5, 0), LEFT, buff=0.12)
                        for i, p in enumerate(Ps)])
         rng = np.random.default_rng(5)
@@ -1104,7 +1118,7 @@ class S34_Multimarginal(PScene):
                     T("drawn jointly", size=26)).arrange(DOWN, buff=0.12).move_to([RC, 1.5, 0])
         t2 = T("each team has a cost", size=26).move_to([RC, 0.0, 0])
         self.say("mm_def")
-        self.play(FadeOut(VGroup(ax, bells, nl, bary, bdef)), run_time=0.5)
+        self.play(FadeOut(VGroup(ax, bells, nl, bary, blab, bdef)), run_time=0.5)
         self.play(FadeIn(axes), FadeIn(sb3), FadeIn(nl3), run_time=0.7)
         self.cue("Instead of pairs")
         self.play(LaggedStart(*[FadeIn(t) for t in rteams], lag_ratio=0.15), FadeIn(t1), run_time=1.4)
@@ -1112,21 +1126,22 @@ class S34_Multimarginal(PScene):
         self.play(FadeIn(t2), run_time=0.5)
         self.sync()
 
-        Pm = Plane(-5, 7.5, 0, 1, -6.3, 1.4, -2.9, -1.9)
+        Pm = Plane(-5, 7.5, 0, 1, -5.6, 1.6, -2.95, -1.95)
         maxis = Pm.hline(0)
         mlab = T("means", size=24, color=ACC).next_to(Pm.p(-5, 0), LEFT, buff=0.12)
         zq = NORM_Q
         oteams = VGroup(*[team(ms + ss * z, OPT) for z in zq])
         mdots = VGroup(*[Dot(Pm.p(mb + sb * z, 0), radius=0.07, color=ACC) for z in zq])
-        mbell = Pm.density(xs, gauss(xs, mb, sb), 0, 1.3, ACC, fill=0.3)
+        mbell = Pm.density(xs, gauss(xs, mb, sb), 0, 1.1, ACC, fill=0.3)
         c1 = VGroup(T("team cost:", size=26), M(r"\sum_k \lambda_k\,(x_k - \bar x)^2", size=36)).arrange(RIGHT, buff=0.2)
         c1.move_to([RC, 1.9, 0])
         c2 = VGroup(M(r"\bar x = \sum_k \lambda_k\, x_k", size=36),
                     T("the weighted mean", size=24, color=MUTED)).arrange(DOWN, buff=0.12).move_to([RC, 0.8, 0])
         c3 = legend_line("the cheapest teams", OPT).move_to([RC, -0.4, 0])
         c4 = VGroup(T("their means are distributed", size=26, color=ACC),
-                    T("as the barycenter (course book)", size=26, color=ACC)).arrange(DOWN, buff=0.1)
-        c4.move_to([RC, -1.6, 0])
+                    T("as the barycenter", size=26, color=ACC),
+                    T("(course book)", size=24, color=MUTED)).arrange(DOWN, buff=0.1)
+        c4.move_to([RC, -1.75, 0])
         self.say("mm_bar")
         self.play(FadeOut(VGroup(t1, t2)), run_time=0.4)
         self.play(FadeIn(c1), run_time=0.6)
@@ -1180,11 +1195,12 @@ class S34_Multimarginal(PScene):
                                                   color=ACC) for z in NORM_Q]))
         lk = VGroup(T("the motion of part 1:", size=26),
                     T("at each time t, a weighted", size=26, color=ACC),
-                    T("barycenter of start and end", size=26, color=ACC)).arrange(DOWN, buff=0.12).move_to([RC2, -2.2, 0])
+                    T("barycenter of start and end", size=26, color=ACC)).arrange(DOWN, buff=0.12).move_to([RC2, 0.0, 0])
         self.say("mm_link")
         self.remove(hbell, mid)
         self.add(mbel, mdot)
-        self.play(FadeIn(lk), w4.animate.set_opacity(0.35), run_time=0.6)
+        self.play(FadeOut(VGroup(w1, w3, w4)), run_time=0.4)
+        self.play(FadeIn(lk), run_time=0.6)
         self.play(tt.animate.set_value(1.0), run_time=1.5)
         self.play(tt.animate.set_value(0.0), run_time=2.0)
         self.play(tt.animate.set_value(0.5), run_time=1.2)
@@ -1196,7 +1212,8 @@ class S34_Multimarginal(PScene):
 # ================================================================== S35
 class S35_Summary(PScene):
     def construct(self):
-        head = T("Summary", size=34, color=ACC, weight=BOLD).to_corner(UL, buff=0.5)
+        head = self.section("", "Summary")
+        head[0].remove(head[0][0])                          # no chapter number: drop the empty text
         texts = ["continuity; cheapest: no swirl",
                  "least action = W₂²: McCann",
                  "flow matching: average segment velocities",

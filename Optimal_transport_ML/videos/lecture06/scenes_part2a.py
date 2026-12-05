@@ -3,6 +3,7 @@ Every number on screen comes from data/l6.json or a data/*.npz file (data/comput
 1-D pictures: space across, time up (t = 0 at the bottom, t = 1 at the top), as in part 1."""
 
 from common import *
+from common import _box, _label, _text_leaves
 from scenes_part1 import D, NORM_Q, toy_cloud, bell_pair, space_time, f2
 
 RX, CW = 4.55, 4.6        # the formula column at the right of a space-time diagram: centre and width
@@ -83,6 +84,36 @@ class P2(RScene):
 
     def at(self, frac):
         self.hold(self._t0 + frac * (self.voice_end - self._t0) - self.renderer.time)
+
+    def check_layout(self):
+        """RScene's check, but formulas count too: a MathTex reports a fill opacity of 0 at its top level (its
+        glyphs carry the opacity), so RScene.check_layout skips every formula. Same rules otherwise."""
+        if not getattr(self, "_timeline", None):
+            return
+        def visible(t):
+            return max([m.get_fill_opacity() for m in t.family_members_with_points()] or [0.0]) > 0.05
+        texts = [t for m in self.mobjects for t in _text_leaves(m) if visible(t)]
+        found = []
+        for t in texts:
+            x0, x1, y0, y1 = _box(t)
+            if x0 < -FRAME_X + SAFE or x1 > FRAME_X - SAFE or y0 < -FRAME_Y + SAFE or y1 > FRAME_Y - SAFE:
+                found.append(f"at the frame edge: {_label(t)}")
+            fs = getattr(t, "font_size", None)
+            if fs is not None and fs < MIN_FONT:
+                found.append(f"text too small ({fs:.0f}): {_label(t)}")
+        for i, a in enumerate(texts):
+            ax0, ax1, ay0, ay1 = _box(a)
+            for b in texts[i + 1:]:
+                if a in b.get_family() or b in a.get_family():
+                    continue
+                bx0, bx1, by0, by1 = _box(b)
+                if min(ax1, bx1) - max(ax0, bx0) > 0.03 and min(ay1, by1) - max(ay0, by0) > 0.03:
+                    found.append(f"text overlap: {_label(a)} / {_label(b)}")
+        beat = self._timeline[-1]
+        for w in found:
+            if w not in beat.setdefault("warnings", []):
+                beat["warnings"].append(w)
+                print(f"[layout] {type(self).__name__} {beat['key']}: {w}", flush=True)
 
     def at_text(self, phrase, lead=0.0):
         txt = NARRATION.get(self._key, "")
@@ -306,10 +337,12 @@ class S16_Generative(P2):
         nn = T("neural network: a flexible function, fitted to examples", size=28).move_to([0, 2.0, 0])
 
         def card(n, title, sub, color, icon):
-            body = VGroup(icon, VGroup(T(n, size=30, color=ACC, weight=BOLD), T(title, size=28)).arrange(RIGHT, buff=0.2),
-                          T(sub, size=24, color=MUTED)).arrange(DOWN, buff=0.28)
             box = RoundedRectangle(width=3.9, height=2.9, corner_radius=0.15, color=color, stroke_width=2)
-            return VGroup(box, body.move_to(box))
+            ttl_ = VGroup(T(n, size=30, color=ACC, weight=BOLD), T(title, size=28)).arrange(RIGHT, buff=0.2)
+            icon.move_to(box.get_center() + 0.7 * UP)
+            ttl_.move_to(box.get_center() + 0.15 * DOWN)
+            sb = T(sub, size=24, color=MUTED).move_to(box.get_center() + 0.75 * DOWN)
+            return VGroup(box, icon, ttl_, sb)
         ic1 = VGroup(Dot([-0.7, 0, 0], color=SRC, radius=0.1), Dot([0.7, 0, 0], color=TGT, radius=0.1),
                      Arrow([-0.55, 0, 0], [0.52, 0, 0], buff=0, color=INK, stroke_width=3))
         ic2 = VGroup(*[Arrow([x, y, 0], [x + 0.35, y + 0.12 * np.sin(3 * x + y), 0], buff=0, color=FLOW,
@@ -384,6 +417,7 @@ class S17_CondExp(P2):
     def construct(self):
         head = self.section("5", "Generative models")
         self.add(head)
+        RX, CW = 4.35, 4.9      # a slightly wider formula column in this scene
         t_small = T("a tool from probability", size=30, color=MUTED).move_to([0, 0.7, 0])
         t_big = T("the conditional expectation", size=46, color=ACC, weight=BOLD).move_to([0, -0.1, 0])
         self.say("ce_intro")
@@ -416,7 +450,7 @@ class S17_CondExp(P2):
         self.sync()
 
         # the four pairs: table and scatter plot
-        Q = Plane(-0.5, 1.5, 0, 7, -3.4, 1.0, -2.7, 1.9)
+        Q = Plane(-0.5, 1.5, 0, 7, -3.5, 0.7, -2.7, 1.9)
         qax = VGroup(Line(Q.p(-0.5, 0), Q.p(1.5, 0), color=DIM, stroke_width=2),
                      Line(Q.p(-0.5, 0), Q.p(-0.5, 7), color=DIM, stroke_width=2))
         for k in (0, 1):
@@ -438,7 +472,7 @@ class S17_CondExp(P2):
         tline = Line(hdr.get_corner(DL) + 0.12 * DOWN + 0.2 * LEFT, hdr.get_corner(DR) + 0.12 * DOWN + 0.2 * RIGHT,
                      color=DIM, stroke_width=1.5)
         tq = T("¼ each", size=24, color=MUTED).next_to(table, DOWN, buff=0.3)
-        tab = VGroup(table, tline, tq).move_to([-5.6, -0.2, 0])
+        tab = VGroup(table, tline, tq).move_to([-5.75, -0.2, 0])
         dsm = cond(36).move_to([RX, 2.5, 0])
 
         def avg_bar(k, val, color=ACC):
@@ -447,10 +481,10 @@ class S17_CondExp(P2):
         lb0 = T(num(D["ce_E0"]), size=26, color=ACC).next_to(bar0, RIGHT, buff=0.12)
         lb1 = T(num(D["ce_E1"]), size=26, color=ACC).next_to(bar1, RIGHT, buff=0.12)
         ys = {k: [y for x, y in CE_PAIRS if x == k] for k in (0, 1)}
-        e0 = MathTex(r"X = 0:\ \ \tfrac{%d + %d}{2} =" % tuple(ys[0]), num(D["ce_E0"]), font_size=36)
-        e1 = MathTex(r"X = 1:\ \ \tfrac{%d + %d}{2} =" % tuple(ys[1]), num(D["ce_E1"]), font_size=36)
+        e0 = MathTex(r"X = 0:\ \ \frac{%d + %d}{2} =" % tuple(ys[0]), num(D["ce_E0"]), font_size=36)
+        e1 = MathTex(r"X = 1:\ \ \frac{%d + %d}{2} =" % tuple(ys[1]), num(D["ce_E1"]), font_size=36)
         e0[1].set_color(ACC); e1[1].set_color(ACC)
-        VGroup(e0, e1).arrange(DOWN, buff=0.4, aligned_edge=LEFT).move_to([RX, 1.0, 0])
+        VGroup(e0, e1).arrange(DOWN, buff=0.45, aligned_edge=LEFT).move_to([RX, 0.8, 0])
         self.say("ce_example")
         self.play(FadeOut(VGroup(d2, legs)), ReplacementTransform(d1, dsm), run_time=0.7)
         self.play(FadeIn(tab), FadeIn(qax), run_time=0.7)
@@ -466,7 +500,7 @@ class S17_CondExp(P2):
         self.sync()
 
         # a cloud of pairs and the regression curve
-        Qc = Plane(0, 4, -0.5, 5, -5.6, 1.2, -2.8, 1.9)
+        Qc = Plane(0, 4, -0.5, 5, -5.7, 0.8, -2.8, 1.9)
         cax = VGroup(Line(Qc.p(0, -0.5), Qc.p(4, -0.5), color=DIM, stroke_width=2),
                      Line(Qc.p(0, -0.5), Qc.p(0, 5), color=DIM, stroke_width=2),
                      M("X", size=30, color=MUTED).next_to(Qc.p(4, -0.5), RIGHT, buff=0.15),
@@ -486,7 +520,8 @@ class S17_CondExp(P2):
         trace = always_redraw(lambda: Qc.curve(gx[gx <= xt.get_value() + 1e-9] if xt.get_value() > 0.37 else gx[:2],
                                                reg(gx[gx <= xt.get_value() + 1e-9]) if xt.get_value() > 0.37 else reg(gx[:2]),
                                                color=ACC, sw=4))
-        s1 = T("slice at x: average the Y values", size=26).move_to([RX, 1.2, 0])
+        s1 = VGroup(T("slice at x:", size=26), T("average the Y values in it", size=26)).arrange(DOWN, buff=0.12)
+        s1.move_to([RX, 1.2, 0])
         s2 = VGroup(T("as x moves:", size=26), T("the regression curve", size=28, color=ACC)).arrange(DOWN, buff=0.12)
         s2.move_to([RX, 0.0, 0])
         self.say("ce_slice")
@@ -512,16 +547,16 @@ class S17_CondExp(P2):
         sq_best = [int(round((y - best[x]) ** 2)) for x, y in CE_PAIRS]
         sq_oth = [int(round((y - CE_OTHER[x]) ** 2)) for x, y in CE_PAIRS]
         bars_b = err_bars(best)
-        p1t = T("property 1: the best guess", size=28, color=ACC).move_to([RX, 1.65, 0])
-        g1 = T(f"guess {num(best[0])} and {num(best[1])}", size=26).move_to([RX, 1.0, 0])
-        er1 = M(r"\text{error} = \tfrac{%s}{4} = %s" % (" + ".join(map(str, sq_best)), num(D["ce_mse_best"])),
-                size=34).move_to([RX, 0.35, 0])
-        g2 = T(f"guess {num(CE_OTHER[0])} when X = 0", size=26, color=BAD).move_to([RX, -0.5, 0])
-        er2 = M(r"\text{error} = \tfrac{%s}{4} = %s" % (" + ".join(map(str, sq_oth)), num(D["ce_mse_other"])),
-                size=34).move_to([RX, -1.15, 0])
-        er3 = M(r"= %s + %s" % (num(D["ce_mse_best"]), num(D["ce_gap"])), size=36, color=ACC).move_to([RX, -1.85, 0])
-        er3c = VGroup(T(f"{num(D['ce_gap'])}: average squared distance", size=24, color=MUTED),
-                      T("between the two guesses", size=24, color=MUTED)).arrange(DOWN, buff=0.08).move_to([RX, -2.75, 0])
+        p1t = T("property 1: the best guess", size=26, color=ACC).move_to([RX, 1.75, 0])
+        g1 = T(f"guess {num(best[0])} and {num(best[1])}", size=26).move_to([RX, 1.15, 0])
+        er1 = M(r"\text{error} = \frac{%s}{4} = %s" % (" + ".join(map(str, sq_best)), num(D["ce_mse_best"])),
+                size=34).move_to([RX, 0.4, 0])
+        g2 = T(f"guess {num(CE_OTHER[0])} when X = 0", size=26, color=BAD).move_to([RX, -0.45, 0])
+        er2 = M(r"\text{error} = \frac{%s}{4} = %s" % (" + ".join(map(str, sq_oth)), num(D["ce_mse_other"])),
+                size=34).move_to([RX, -1.2, 0])
+        er3 = M(r"= %s + %s" % (num(D["ce_mse_best"]), num(D["ce_gap"])), size=36, color=ACC).move_to([RX, -2.0, 0])
+        er3c = VGroup(T(f"{num(D['ce_gap'])} = average squared distance", size=24, color=MUTED),
+                      T("between the two guesses", size=24, color=MUTED)).arrange(DOWN, buff=0.08).move_to([RX, -2.85, 0])
         bar0o = avg_bar(0, CE_OTHER[0], BAD)
         lb0o = T(num(CE_OTHER[0]), size=26, color=BAD).next_to(bar0o, LEFT, buff=0.12)
         self.say("ce_p1")
@@ -549,13 +584,12 @@ class S17_CondExp(P2):
         L2 = M(r"= \mathbb{E}\,\big|Y - \mathbb{E}[Y|X]\big|^2", size=34)
         c2 = T("error of the best guess", size=24, color=MUTED)
         L3 = M(r"+\ \mathbb{E}\,\big|g(X) - \mathbb{E}[Y|X]\big|^2", size=34)
-        c3 = T("squared distance to the best guess", size=24, color=MUTED)
+        c3 = VGroup(T("squared distance", size=24, color=MUTED), T("to the best guess", size=24, color=MUTED)) \
+            .arrange(DOWN, buff=0.06)
         rule = VGroup(L1, c1, L2, c2, L3, c3).arrange(DOWN, buff=0.12)
-        for a, b in ((c1, L2), (c2, L3)):
-            b.shift(0.0 * DOWN)
-        rule.move_to([RX, 0.55, 0])
-        ls = VGroup(tag("least squares learns the best guess", ACC, size=24),
-                    T("the key to flow matching", size=26, color=ACC)).arrange(DOWN, buff=0.2).move_to([RX, -2.4, 0])
+        rule.move_to([RX, 0.2, 0])
+        ls = VGroup(tag("least squares learns it", ACC, size=26),
+                    T("the key to flow matching", size=26, color=ACC)).arrange(DOWN, buff=0.2).move_to([RX, -2.65, 0])
         self.say("ce_p1b")
         self.play(FadeOut(VGroup(p1t, g1, er1, g2, er2, er3, er3c)), run_time=0.5)
         self.play(FadeIn(VGroup(L1, c1)), run_time=0.6)
@@ -571,13 +605,14 @@ class S17_CondExp(P2):
 
         # property two: averaging shrinks the energy
         bars_best = err_bars(best)
-        p2t = T("property 2: averaging shrinks the energy", size=26, color=ACC).move_to([RX, 1.65, 0])
-        en = T("energy = average square", size=24, color=MUTED).move_to([RX, 1.15, 0])
-        q1 = M(r"\mathbb{E}[Y^2] = " + num(D["ce_EY2"]), size=38).move_to([RX, 0.45, 0])
-        q2 = M(r"\mathbb{E}\big[\mathbb{E}[Y|X]^2\big] = " + num(D["ce_EEY2"]), size=38).move_to([RX, -0.45, 0])
+        p2t = VGroup(T("property 2:", size=26, color=ACC), T("averaging shrinks the energy", size=26, color=ACC)) \
+            .arrange(DOWN, buff=0.1).move_to([RX, 1.6, 0])
+        en = T("energy = average square", size=24, color=MUTED).move_to([RX, 0.9, 0])
+        q1 = M(r"\mathbb{E}[Y^2] = " + num(D["ce_EY2"]), size=38).move_to([RX, 0.25, 0])
+        q2 = M(r"\mathbb{E}\big[\mathbb{E}[Y|X]^2\big] = " + num(D["ce_EEY2"]), size=38).move_to([RX, -0.6, 0])
         q2s = T("smaller", size=24, color=MUTED).next_to(q2, DOWN, buff=0.12)
         q3 = M(r"%s = %s + %s" % (num(D["ce_EY2"]), num(D["ce_EEY2"]), num(D["ce_EY2"] - D["ce_EEY2"])),
-               size=40, color=ACC).move_to([RX, -1.75, 0])
+               size=40, color=ACC).move_to([RX, -1.95, 0])
         q3c = T("gap = error of the best guess", size=24, color=MUTED).next_to(q3, DOWN, buff=0.15)
         assert abs(D["ce_EY2"] - D["ce_EEY2"] - D["ce_mse_best"]) < 1e-12
         self.say("ce_p2")
@@ -603,7 +638,7 @@ class S17_CondExp(P2):
         f3 = fit(M(r"\mathbb{E}\big[h(X)\,Y\big] = \mathbb{E}\big[h(X)\,\mathbb{E}[Y|X]\big]", size=34), CW)
         f3.move_to([RX, 0.85, 0])
         f3c = T("for any function h", size=24, color=MUTED).next_to(f3, DOWN, buff=0.18)
-        why = VGroup(T("inside a slice, h(X) is constant:", size=24), T("average Y first", size=24)) \
+        why = VGroup(T("inside a slice, h(X) is constant,", size=24), T("so we may average Y first", size=24)) \
             .arrange(DOWN, buff=0.08).move_to([RX, -0.6, 0])
         slabs = VGroup(*[RoundedRectangle(width=Q.sx(0.5), height=Q.sy(6.6), corner_radius=0.1, stroke_width=0,
                                           fill_color=ACC, fill_opacity=0.12).move_to(Q.p(k, 3.5)) for k in (0, 1)])
@@ -623,17 +658,705 @@ class S17_CondExp(P2):
         rhs = sum(CE_H[x] * best[x] for x, y in CE_PAIRS) / 4
         assert abs(lhs - D["ce_tower_lhs"]) < 1e-12 and abs(rhs - D["ce_tower_rhs"]) < 1e-12
         hl2 = VGroup(*[M(r"h(%d) = %d" % (k, CE_H[k]), size=30, color=ACC).move_to(hl[k]) for k in (0, 1)])
-        n1 = M(r"\tfrac{%s}{4} = %s" % (" + ".join(f"{CE_H[x]}\\cdot {y}" for x, y in CE_PAIRS), num(D["ce_tower_lhs"])),
+        n1 = M(r"\frac{%s}{4} = %s" % (" + ".join(f"{CE_H[x]}\\cdot {y}" for x, y in CE_PAIRS), num(D["ce_tower_lhs"])),
                size=34)
-        n2 = M(r"\tfrac{%s}{4} = %s" % (" + ".join(f"{CE_H[x]}\\cdot {num(best[x])}" for x, y in CE_PAIRS),
+        n2 = M(r"\frac{%s}{4} = %s" % (" + ".join(f"{CE_H[x]}\\cdot {num(best[x])}" for x, y in CE_PAIRS),
                                       num(D["ce_tower_rhs"])), size=34)
-        VGroup(n1, n2).arrange(DOWN, buff=0.35).move_to([RX, -1.25, 0])
+        VGroup(n1, n2).arrange(DOWN, buff=0.3).move_to([RX, -1.3, 0])
         fit(n1, CW); fit(n2, CW)
-        eq5 = M(r"%s = %s" % (num(D["ce_tower_lhs"]), num(D["ce_tower_rhs"])), size=48, color=ACC).move_to([RX, -2.9, 0])
+        eq5 = M(r"%s = %s" % (num(D["ce_tower_lhs"]), num(D["ce_tower_rhs"])), size=48, color=ACC).move_to([RX, -3.1, 0])
         self.say("ce_p3num")
         self.play(FadeOut(why), ReplacementTransform(hl, hl2), run_time=0.7)
         self.play(FadeIn(n1), run_time=0.6)
         self.play(FadeIn(n2), run_time=0.6)
         self.at_text("both averages")
         self.play(FadeIn(eq5, scale=1.2), run_time=0.6)
+        self.end()
+
+
+# ================================================================== S18
+class S18_FMIdea(P2):
+    def construct(self):
+        head = self.section("6", "Flow matching")
+        s1 = VGroup(tag("1", ACC, size=26), T("choose the motion", size=32)).arrange(RIGHT, buff=0.3)
+        s2 = VGroup(tag("2", ACC, size=26), T("find a velocity field that produces it", size=32)).arrange(RIGHT, buff=0.3)
+        steps = VGroup(s1, s2).arrange(DOWN, buff=0.5, aligned_edge=LEFT).move_to([0, 0.2, 0])
+        self.say("fm_title")
+        self.play(FadeIn(head), run_time=0.6)
+        self.at_text("choose the motion")
+        self.play(FadeIn(s1, shift=0.1 * UP), run_time=0.6)
+        self.at_text("then find")
+        self.play(FadeIn(s2, shift=0.1 * UP), run_time=0.6)
+        self.sync()
+
+        # independent pairs joined by straight segments
+        P = Plane(-4, 11, 0, 1, -5.9, 1.9, -2.3, 1.5)
+        a0, a1 = bell_pair(P, scale=2.0)
+        frame = space_time(P, (-2, 0, 2, 4, 6, 8, 10))
+        rng = np.random.default_rng(21)
+        n = 16
+        X0 = np.clip(rng.normal(0, 1, n), -2.6, 2.6)
+        X1 = np.clip(rng.normal(4, 2, n), -2.5, 10.5)
+        d0 = VGroup(*[Dot(P.p(a, 0), radius=0.06, color=SRC) for a in X0])
+        d1 = VGroup(*[Dot(P.p(b, 1), radius=0.06, color=TGT) for b in X1])
+        segs = VGroup(*[Line(P.p(a, 0), P.p(b, 1), color=PAIR, stroke_width=2.5) for a, b in zip(X0, X1)])
+        c1 = T("independent coupling", size=28, color=PAIR).move_to([RX, 2.35, 0])
+        c2 = MathTex(r"X_0 \sim \alpha_0", r",\quad", r"X_1 \sim \alpha_1", font_size=36, color=INK).move_to([RX, 1.75, 0])
+        c2[0].set_color(SRC); c2[2].set_color(TGT)
+        self.say("fm_pairs")
+        self.play(FadeOut(steps), FadeIn(frame), FadeIn(a0), FadeIn(a1), run_time=0.7)
+        self.play(LaggedStart(*[FadeIn(d, scale=1.5) for d in d0], lag_ratio=0.05), run_time=0.8)
+        self.at_text("a data point")
+        self.play(LaggedStart(*[FadeIn(d, scale=1.5) for d in d1], lag_ratio=0.05), run_time=0.8)
+        self.at_text("independently")
+        self.play(FadeIn(c2), run_time=0.5)
+        self.at_text("that is the independent")
+        self.play(FadeIn(c1), run_time=0.5)
+        self.at_text("Join them")
+        self.play(LaggedStart(*[Create(s) for s in segs], lag_ratio=0.06), run_time=1.4)
+        self.sync()
+
+        # one point moving along one segment
+        k = int(np.argmin(np.abs(X0 + 0.6) + np.abs(X1 - 6.5) / 3))
+        hi = Line(P.p(X0[k], 0), P.p(X1[k], 1), color=ACC, stroke_width=4)
+        tt = ValueTracker(0.0)
+        mover = always_redraw(lambda: Dot(P.p((1 - tt.get_value()) * X0[k] + tt.get_value() * X1[k], tt.get_value()),
+                                          radius=0.1, color=ACC))
+        mlab = always_redraw(lambda: M("X_t", size=32, color=ACC).next_to(mover, LEFT, buff=0.12))
+        f1 = M(r"X_t = (1-t)\,X_0 + t\,X_1", size=38).move_to([RX, 0.85, 0])
+        f2v = M(r"\frac{d}{dt}\,X_t = X_1 - X_0", size=38).move_to([RX, -0.15, 0])
+        f2c = T("constant velocity", size=24, color=MUTED).next_to(f2v, DOWN, buff=0.15)
+        self.say("fm_interp")
+        self.play(segs.animate.set_opacity(0.4), Create(hi), run_time=0.6)
+        self.add(mover, mlab)
+        self.play(tt.animate.set_value(0.6), FadeIn(f1), run_time=1.6, rate_func=linear)
+        self.at_text("moves along")
+        self.play(tt.animate.set_value(1.0), run_time=1.0, rate_func=linear)
+        self.play(tt.animate.set_value(0.6), FadeIn(f2v), FadeIn(f2c), run_time=1.0, rate_func=linear)
+        self.sync()
+        mover.clear_updaters(); mlab.clear_updaters()
+
+        # many pairs: the motion alpha_t
+        s = ValueTracker(0.0)
+        xs = np.linspace(P.x0, P.x1, 300)
+        movers = VGroup(*[always_redraw(lambda a=a, b=b: Dot(P.p((1 - s.get_value()) * a + s.get_value() * b,
+                                                                 s.get_value()), radius=0.07, color=FLOW))
+                          for a, b in zip(X0, X1)])
+        sig = lambda t: np.sqrt((1 - t) ** 2 + 4 * t ** 2)     # alpha_t = N(4t, (1-t)^2 + 4t^2) for independent pairs
+        dens = always_redraw(lambda: P.density(xs, gauss(xs, 4 * s.get_value(), sig(s.get_value())), s.get_value(),
+                                               2.0, FLOW, fill=0.2))
+        f3 = M(r"\alpha_t = \text{distribution of } X_t", size=34, color=FLOW).move_to([RX, -1.3, 0])
+        f3t = tag("the motion we choose", FLOW, size=24).move_to([RX, -2.1, 0])
+        self.say("fm_alphat")
+        self.play(FadeOut(VGroup(hi, mover, mlab)), segs.animate.set_opacity(0.55), run_time=0.5)
+        self.add(movers)
+        self.play(s.animate.set_value(0.45), run_time=1.5)
+        self.at_text("the points form")
+        self.add(dens)
+        self.play(FadeIn(f3), run_time=0.6)
+        self.at_text("It starts")
+        self.play(s.animate.set_value(0.0), run_time=1.0)
+        self.play(s.animate.set_value(1.0), run_time=2.4, rate_func=linear)
+        self.at_text("This is the motion")
+        self.play(s.animate.set_value(0.5), FadeIn(f3t), run_time=1.0)
+        self.sync()
+        for m in list(movers) + [dens]:
+            m.clear_updaters()
+
+        # segments cross at one place and time: which velocity?
+        xc, tc = 3.0, 0.5
+        aa = np.array([-1.2, -0.4, 0.4, 1.2, 2.0])               # five pairs through (x, t) = (3, 1/2)
+        bb = (xc - (1 - tc) * aa) / tc
+        vel = bb - aa
+        cross = VGroup(*[Line(P.p(a, 0), P.p(b, 1), color=INK, stroke_width=3) for a, b in zip(aa, bb)])
+        ring = Circle(radius=0.22, color=ACC, stroke_width=3).move_to(P.p(xc, tc))
+        panel = RoundedRectangle(width=4.4, height=2.45, corner_radius=0.15, color=ACC, stroke_width=1.5)
+        panel.move_to([RX, 1.45, 0])
+        ptitle = T("their velocities", size=24, color=MUTED).move_to([RX, 2.4, 0])
+        x_st = RX - 1.95
+        sc = 0.21
+        varr = VGroup(*[Arrow([x_st, 2.02 - 0.23 * i, 0], [x_st + sc * v, 2.02 - 0.23 * i, 0], buff=0, color=PAIR,
+                              stroke_width=3, max_tip_length_to_length_ratio=0.12) for i, v in enumerate(vel)])
+        which = VGroup(T("one arrow per place:", size=26, color=ACC), T("which one?", size=26, color=ACC)) \
+            .arrange(DOWN, buff=0.1).move_to([RX, -0.35, 0])
+        self.say("fm_cross")
+        self.play(FadeOut(VGroup(movers, dens, f1, f2v, f2c, f3, f3t, c1, c2)), segs.animate.set_opacity(0.3),
+                  run_time=0.6)
+        self.play(LaggedStart(*[Create(c) for c in cross], lag_ratio=0.1), run_time=1.0)
+        self.at_text("At one place")
+        self.play(Create(ring), FadeIn(panel), FadeIn(ptitle), run_time=0.6)
+        self.at_text("with different")
+        self.play(LaggedStart(*[GrowArrow(a) for a in varr], lag_ratio=0.12), run_time=1.0)
+        self.at_text("A velocity field")
+        self.play(FadeIn(which), run_time=0.6)
+        self.sync()
+
+        avg = Arrow([x_st, 0.72, 0], [x_st + sc * vel.mean(), 0.72, 0], buff=0, color=FLOW, stroke_width=6,
+                    max_tip_length_to_length_ratio=0.15)
+        avl = T("average", size=24, color=FLOW).next_to(avg, RIGHT, buff=0.15)
+        fbox = boxed(M(r"v_t(x) = \mathbb{E}[\,X_1 - X_0 \mid X_t = x\,]", size=32, color=FLOW), color=FLOW, buff=0.2)
+        fbox.move_to([RX, -1.25, 0])
+        fcap = T("a conditional expectation", size=24, color=MUTED).next_to(fbox, DOWN, buff=0.18)
+        self.say("fm_avg")
+        self.play(FadeOut(which), run_time=0.4)
+        self.play(GrowArrow(avg), FadeIn(avl), run_time=0.8)
+        self.at_text("The flow-matching field")
+        self.play(FadeIn(fbox), run_time=0.8)
+        self.at_text("In symbols")
+        self.play(FadeIn(fcap), run_time=0.5)
+        self.sync()
+
+        # second form: what remains of the segment, divided by the time left
+        j = 2
+        done = Line(P.p(aa[j], 0), P.p(xc, tc), color=INK, stroke_width=3)
+        rest = Line(P.p(xc, tc), P.p(bb[j], 1), color=ACC, stroke_width=6)
+        g1 = M(r"X_1 - X_t = (1-t)\,(X_1 - X_0)", size=32).move_to([RX, 0.75, 0])
+        g1c = T("what remains of the segment", size=24, color=ACC).next_to(g1, DOWN, buff=0.15)
+        g2 = M(r"v_t(x) = \frac{\mathbb{E}[\,X_1 \mid X_t = x\,] - x}{1 - t}", size=34, color=FLOW).move_to([RX, -1.05, 0])
+        g2c = VGroup(T("expected destination minus x,", size=24, color=MUTED),
+                     T("over the time left", size=24, color=MUTED)).arrange(DOWN, buff=0.08).next_to(g2, DOWN, buff=0.18)
+        self.say("fm_form2")
+        self.play(FadeOut(VGroup(panel, ptitle, varr, avg, avl, fcap)), fbox.animate.move_to([RX, 2.15, 0]),
+                  cross.animate.set_opacity(0.35), run_time=0.7)
+        self.play(FadeIn(done), Create(rest), run_time=0.7)
+        self.play(FadeIn(g1), FadeIn(g1c), run_time=0.7)
+        self.at_text("So the field")
+        self.play(FadeIn(g2), run_time=0.8)
+        self.at_text("the expected destination")
+        self.play(FadeIn(g2c), run_time=0.5)
+        self.sync()
+
+        dest = bb.mean()                                          # E[X_1 | X_t = 3] = 5.6 here
+        part = Dot(P.p(xc, tc), radius=0.11, color=FLOW)
+        mark = Triangle(color=ACC, fill_color=ACC, fill_opacity=1, stroke_width=0).scale(0.13).rotate(PI)
+        mark.move_to(P.p(dest, 1) + 0.13 * UP)
+        head_ar = Arrow(P.p(xc, tc), P.p(dest, 1), buff=0.05, color=FLOW, stroke_width=5,
+                        max_tip_length_to_length_ratio=0.12)
+        rd = VGroup(T("a particle at x heads for", size=26), T("its expected destination,", size=26, color=ACC),
+                    T("arriving exactly at t = 1", size=26)).arrange(DOWN, buff=0.1).move_to([RX, -2.5, 0])
+        self.say("fm_read")
+        self.play(FadeOut(VGroup(done, rest, cross, ring, g1, g1c, g2c)), run_time=0.5)
+        self.play(FadeIn(part, scale=1.5), FadeIn(rd[0]), run_time=0.6)
+        self.at_text("heads for")
+        self.play(FadeIn(mark), FadeIn(rd[1]), run_time=0.6)
+        self.play(GrowArrow(head_ar), run_time=0.8)
+        self.at_text("at exactly")
+        self.play(FadeIn(rd[2]), MoveAlongPath(part.copy(), Line(P.p(xc, tc), P.p(dest, 1))), run_time=1.2)
+        self.end()
+
+
+# ================================================================== S19
+class S19_FMWhy(P2):
+    def construct(self):
+        head = self.section("6", "Flow matching")
+        self.add(head)
+        book = tag("course book, Prop. 16.3", ACC, size=26).move_to([0, 1.9, 0])
+        it1 = M(r"\text{1}\quad v_t = \text{best least-squares fit of } X_1 - X_0 \text{ from } X_t", size=40)
+        it1.move_to([0, 0.8, 0])
+        it1c = T("property 1 of the conditional expectation", size=24, color=MUTED).next_to(it1, DOWN, buff=0.2)
+        it2 = M(r"\text{2}\quad v_t \text{ moves } \alpha_t \text{ from noise to data}", size=40).move_to([0, -0.7, 0])
+        it2c = T("it obeys the continuity equation", size=24, color=MUTED).next_to(it2, DOWN, buff=0.2)
+        self.say("why_thm")
+        self.play(FadeIn(book, shift=0.1 * UP), run_time=0.7)
+        self.sync()
+        self.say("why_1")
+        self.play(FadeIn(it1), run_time=0.8)
+        self.at_text("That is property")
+        self.play(FadeIn(it1c), run_time=0.5)
+        self.sync()
+        self.say("why_2")
+        self.play(FadeIn(it2), run_time=0.8)
+        self.at_text("It obeys")
+        self.play(FadeIn(it2c), run_time=0.5)
+        self.sync()
+
+        # the proof, on a line: a probe phi and one pair
+        goal = VGroup(T("to show:", size=26, color=ACC), M(r"v_t \text{ moves } \alpha_t", size=36)).arrange(RIGHT, buff=0.25)
+        goal.move_to([0, 2.35, 0])
+        C = Plane(-4, 11, -1.2, 1.2, -6.5, -0.7, -2.5, 0.9)
+        cx = np.linspace(-4, 11, 300)
+        phi = lambda x: 0.85 * np.sin(0.55 * x + 0.4) * np.exp(-0.004 * (x - 3) ** 2)
+        dphi = lambda x: (0.85 * 0.55 * np.cos(0.55 * x + 0.4) - 0.85 * 0.008 * (x - 3) * np.sin(0.55 * x + 0.4)) \
+            * np.exp(-0.004 * (x - 3) ** 2)
+        cax = C.hline(0, color=DIM)
+        pc = C.curve(cx, phi(cx), color=ACC, sw=4)
+        pl = M(r"\varphi", size=40, color=ACC).move_to(C.p(-3.0, 1.0))
+        a, b = -1.0, 6.5
+        tt = ValueTracker(0.0)
+        xt = lambda: (1 - tt.get_value()) * a + tt.get_value() * b
+        pdot = always_redraw(lambda: Dot(C.p(xt(), 0), color=INK, radius=0.09))
+        plab = always_redraw(lambda: M("X_t", size=30).next_to(C.p(xt(), 0), DOWN, buff=0.15))
+        pval = always_redraw(lambda: DashedLine(C.p(xt(), 0), C.p(xt(), phi(xt())), color=ACC, stroke_width=3))
+        tang = always_redraw(lambda: Line(C.p(xt() - 1.2, phi(xt()) - 1.2 * dphi(xt())),
+                                          C.p(xt() + 1.2, phi(xt()) + 1.2 * dphi(xt())), color=MUTED, stroke_width=2))
+        e0 = Dot(C.p(a, 0), radius=0.07, color=SRC)
+        e1 = Dot(C.p(b, 0), radius=0.07, color=TGT)
+        pcap = M(r"\text{one pair: } X_t \text{ moves at velocity } X_1 - X_0", size=30, color=MUTED).move_to([-3.6, -3.2, 0])
+        RP, WP = 3.55, 6.3
+        pf1 = M(r"\frac{d}{dt}\,\varphi(X_t) = \varphi'(X_t)\,(X_1 - X_0)", size=36).move_to([RP, 1.15, 0])
+        pf1c = T("chain rule, along one segment", size=24, color=MUTED).next_to(pf1, DOWN, buff=0.15)
+        self.say("why_proof1")
+        self.play(FadeOut(VGroup(book, it1, it1c, it2c)), ReplacementTransform(it2, goal), run_time=0.7)
+        self.at_text("Take a probe")
+        self.play(FadeIn(cax), Create(pc), FadeIn(pl), run_time=0.8)
+        self.at_text("Along each")
+        self.add(pval, tang, pdot, plab)
+        self.play(FadeIn(e0), FadeIn(e1), FadeIn(pcap), run_time=0.4)
+        self.play(tt.animate.set_value(0.7), run_time=max(min(self.remaining() - 1.2, 2.5), 1.0), rate_func=linear)
+        self.play(FadeIn(pf1), FadeIn(pf1c), run_time=0.6)
+        self.sync()
+        for m in (pdot, plab, pval, tang):
+            m.clear_updaters()
+
+        # all pairs: property 3
+        rng = np.random.default_rng(9)
+        A = np.clip(rng.normal(0, 1, 6), -2.5, 2.5)
+        B = np.clip(rng.normal(4, 2, 6), -3, 10.5)
+        s = ValueTracker(0.0)
+        many = VGroup(*[always_redraw(lambda a=a_, b=b_: Dot(C.p((1 - s.get_value()) * a + s.get_value() * b, 0),
+                                                              color=INK, radius=0.07)) for a_, b_ in zip(A, B)])
+        pf2 = M(r"\mathbb{E}\big[\varphi'(X_t)\,(X_1 - X_0)\big] = \mathbb{E}\big[\varphi'(X_t)\, v_t(X_t)\big]", size=32)
+        fit(pf2, WP).move_to([RP, -0.25, 0])
+        pf2c = M(r"\text{property 3: } \varphi'(X_t) \text{ depends only on } X_t", size=30, color=MUTED)
+        pf2c.next_to(pf2, DOWN, buff=0.15)
+        pcap2 = T("many pairs at once", size=26, color=MUTED).move_to(pcap)
+        self.say("why_proof2")
+        self.play(FadeOut(VGroup(pdot, plab, pval, tang, e0, e1)), ReplacementTransform(pcap, pcap2), run_time=0.5)
+        self.add(many)
+        self.play(s.animate.set_value(0.6), run_time=2.0, rate_func=linear)
+        self.at_text("by property three")
+        self.play(FadeIn(pf2), run_time=0.8)
+        self.play(FadeIn(pf2c), run_time=0.5)
+        self.sync()
+
+        pf3 = boxed(M(r"\frac{d}{dt}\,\mathbb{E}\big[\varphi(X_t)\big] = \mathbb{E}\big[\varphi'(X_t)\, v_t(X_t)\big]",
+                      size=36, color=ACC), color=ACC, buff=0.2)
+        fit(pf3, WP).move_to([RP, -1.85, 0])
+        pf3c = T("the continuity equation, probe form ✓", size=26, color=ACC).next_to(pf3, DOWN, buff=0.18)
+        self.say("why_proof3")
+        self.play(s.animate.set_value(1.0), run_time=1.2, rate_func=linear)
+        self.play(FadeIn(pf3), run_time=0.8)
+        self.at_text("That is exactly")
+        self.play(FadeIn(pf3c), run_time=0.6)
+        self.sync()
+        for m in many:
+            m.clear_updaters()
+
+        # consequence: follow the field from noise and land on the data
+        P = Plane(-4, 11, 0, 1, -5.9, 1.9, -2.3, 1.5)
+        a0, a1 = bell_pair(P, scale=2.0)
+        frame = space_time(P, (-2, 0, 2, 4, 6, 8, 10))
+        tg = np.linspace(0, 1, 101)
+        s2 = lambda t: (1 - t) ** 2 + 4 * t ** 2
+        fans = load_npz("re_fans.npz")
+        assert np.allclose(fans["fm"], 4 * fans["t"][:, None] + np.sqrt(s2(fans["t"]))[:, None] * fans["x0"], atol=1e-6)
+        traj = VGroup(*[P.curve(4 * tg + np.sqrt(s2(tg)) * z, tg, color=FLOW, sw=3) for z in NORM_Q])
+        c1 = VGroup(T("start from noise,", size=26), T("follow the field:", size=26),
+                    T("land exactly on the data", size=26, color=FLOW)).arrange(DOWN, buff=0.12).move_to([RX, 1.4, 0])
+        c2 = VGroup(T("training needs only pairs:", size=24, color=MUTED), T("no density, and no", size=24, color=MUTED),
+                    T("differential equation to solve", size=24, color=MUTED)).arrange(DOWN, buff=0.1).move_to([RX, -0.2, 0])
+        self.say("why_conseq")
+        self.play(FadeOut(VGroup(goal, cax, pc, pl, many, pcap2, pf1, pf1c, pf2, pf2c, pf3, pf3c)), run_time=0.6)
+        self.play(FadeIn(frame), FadeIn(a0), FadeIn(a1), FadeIn(c1[0]), run_time=0.7)
+        self.at_text("follow the field")
+        self.play(LaggedStart(*[Create(c) for c in traj], lag_ratio=0.08), FadeIn(c1[1]), run_time=1.8)
+        self.at_text("and you land")
+        self.play(FadeIn(c1[2]), Indicate(a1, color=TGT, scale_factor=1.02), run_time=0.8)
+        self.at_text("Training needs")
+        self.play(FadeIn(c2), run_time=0.7)
+        self.sync()
+
+        # the trajectories do not cross, unlike the segments
+        rng = np.random.default_rng(5)
+        partners = rng.permutation(4 + 2 * NORM_Q)
+        segs = VGroup(*[Line(P.p(z, 0), P.p(w, 1), color=PAIR, stroke_width=2.5) for z, w in zip(NORM_Q, partners)])
+        k = int(np.argmax(np.abs(partners - (4 + 2 * NORM_Q)) * (np.abs(NORM_Q) < 0.6)))
+        own = P.curve(4 * tg + np.sqrt(s2(tg)) * NORM_Q[k], tg, color=FLOW, sw=6)
+        seg_k = Line(P.p(NORM_Q[k], 0), P.p(partners[k], 1), color=INK, stroke_width=4)
+        n1 = VGroup(T("the trajectories do not", size=26, color=FLOW), T("cross before t = 1", size=26, color=FLOW))\
+            .arrange(DOWN, buff=0.1).move_to([RX, 1.6, 0])
+        n2 = VGroup(T("(Gaussian noise: the field's", size=24, color=MUTED), T("steepness stays bounded)", size=24, color=MUTED))\
+            .arrange(DOWN, buff=0.08).move_to([RX, 0.6, 0])
+        n3 = VGroup(T("own destination (green)", size=24, color=FLOW), T("≠ training partner (white)", size=24))\
+            .arrange(DOWN, buff=0.1).move_to([RX, -0.7, 0])
+        self.say("why_nocross")
+        self.play(FadeOut(VGroup(c1, c2)), run_time=0.5)
+        self.play(LaggedStart(*[Create(sg) for sg in segs], lag_ratio=0.05), traj.animate.set_stroke(width=4), run_time=1.2)
+        self.bring_to_front(traj)
+        self.play(FadeIn(n1), run_time=0.6)
+        self.at_text("with Gaussian")
+        self.play(FadeIn(n2), run_time=0.6)
+        self.at_text("Each noise point")
+        self.play(segs.animate.set_stroke(opacity=0.25), traj.animate.set_stroke(opacity=0.35), Create(own), Create(seg_k),
+                  run_time=1.0)
+        self.play(FadeIn(n3), run_time=0.6)
+        self.end()
+
+
+# ================================================================== S20
+class S20_TwoAtoms(P2):
+    def construct(self):
+        head = self.section("6", "Flow matching")
+        self.add(head)
+        P = Plane(-3, 3, 0, 1, -5.6, 1.6, -2.3, 1.5)
+        xs = np.linspace(P.x0, P.x1, 300)
+        base, bell, atoms = atoms_frame(P)
+        s1 = T("noise: N(0, 1)", size=26, color=SRC).move_to([RX, 1.5, 0])
+        s2 = VGroup(T("data: −1 or +1,", size=26, color=TGT), T("probability ½ each", size=26, color=TGT)) \
+            .arrange(DOWN, buff=0.1).move_to([RX, 0.55, 0])
+        self.say("ta_setup")
+        self.play(FadeIn(base), run_time=0.6)
+        self.at_text("The noise")
+        self.play(FadeIn(bell), FadeIn(s1), run_time=0.7)
+        self.at_text("The data")
+        self.play(FadeIn(atoms), FadeIn(s2), run_time=0.7)
+        self.sync()
+
+        # given the destination, X_t is a bell centred at +-t with width 1 - t
+        def cone(sg):
+            return Polygon(P.p(-1.5, 0), P.p(1.5, 0), P.p(sg, 1), stroke_color=PAIR, stroke_width=1.5,
+                           fill_color=PAIR, fill_opacity=0.1)
+        cp, cm = cone(1), cone(-1)
+        th = 0.5
+        tline = DashedLine(P.p(-3, th), P.p(3, th), color=DIM, stroke_width=1.5)
+        tlab = T("t = ½", size=22, color=MUTED).next_to(P.p(-3, th), LEFT, buff=0.2)
+        BS = 1.3
+        bp = P.density(xs, gauss(xs, th, 1 - th), th, BS, PAIR, fill=0.18)
+        bm = P.density(xs, gauss(xs, -th, 1 - th), th, BS, PAIR, fill=0.18)
+        lp = T("if +1", size=24).move_to(P.p(2.25, 0.64))
+        lm = T("if −1", size=24).move_to(P.p(-2.25, 0.64))
+        g1 = M(r"X_1 = +1:\ \ X_t = t + (1-t)\,X_0", size=32).move_to([RX, 1.9, 0])
+        g1c = T("a bell centred at t, width 1 − t", size=24, color=MUTED).next_to(g1, DOWN, buff=0.15)
+        g2 = M(r"X_1 = -1:\ \ \text{centred at } -t", size=32).move_to([RX, 0.6, 0])
+        self.say("ta_given")
+        self.play(FadeOut(VGroup(s1, s2)), run_time=0.4)
+        self.play(FadeIn(cp), FadeIn(g1), run_time=0.8)
+        self.at_text("a bell centred")
+        self.play(FadeIn(tline), FadeIn(tlab), FadeIn(bp), FadeIn(lp), FadeIn(g1c), run_time=0.8)
+        self.at_text("If X one is minus")
+        self.play(FadeIn(cm), FadeIn(bm), FadeIn(lm), FadeIn(g2), run_time=0.8)
+        self.sync()
+
+        # Bayes: compare the heights of the two bells at x
+        xq = 0.2
+        hp, hm = gauss(xq, th, 1 - th), gauss(xq, -th, 1 - th)
+        xl = DashedLine(P.p(xq, th), P.p(xq, th) + BS * hp * UP, color=ACC, stroke_width=2.5)
+        xd = Dot(P.p(xq, th), radius=0.08, color=ACC)
+        xlab = M("x", size=32, color=ACC).next_to(xd, DOWN, buff=0.12)
+        dp = Dot(P.p(xq, th) + BS * hp * UP, radius=0.07, color=ACC)
+        dm = Dot(P.p(xq, th) + BS * hm * UP, radius=0.07, color=ACC)
+        hpl = M("h_+", size=32, color=ACC).next_to(dp, UP, buff=0.08)
+        hml = M("h_-", size=32, color=ACC).next_to(dm, RIGHT, buff=0.1).shift(0.06 * UP)
+        bq = M(r"P_+ = \frac{h_+}{h_+ + h_-}", size=34).move_to([RX + 0.3, 2.35, 0])
+        bqc = T("chance of +1, seeing x", size=24, color=MUTED).next_to(bq, DOWN, buff=0.12)
+        self.say("ta_bayes")
+        self.play(FadeOut(VGroup(g1, g1c, g2)), cp.animate.set_fill(opacity=0.04), cm.animate.set_fill(opacity=0.04),
+                  run_time=0.5)
+        self.play(FadeIn(xd), FadeIn(xlab), run_time=0.5)
+        self.at_text("compare the heights")
+        self.play(Create(xl), FadeIn(dp), FadeIn(dm), run_time=0.7)
+        self.play(FadeIn(hpl), FadeIn(hml), run_time=0.6)
+        self.at_text("The chance of plus")
+        self.play(FadeIn(bq), FadeIn(bqc), run_time=0.8)
+        self.sync()
+
+        # the expected destination: a smooth step, tanh
+        e1 = M(r"\mathbb{E}[X_1 \mid X_t = x] = P_+ - P_-", size=32).move_to([RX, 1.2, 0])
+        e2 = M(r"= \tanh\!\Big(\frac{x\,t}{(1-t)^2}\Big)", size=32).move_to([RX + 0.6, 0.45, 0])
+        S = Plane(-3, 3, -1, 1, RX - 1.6, RX + 1.9, -1.75, -0.45)
+        sx = np.linspace(-3, 3, 200)
+        step = VGroup(S.hline(0, color=DIM), Line(S.p(0, -1.05), S.p(0, 1.05), color=DIM, stroke_width=2),
+                      DashedLine(S.p(-3, 1), S.p(3, 1), color=DIM, stroke_width=1),
+                      DashedLine(S.p(-3, -1), S.p(3, -1), color=DIM, stroke_width=1),
+                      S.curve(sx, np.tanh(th * sx / (1 - th) ** 2), color=ACC, sw=4),
+                      T("+1", size=22, color=MUTED).next_to(S.p(-3, 1), LEFT, buff=0.1),
+                      T("−1", size=22, color=MUTED).next_to(S.p(-3, -1), LEFT, buff=0.1),
+                      T("t = ½", size=22, color=MUTED).next_to(S.p(3, -1), UP, buff=0.12).shift(0.1 * LEFT))
+        e3 = M(r"v_t(x) = \frac{\tanh\big(x t/(1-t)^2\big) - x}{1-t}", size=32, color=FLOW).move_to([RX, -2.65, 0])
+        self.say("ta_tanh")
+        self.play(FadeOut(bqc), FadeIn(e1), run_time=0.7)
+        self.at_text("It is a smooth")
+        self.play(FadeIn(step), run_time=0.8)
+        self.at_text("taken here")
+        self.play(FadeIn(e2), run_time=0.7)
+        self.at_text("The field follows")
+        self.play(FadeIn(e3), run_time=0.8)
+        self.sync()
+
+        # two values of the field
+        VS = 0.3                       # arrows: velocity times 0.3 (reduced scale)
+        pts = [(0.5, 0.2, D["ta_v_05_02"]), (0.9, 0.5, D["ta_v_09_05"])]
+        assert all(abs(v2a(t, x) - v) < 1e-9 for t, x, v in pts)
+        dots = VGroup(*[Dot(P.p(x, t), radius=0.08, color=FLOW) for t, x, v in pts])
+        arrs = VGroup(*[Arrow(P.p(x, t), P.p(x + VS * v, t), buff=0, color=FLOW, stroke_width=5, tip_length=0.12,
+                              max_tip_length_to_length_ratio=0.5) for t, x, v in pts])
+        vl1 = T(num(pts[0][2]), size=24, color=FLOW).next_to(dots[0], UP, buff=0.12)
+        vl2 = T(num(pts[1][2]), size=24, color=FLOW).next_to(arrs[1], DOWN, buff=0.12)
+        r1 = M(r"v_{1/2}(0.2) = " + num(pts[0][2]), size=34, color=FLOW).move_to([RX, 0.9, 0])
+        r1c = T("a gentle drift", size=24, color=MUTED).next_to(r1, DOWN, buff=0.12)
+        r2 = M(r"v_{0.9}(0.5) = " + num(pts[1][2]), size=34, color=FLOW).move_to([RX, -0.5, 0])
+        r2c = T("decided: rushes to +1", size=24, color=MUTED).next_to(r2, DOWN, buff=0.12)
+        note = T("arrows at reduced scale", size=22, color=MUTED).move_to([RX, -3.3, 0])
+        self.say("ta_early")
+        self.play(FadeOut(VGroup(bp, bm, lp, lm, xl, xd, xlab, dp, dm, hpl, hml, bq, e1, e2, step, cp, cm,
+                                 tline, tlab)), e3.animate.move_to([RX, 2.3, 0]), run_time=0.7)
+        self.play(FadeIn(dots[0]), GrowArrow(arrs[0]), FadeIn(vl1), FadeIn(r1), FadeIn(note), run_time=0.8)
+        self.at_text("a gentle")
+        self.play(FadeIn(r1c), run_time=0.4)
+        self.at_text("At time 0.9")
+        self.play(FadeIn(dots[1]), GrowArrow(arrs[1]), FadeIn(vl2), FadeIn(r2), run_time=0.8)
+        self.at_text("the particle has")
+        self.play(FadeIn(r2c), run_time=0.4)
+        self.sync()
+
+        # at t = 0 every particle heads for the data mean
+        xs0 = np.array([-2.4, -1.8, -1.2, -0.6, 0.6, 1.2, 1.8, 2.4])
+        a0s = VGroup(*[Arrow(P.p(x, 0.07), P.p(x + VS * v2a(0.0, x), 0.07), buff=0, color=FLOW, stroke_width=4,
+                             tip_length=0.13, max_tip_length_to_length_ratio=0.4) for x in xs0])
+        z1 = VGroup(T("at t = 0, the position", size=24), T("says nothing", size=24)).arrange(DOWN, buff=0.08)
+        z1.move_to([RX, 1.15, 0])
+        z2 = M(r"\mathbb{E}[X_1 \mid X_0 = x] = 0", size=32).move_to([RX, 0.3, 0])
+        z2c = T("the data mean", size=24, color=MUTED).next_to(z2, DOWN, buff=0.12)
+        z3 = M(r"v_0(x) = 0 - x = -x", size=36, color=FLOW).move_to([RX, -0.9, 0])
+        z4 = T("first towards 0, then commit", size=24, color=MUTED).move_to([RX, -1.7, 0])
+        self.say("ta_t0")
+        self.play(FadeOut(VGroup(dots, arrs, vl1, vl2, r1, r1c, r2, r2c)), run_time=0.5)
+        self.play(FadeIn(z1), run_time=0.5)
+        self.at_text("The expected")
+        self.play(FadeIn(z2), FadeIn(z2c), run_time=0.6)
+        self.at_text("and the field")
+        self.play(FadeIn(z3), LaggedStart(*[GrowArrow(a) for a in a0s], lag_ratio=0.06), run_time=1.0)
+        self.at_text("Only later")
+        self.play(FadeIn(z4), run_time=0.5)
+        self.sync()
+
+        # the trajectories
+        z = load_npz("two_atoms.npz")
+        traj = VGroup(*[P.curve(z["x"][:, i], z["t"], color=FLOW, sw=3) for i in range(z["x"].shape[1])])
+        meet = VGroup(*[Circle(radius=0.2, color=ACC, stroke_width=3).move_to(P.p(sg, 1)) for sg in (-1, 1)])
+        w1 = VGroup(T("they curve, and do not", size=26, color=FLOW), T("cross before t = 1", size=26, color=FLOW))\
+            .arrange(DOWN, buff=0.1).move_to([RX, 1.0, 0])
+        w2 = VGroup(T("flow map:", size=26, color=ACC), T("−1 below 0, +1 above 0", size=26, color=ACC))\
+            .arrange(DOWN, buff=0.1).move_to([RX, -0.2, 0])
+        w3 = VGroup(T("at t = 1 they meet:", size=24, color=BAD), T("the field is infinitely steep", size=24, color=BAD))\
+            .arrange(DOWN, buff=0.08).move_to([RX, -1.4, 0])
+        w4 = tag("the exception of part 1", ACC, size=24).move_to([RX, -2.4, 0])
+        self.say("ta_traj")
+        self.play(FadeOut(VGroup(a0s, z1, z2, z2c, z3, z4, note, e3)), run_time=0.5)
+        self.play(LaggedStart(*[Create(c) for c in traj], lag_ratio=0.08), run_time=2.0)
+        self.play(FadeIn(w1), run_time=0.5)
+        self.at_text("Everything that starts")
+        self.play(Indicate(VGroup(*traj[:4]), color=TGT, scale_factor=1.0), run_time=0.8)
+        self.play(Indicate(VGroup(*traj[4:]), color=TGT, scale_factor=1.0), run_time=0.8)
+        self.at_text("the flow map")
+        self.play(FadeIn(w2), run_time=0.6)
+        self.at_text("At time 1")
+        self.play(Create(meet), FadeIn(w3), run_time=0.7)
+        self.at_text("This is the exception")
+        self.play(FadeIn(w4), run_time=0.5)
+        self.end()
+
+
+# ================================================================== S21
+class S21_Training(P2):
+    def construct(self):
+        head = self.section("6", "Flow matching")
+        self.add(head)
+        nn = M(r"\text{one network } v_\theta(x, t) \text{ for all times;}\quad \theta:\ \text{its adjustable numbers}", size=40)
+        nn.move_to([0, 1.7, 0])
+        loss = MathTex(r"L(\theta) = \mathbb{E}\,\big|\,", r"v_\theta(X_t, t)", r"-", r"(X_1 - X_0)", r"\,\big|^2",
+                       font_size=52, color=INK).move_to([0, 0.1, 0])
+        loss[1].set_color(FLOW); loss[3].set_color(PAIR)
+        b1 = Brace(loss[1], DOWN, color=FLOW)
+        b1l = VGroup(T("network output at", size=24, color=FLOW), M("X_t", size=32, color=FLOW)).arrange(RIGHT, buff=0.12)
+        b1l.next_to(b1, DOWN, buff=0.12)
+        b2 = Brace(loss[3], DOWN, color=PAIR)
+        b2l = T("segment velocity", size=24, color=PAIR).next_to(b2, DOWN, buff=0.12)
+        b1l.shift(0.6 * LEFT)
+        self.say("tr_loss")
+        self.play(FadeIn(nn), run_time=0.8)
+        self.at_text("Training minimises")
+        self.play(FadeIn(loss[0]), FadeIn(loss[4]), run_time=0.6)
+        self.at_text("the network's output")
+        self.play(FadeIn(loss[1]), GrowFromCenter(b1), FadeIn(b1l), run_time=0.7)
+        self.at_text("and the segment")
+        self.play(FadeIn(loss[2]), FadeIn(loss[3]), GrowFromCenter(b2), FadeIn(b2l), run_time=0.7)
+        self.sync()
+
+        steps = bullets([T("draw a batch of noise points X₀ and data points X₁", size=28),
+                         T("draw times t uniform in [0, 1]", size=28),
+                         VGroup(T("form", size=28), M(r"X_t = (1-t)\,X_0 + t\,X_1", size=36)).arrange(RIGHT, buff=0.2),
+                         T("adjust θ a little, to reduce the error on the batch", size=28)], size=28, buff=0.35)
+        for i, r in enumerate(steps):
+            r[0].become(T(str(i + 1), size=28, color=ACC, weight=BOLD).move_to(r[0]))
+        steps.move_to([0, -0.7, 0])
+        self.say("tr_algo")
+        self.play(FadeOut(VGroup(nn, b1, b1l, b2, b2l)), loss.animate.scale(0.75).move_to([0, 2.2, 0]), run_time=0.7)
+        for r, cue in zip(steps, ["draw a batch", "and times", "Form the", "Then adjust"]):
+            self.at_text(cue)
+            self.play(FadeIn(r, shift=0.1 * UP), run_time=0.6)
+        self.sync()
+
+        # property one: the loss is the distance to the field plus a constant
+        q = T("we never see the field itself: why does it work?", size=28, color=MUTED).move_to([0, 1.2, 0])
+        py = MathTex(r"L(\theta) = ", r"\mathbb{E}\,\big|v_\theta(X_t, t) - v_t(X_t)\big|^2", r"+", r"C",
+                     font_size=48, color=INK).move_to([0, -0.2, 0])
+        py[1].set_color(FLOW); py[3].set_color(ACC)
+        pb1 = Brace(py[1], DOWN, color=FLOW)
+        pb1l = T("distance from the network to the field", size=24, color=FLOW).next_to(pb1, DOWN, buff=0.12)
+        pb2 = Brace(py[3], DOWN, color=ACC)
+        pb2l = VGroup(T("error of the best guess:", size=24, color=ACC), T("does not depend on θ", size=24, color=ACC)) \
+            .arrange(DOWN, buff=0.06).next_to(pb2, DOWN, buff=0.12)
+        pb1l.shift(0.5 * LEFT)
+        pb2l.shift(1.2 * RIGHT).shift(0.6 * DOWN)
+        p1 = tag("property 1", ACC, size=24).next_to(py, UP, buff=0.4)
+        self.say("tr_pyth")
+        self.play(FadeOut(steps), run_time=0.5)
+        self.play(FadeIn(q), run_time=0.6)
+        self.at_text("By property one")
+        self.play(FadeOut(q), FadeIn(p1), FadeIn(py[0]), run_time=0.6)
+        self.at_text("the average squared")
+        self.play(FadeIn(py[1]), GrowFromCenter(pb1), FadeIn(pb1l), run_time=0.7)
+        self.at_text("plus a constant")
+        self.play(FadeIn(py[2]), FadeIn(py[3]), GrowFromCenter(pb2), FadeIn(pb2l), run_time=0.7)
+        self.sync()
+
+        # the loss floor
+        G = Plane(0, 1, 0, 1.2, -5.9, 0.6, -2.7, 1.2)
+        Cf = 0.42
+        gax = VGroup(Line(G.p(0, 0), G.p(1.03, 0), color=DIM, stroke_width=2),
+                     Line(G.p(0, 0), G.p(0, 1.2), color=DIM, stroke_width=2),
+                     T("training steps", size=24, color=MUTED).next_to(G.p(0.5, 0), DOWN, buff=0.2),
+                     T("loss", size=24, color=MUTED).next_to(G.p(0, 1.2), UP, buff=0.12),
+                     T("0", size=22, color=MUTED).next_to(G.p(0, 0), LEFT, buff=0.12))
+        rng = np.random.default_rng(3)
+        gs = np.linspace(0, 1, 160)
+        lc = Cf + 0.72 * np.exp(-6 * gs) + 0.025 * rng.standard_normal(160) * np.exp(-1.5 * gs)
+        lcurve = G.curve(gs, lc, color=FLOW, sw=3)
+        floor = DashedLine(G.p(0, Cf), G.p(1.03, Cf), color=ACC, stroke_width=2.5)
+        flab = T("loss floor C", size=26, color=ACC).next_to(G.p(1.03, Cf), DOWN, buff=0.15, aligned_edge=RIGHT)
+        f1 = VGroup(T("C: how much the segment", size=24), T("velocities disagree", size=24),
+                    T("at each place", size=24)).arrange(DOWN, buff=0.08).move_to([RX, 0.9, 0])
+        f2 = VGroup(T("C > 0 once segments cross:", size=24, color=ACC),
+                    T("the position does not tell", size=24, color=ACC),
+                    T("the segment's velocity", size=24, color=ACC)).arrange(DOWN, buff=0.08).move_to([RX, -0.55, 0])
+        f3 = T("normal: it cannot go lower", size=26).move_to([RX, -1.9, 0])
+        self.say("tr_floor")
+        self.play(FadeOut(VGroup(p1, pb1, pb1l, pb2, pb2l, loss)), py.animate.scale(0.75).move_to([0, 2.25, 0]),
+                  run_time=0.6)
+        self.play(FadeIn(f1), run_time=0.6)
+        self.at_text("It is above 0")
+        self.play(FadeIn(f2), run_time=0.6)
+        self.at_text("So a training")
+        self.play(FadeIn(gax), Create(lcurve), run_time=1.6)
+        self.play(FadeIn(f3), run_time=0.5)
+        self.at_text("Call C")
+        self.play(Create(floor), FadeIn(flab), run_time=0.7)
+        self.sync()
+
+        # sampling: Euler steps, on the two-point example
+        P = Plane(-3, 3, 0, 1, -5.6, 1.6, -2.3, 1.5)
+        base, bell, atoms = atoms_frame(P)
+        za = load_npz("two_atoms.npz")
+        ghost = VGroup(*[P.curve(za["x"][:, i], za["t"], color=FLOW, sw=2).set_stroke(opacity=0.3)
+                         for i in range(za["x"].shape[1])])
+        x_s = 0.9
+        ts, xk = euler_path(x_s, 10)
+        nd = Dot(P.p(x_s, 0), radius=0.09, color=SRC)
+        poly10 = VMobject(color=FLOW, stroke_width=4).set_points_as_corners(P.ps(xk, ts))
+        vdots = VGroup(*[Dot(P.p(x, t), radius=0.05, color=FLOW) for x, t in zip(xk[1:], ts[1:])])
+        j = 3
+        one = Line(P.p(xk[j], ts[j]), P.p(xk[j + 1], ts[j + 1]), color=ACC, stroke_width=7)
+        eu = M(r"x \;\leftarrow\; x + h\, v_t(x)", size=40).move_to([RX, 1.2, 0])
+        euh = T("h = step size", size=26, color=MUTED).next_to(eu, DOWN, buff=0.25)
+        self.say("tr_sample")
+        self.play(FadeOut(VGroup(py, gax, lcurve, floor, flab, f1, f2, f3)), run_time=0.6)
+        self.play(FadeIn(base), FadeIn(bell), FadeIn(atoms), FadeIn(ghost), run_time=0.7)
+        self.play(FadeIn(nd, scale=1.5), run_time=0.4)
+        self.at_text("then follow")
+        self.play(Create(poly10), LaggedStart(*[FadeIn(d) for d in vdots], lag_ratio=0.1), run_time=1.5)
+        self.at_text("Each Euler")
+        self.play(Create(one), FadeIn(eu), run_time=0.7)
+        self.at_text("by the step size")
+        self.play(FadeIn(euh), run_time=0.5)
+        self.sync()
+
+        # the trap: one single step lands on the data mean
+        starts = VGroup(*[Dot(P.p(x, 0), radius=0.09, color=SRC) for x in EULER_STARTS])
+
+        def polys(K, color):
+            g = VGroup()
+            for x0 in EULER_STARTS:
+                t_, x_ = euler_path(x0, K)
+                g.add(VMobject(color=color, stroke_width=3.5).set_points_as_corners(P.ps(x_, t_)))
+                g.add(*[Dot(P.p(x, t), radius=0.05, color=color) for x, t in zip(x_[1:], t_[1:])])
+            return g
+        p1s = polys(1, BAD)
+        mean = Dot(P.p(0, 1), radius=0.12, color=ACC)
+        o1 = M(r"v_0(x) = \text{data mean} - x", size=32).move_to([RX, 0.25, 0])
+        o2 = M(r"x + 1\cdot v_0(x) = \text{data mean}", size=32, color=BAD).move_to([RX, -0.5, 0])
+        avg_img = pixel_mob(np.mean(digit_images(), axis=0), height=1.1).move_to([RX - 1.0, -1.85, 0])
+        avg_l = VGroup(T("a blurry", size=24), T("average image", size=24)).arrange(DOWN, buff=0.06)
+        avg_l.next_to(avg_img, RIGHT, buff=0.3)
+        self.say("tr_onestep")
+        self.play(FadeOut(VGroup(nd, poly10, vdots, one, euh)), eu.animate.move_to([RX, 2.3, 0]), run_time=0.6)
+        self.play(FadeIn(starts), run_time=0.5)
+        self.at_text("At time 0")
+        self.play(FadeIn(o1), run_time=0.6)
+        self.at_text("So one full")
+        self.play(Create(p1s), FadeIn(o2), run_time=1.0)
+        self.play(FadeIn(mean, scale=1.5), run_time=0.4)
+        self.at_text("a single")
+        self.play(FadeIn(avg_img), FadeIn(avg_l), run_time=0.6)
+        self.sync()
+
+        # 1, 2, 4, 10 steps
+        Ks = (1, 2, 4, 10)
+        cols = {1: BAD, 2: ACC, 4: TGT, 10: FLOW}
+        TX, cw = 4.3, 1.3
+        ttl = T("landing points after K steps", size=24, color=MUTED).move_to([TX, 1.35, 0])
+        hdr = VGroup(*[M(r"K = %d" % K, size=28, color=cols[K]) for K in Ks])
+        for i, h in enumerate(hdr):
+            h.move_to([TX + (i - 1.5) * cw, 0.85, 0])
+        num3 = lambda v: f"{v:.3f}".rstrip("0").rstrip(".").replace("-", "−").replace("−0", "−0") if abs(v) > 1e-9 else "0"
+        cells = VGroup(*[VGroup(*[T(num3(v), size=24, color=cols[K]).move_to([TX + (i - 1.5) * cw, 0.35 - 0.42 * r, 0])
+                                  for r, v in enumerate(D[f"ta_euler_{K}"])]) for i, K in enumerate(Ks)])
+        groups = {1: p1s, 2: polys(2, cols[2]), 4: polys(4, cols[4]), 10: polys(10, cols[10])}
+        self.say("tr_euler")
+        self.play(FadeOut(Group(o1, o2, avg_img, avg_l, eu)), run_time=0.5)
+        self.play(FadeIn(ttl), FadeIn(hdr[0]), FadeIn(cells[0]), run_time=0.6)
+        for i, (K, cue) in enumerate(zip(Ks[1:], ["Two steps", "Four steps", "and ten steps"])):
+            self.at_text(cue)
+            self.play(*[m.animate.set_opacity(0.2) if isinstance(m, Dot) else m.animate.set_stroke(opacity=0.2)
+                        for m in groups[Ks[i]]], mean.animate.set_opacity(0.3), run_time=0.3)
+            self.play(Create(groups[K]), FadeIn(hdr[i + 1]), FadeIn(cells[i + 1]), run_time=0.9)
+        self.at_text("Curved trajectories")
+        self.play(ghost.animate.set_stroke(opacity=0.8), run_time=0.6)
+        self.sync()
+
+        # the toy in the plane
+        zt = load_npz("toy2d.npz")
+        fl, tgf = zt["flow"], zt["t"]
+        C0, SC = np.array([0, -0.6, 0]), 0.82
+        kk = ValueTracker(0.0)
+        cloud = always_redraw(lambda: toy_cloud(kk.get_value(), center=C0, scale=SC))
+
+        def trails():
+            i = int(np.searchsorted(tgf, kk.get_value() / 40.0 + 1e-9))
+            g = VGroup()
+            for j in range(fl.shape[1]):
+                pts = C0 + SC * np.c_[fl[:max(i, 2), j], np.zeros(max(i, 2))]
+                g.add(VMobject(color=FLOW, stroke_width=2.5).set_points_as_corners(pts))
+            return g
+        tr = always_redraw(trails)
+        ln = T("the noise cloud ...", size=30, color=SRC).move_to([-4.0, 2.3, 0])
+        ld = T("... flows onto the three clusters", size=30, color=TGT).move_to([3.0, 2.3, 0])
+        self.say("tr_2d")
+        self.play(FadeOut(Group(*[m for m in self.mobjects if m is not head])), run_time=0.6)
+        self.add(cloud)
+        self.play(FadeIn(ln), run_time=0.5)
+        self.add(tr)
+        self.play(kk.animate.set_value(40), run_time=max(min(self.remaining() - 0.8, 4.5), 2.5), rate_func=smooth)
+        cloud.clear_updaters(); tr.clear_updaters()
+        self.play(FadeIn(ld), tr.animate.set_stroke(opacity=0.35), run_time=0.6)
         self.end()

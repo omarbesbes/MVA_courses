@@ -161,6 +161,7 @@ PICTURES = {
     "many_gradient": "Box 'least energy  =>  v is a gradient (no swirl)'; 'course book'.",
     "many_why": "'v = gradient + swirl'; a right triangle: the gradient field and the swirl as perpendicular sides, v the hypotenuse; 'energy(v) = energy(gradient) + energy(swirl)'.",
     "many_trap": "Tag 'a curve of densities does not fix v (except on a line)'.",
+    "many_recap": "Recap bullets: 'a velocity field moves the particles' / 'density: continuity equation, mass conserved' / 'many fields move the same densities' / 'the gradient field has the least energy'.",
     # S07
     "one_title": "Section header '3 The cheapest motion'; orange bell and blue bell.",
     "one_start": "One dot on a line from x to y; clock from 0 to 1.",
@@ -196,7 +197,7 @@ PICTURES = {
     "gp_clock": "Dot on the segment with uneven spacing (positions at equal times); row 'slow then fast: "
                 "22.67' [path_clock_action]; '= 4/3 x 17'.",
     "gp_clock_why": "Tag 'uneven speed costs more'.",
-    "gp_mixture": "Row 'mixture: 46.07' [path_mixture_action] in red; bar chart of the five actions.",
+    "gp_mixture": "Row 'mixture: 46.07' [path_mixture_action] in red; bar chart of the five actions; then 'its length 5.76 > W_2 = 4.12' [path_mixture_length, path_straight_length].",
     "gp_mix_why": "Energy of the mixture against time, huge near t = 0 [mix_energy_0.05].",
     "gp_recap": "Box, line by line with the voice: 'W_2^2 = least action'; 'reached by straight lines at constant speed'; 'length = ∫ sqrt(energy) dt'; 'replayed at a constant pace: action = length^2 >= W_2^2'; 'so McCann's interpolation is the shortest path'.",
     # S11
@@ -267,6 +268,7 @@ PICTURES = {
     "ce_p2": "'E[Y^2] = 12.5' [ce_EY2] vs 'E[E[Y|X]^2] = 10' [ce_EEY2]; '12.5 = 10 + 2.5'.",
     "ce_p3": "'E[h(X) Y] = E[h(X) E[Y|X]]'.",
     "ce_p3num": "'5 = 5' [ce_tower_lhs, ce_tower_rhs] with h(0) = 1, h(1) = 2.",
+    "ce_recap": "Chapter 5 recap box: 'generative model: noise -> data' / 'many motions do it' / 'tool: E[Y | X], the best guess of Y from X'.",
     # S18
     "fm_title": "Section header '6 Flow matching'.",
     "fm_pairs": "Space-time diagram; orange samples at t = 0, blue samples at t = 1, joined by grey segments "
@@ -319,6 +321,7 @@ PICTURES = {
     "cc_why3": "Third link: 'averaging shrinks the energy'.",
     "cc_meaning": "Tag 'never worse than its pairs, not always optimal'.",
     "cc_atoms": "Four bars for two points: W_2^2 0.40 [ta_W2sq] purple, flow map 0.40 green, action 0.98 [ta_action] green, pairs 2 [ta_pairs_cost] grey; floor 1.02 [ta_floor].",
+    "cc_recap": "Chapter 6 recap box: 'average the straight trips' / 'right densities, no crossings, least squares' / 'never above its pairs; can exceed W_2^2'.",
     # S23
     "sc_title": "Section header '7 Diffusion models'.",
     "sc_noising": "Four snapshots of alpha_t of the 2-D toy at t = 1, 0.7, 0.4, 0 (toy2d.npz).",
@@ -346,7 +349,8 @@ PICTURES = {
     "smp_compare": "Six SDE paths from the same start -0.5 (sde.npz), landing on both points; label 'same distributions; kicks: random destination'.",
     "smp_sched": "Formulas 'straight: t, 1 - t' and 'cosine: sin, cos of an angle 0 -> 90°'; the two schedules' curves.",
     "smp_sched2": "Two diagrams: straight and cosine schedules' trajectories (schedules.npz) for 30% at -2, 70% at +1.",
-    "smp_sched3": "Both diagrams: the trajectory from -0.524 [sch_boundary] in yellow; same landing points.",
+    "smp_sched3": "Both diagrams: the lowest 30% of the noise bell shaded yellow, boundary -0.524 [sch_boundary] marked, trajectories starting below it in yellow; same landing points.",
+    "smp_recap": "Chapter 7 recap box: 'score: uphill on the density' / 'Tweedie: denoising <-> score <-> velocity' / 'flow, or noise + score correction' / 'schedule: paths change, final map does not'.",
     # S27
     "opt_title": "Section header '8 When is the flow map optimal?'; two questions: 'cheapest motion? no' / 'optimal map?'.",
     "opt_care": "Three icons: 'least motion of the noise', 'optimal pairs: straight, one step', 'what the regression computes'.",
@@ -363,7 +367,7 @@ PICTURES = {
     # S29
     "ga_cov": "An ellipse drawn around a Gaussian cloud; 'covariance = symmetric 2 x 2 matrix'.",
     "ga_round": "Circle start: 'standard start => flow map optimal for any Gaussian target'.",
-    "ga_ex": "Orange ellipse twice as wide as tall (diag(4, 1)); blue ellipse tilted by 45 degrees ([[2, 1], [1, 2]]); matrices on screen only.",
+    "ga_ex": "Orange ellipse twice as wide as tall, 'variances 4 across and 1 up' (diag(4, 1)); blue ellipse tilted by 45 degrees, 'variances 3 and 1', with its matrix [[2, 1], [1, 2]] visible.",
     "ga_field": "'Prop. 16.8: flow map computed exactly'.",
     "ga_test": "'optimal ⇔ same axes (covariances commute)'; the axes of both ellipses drawn.",
     "ga_anim": "The 12 starts on the orange ellipse (hidden_rotation.npz p0): green flow paths and purple optimal segments, both ending on the blue ellipse at different points.",
@@ -398,6 +402,7 @@ PICTURES = {
     "at_diff": "Mismatch regions in red; '5.7% of the mass' [cells_diff_pct]; '+0.7% cost' "
                "[cells_excess_pct].",
     "at_moral": "Tag 'Gaussian noise is not enough'.",
+    "at_recap": "Chapter 8 recap box: 'optimal: on a line; Gaussians with commuting covariances' / 'not in general: tilted ellipse, three points' / 'better couplings: straighter, not optimal'.",
     # S33
     "sb_title": "Section header '9 Going further'.",
     "sb_brown": "Wiggly paths from one point, fanning out (bridges.npz free).",
