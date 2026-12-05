@@ -24,14 +24,15 @@ regression on hidden states to predict the label.
 Two phases. Phase 1 is what the course project needs. Phase 2 is heavy and serves the larger
 audit; whenever it is submitted, it starts only when every job of phase 1 has succeeded.
 
-**Phase 1** (`bash slurm/ja.sh course`), about 40 to 60 GPU-hours by estimate:
+**Phase 1** (`bash slurm/ja.sh course`), about 40 to 65 GPU-hours by estimate. Step 1a has run
+for Llama on the DCE cluster (CPU): `results/dce/`, and `HANDOFF.md` section 5.
 
 | | Step | Question | Output (in `results/`) |
 |---|---|---|---|
 | 1a | AutoJudge's published GSM8K labels: store, judge | Can we read their released search output and train their judge on it? | `store-release-*.json`, `head-aj-*.json` |
 | 1a | Check | Do hidden states computed by our code match the released ones? | `verify-release-*.json` |
 | 1a | Ranking | Which signal knows that a mismatch is harmful: KL, entropy, margins, rank, or the trained judge? (AUROC against the labels, intervals by bootstrap over problems) | `rank-release-*.md`, `.png`, `roc-*.png` |
-| 1b | Their search re-run by our code on 100 training problems | Do we find their labels again? | `agreement-*.json` |
+| 1b | Their search re-run by our code on 100 training problems, in bfloat16 (as they ran it) and in float32 | Do we find their labels again? How many labels does precision alone move? | `agreement-*.json` |
 | 1c | Our search on 300 GSM8K test problems | What would a judge that knows every label save? Passes of the target per answer: target alone, exact rule, oracle | `store-*-n300.json`, `costs-*.png`, `rank-*.md` |
 | 1d | Our search on MATH-500, a dataset the paper does not use | The same ranking and oracle cost on new data; does the judge trained on GSM8K transfer? | `store-*math500*.json`, `rank-*math500*.md`, `costs-*.png` |
 
@@ -53,7 +54,7 @@ for each step and what it rests on.
 ```
 configs/default.yaml     model pairs, tasks, prompts, published files, rule grids
 src/judge_audit/         the package (module map in __init__.py)
-tests/                   64 tests: toy models, tiny random transformers, file formats
+tests/                   65 tests: toy models, tiny random transformers, file formats
 slurm/                   everything for the cluster; the entry point is slurm/ja.sh
 docs/RUCHE_FOR_AGENTS.md how the Ruche cluster behaves (written from an earlier project)
 HANDOFF.md               state of the work, validation ladder, run order, open questions

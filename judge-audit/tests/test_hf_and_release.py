@@ -195,6 +195,17 @@ def test_published_format_roundtrip(pair, tmp_path, penalty):
         np.testing.assert_allclose(store.column(name), [r[name] for r in ours], rtol=2e-3, atol=2e-4)
 
 
+def test_precision_of_stored_hidden_states_is_read_from_their_bits():
+    """AutoJudge's files hold float32 numbers computed in bfloat16 (their scripts load the models
+    with torch_dtype=auto). The bit pattern tells, exactly, without a model."""
+    from judge_audit.release import stored_precision
+
+    x = torch.randn(300, 64) * 3
+    assert stored_precision(x.numpy())["precision"] == "float32"
+    assert stored_precision(x.bfloat16().float().numpy())["precision"] == "bfloat16"
+    assert stored_precision(x.half().float().numpy())["precision"] == "float16"
+
+
 def test_prompt_end_can_be_found_from_the_assistant_header(tmp_path):
     assert find_subsequence_end([5, 9, 8, 7, 1, 9, 8, 7, 3], [9, 8, 7]) == 8
     assert find_subsequence_end([1, 2, 3], [4]) is None

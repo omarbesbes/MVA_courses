@@ -22,8 +22,9 @@ checks (run them in this order the first time)
 the project, in two phases (README.md, "What runs, in which order")
   course [pair] [shots]       PHASE 1, what the course project needs (default: llama 0):
                               published labels -> judge -> ranking; their search re-run on 100
-                              training problems; our search on 300 GSM8K test problems; then our
-                              search on MATH-500 -> judge, ranking, oracle cost
+                              training problems (bfloat16 as theirs, and float32); our search on
+                              300 GSM8K test problems; then our search on MATH-500 -> judge,
+                              ranking, oracle cost
   extra [pair] [shots]        PHASE 2, heavy and useful for the larger audit. Submitted now, it
                               starts by itself when every job of phase 1 has succeeded: our search
                               on the rest of GSM8K test; every rule decoded on GSM8K test, then
@@ -36,6 +37,7 @@ single steps (what `course` and `audit` are made of)
   release <key>                         convert a published file into the store release-<key>
   head <store> <judge> [features]       train a judge on a store (DD-DT by default)
   verify <key> [judge] [dtype]          recompute published hidden states with our code
+  precision <store>                     precision of a store's hidden states, from their bits (seconds)
   rank <store> <held-out|-> <applied|-> rank the signals against the labels of a store
   mine <name> <pair> <task> <split> [options of `judge_audit mine`]   search + merge -> store <name>
   agreement <store a> <store b>         compare the labels of two stores
@@ -164,17 +166,18 @@ plan() {  # plan <pair> [shots]: every name used by `course`, `extra` and `all`
     G_STORE=$(store_name "$PAIR" "$G_TASK" "$SHOTS")   # our labels on all of the test split (phase 2)
     G_SUB="$G_STORE-n$G_FIRST"                          # ... on its first problems (phase 1)
     M_STORE=""; [ -n "$M_TASK" ] && M_STORE=$(store_name "$PAIR" "$M_TASK" "$SHOTS")
-    JUDGE=""; AGAIN=""; JUDGE_JOB=""; APPLIED="$THIRD"
+    JUDGE=""; AGAIN=""; AGAIN_BF16=""; JUDGE_JOB=""; APPLIED="$THIRD"
     if [ -n "$KEY" ]; then
         JUDGE="aj-$PAIR-gsm8k-${SHOTS}shot"            # the judge trained on AutoJudge's published labels
         JUDGE_JOB="head-$JUDGE"
         APPLIED=$(join "$JUDGE" "$THIRD")
-        AGAIN="$PAIR-gsm8k-${SHOTS}shot-train-aj$AJ_FIRST"
+        AGAIN="$PAIR-gsm8k-${SHOTS}shot-train-aj$AJ_FIRST"   # their search, our precision (float32)
+        AGAIN_BF16="$AGAIN-bf16"                            # their search, their precision (bfloat16)
     fi
     # the last jobs of phase 1: phase 2 starts when every one of them has succeeded
     COURSE_LAST="rank-$G_SUB"
     [ -n "$M_STORE" ] && COURSE_LAST="$COURSE_LAST,rank-$M_STORE"
-    [ -n "$KEY" ] && COURSE_LAST="$COURSE_LAST,rank-release-$KEY,verify-$KEY,agreement-$AGAIN"
+    [ -n "$KEY" ] && COURSE_LAST="$COURSE_LAST,rank-release-$KEY,verify-$KEY,agreement-$AGAIN,agreement-$AGAIN_BF16,agreement-$AGAIN-precision"
     return 0
 }
 
@@ -206,13 +209,19 @@ phase_course() {  # what the course project needs, cheapest first
         # shellcheck disable=SC2046
         ja_submit cpu "rank-release-$KEY" "head-$JUDGE" rank --store "release-$KEY" $(rank_args "$JUDGE" "$THIRD")
 
-        echo "-- 1b. their search re-run by our code on $AJ_FIRST training problems: do we find their labels again?   [1 GPU]"
+        # AutoJudge's scripts load the models with torch_dtype=auto, i.e. bfloat16: their labels
+        # describe the bfloat16 pair. The re-run in bfloat16 compares like with like (does our code
+        # find their labels?); the re-run in float32 against it measures what precision alone moves.
+        echo "-- 1b. their search re-run by our code on $AJ_FIRST training problems, in bfloat16 (theirs) and float32 (ours)   [2 GPUs]"
         SHARDS=1
         export JA_GPU_HOURS="$small_hours"
+        submit_mine "$AGAIN_BF16" "$AGAIN_BF16" "$AJ_FIRST" - --pair "$PAIR" --task gsm8k --shots "$SHOTS" --split train --autojudge-compat --dtype bfloat16
         submit_mine "$AGAIN" "$AGAIN" "$AJ_FIRST" - --pair "$PAIR" --task gsm8k --shots "$SHOTS" --split train --autojudge-compat
+        ja_submit cpu "agreement-$AGAIN_BF16" "$(join "merge-$AGAIN_BF16" "release-$KEY")" agreement --a "release-$KEY" --b "$AGAIN_BF16"
         ja_submit cpu "agreement-$AGAIN" "$(join "merge-$AGAIN" "release-$KEY")" agreement --a "release-$KEY" --b "$AGAIN"
-        small="merge-$AGAIN"
-        SHARDS=$((all_shards > 1 ? all_shards - 1 : 1))
+        ja_submit cpu "agreement-$AGAIN-precision" "$(join "merge-$AGAIN_BF16" "merge-$AGAIN")" agreement --a "$AGAIN_BF16" --b "$AGAIN"
+        small=$(join "merge-$AGAIN_BF16" "merge-$AGAIN")
+        SHARDS=$((all_shards > 2 ? all_shards - 2 : 1))
     fi
 
     echo "-- 1c. our search on the first $G_FIRST problems of $G_TASK test: oracle cost, judge, ranking   [$SHARDS GPUs]"
@@ -307,6 +316,10 @@ case "$cmd" in
         [ -n "$judge" ] && [ "$judge" != "-" ] && extra+=(--head "$judge")
         [ -n "$dtype" ] && extra+=(--dtype "$dtype")
         ja_submit gpu_quick "verify-$key${dtype:+-$dtype}" - verify-release --key "$key" --n 20 ${extra[@]+"${extra[@]}"} ;;
+
+    precision)
+        store="${1:?usage: precision <store>   e.g. release-llama-gsm8k-0shot}"
+        ja_activate && python -m judge_audit precision --store "$store" ;;
 
     rank)
         store="${1:?usage: rank <store> <held-out judges|-> <applied judges|->}"
