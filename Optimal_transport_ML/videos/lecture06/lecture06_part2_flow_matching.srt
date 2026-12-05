@@ -1,0 +1,2574 @@
+1
+00:00:00,000 --> 00:00:04,960
+This is part 2 of the film on Lecture 6
+of Optimal Transport for Machine Learning:
+
+2
+00:00:05,010 --> 00:00:07,159
+flow matching, and diffusion models.
+
+3
+00:00:07,567 --> 00:00:12,112
+Part 1 showed that a moving distribution
+is described by a velocity field,
+
+4
+00:00:12,162 --> 00:00:15,837
+and that mass is conserved:
+that is the continuity equation.
+
+5
+00:00:16,233 --> 00:00:18,290
+And the Benamou-Brenier theorem:
+
+6
+00:00:18,340 --> 00:00:21,451
+the cheapest motion from
+alpha zero to alpha one
+
+7
+00:00:21,501 --> 00:00:24,874
+moves every particle straight
+to its optimal target,
+
+8
+00:00:24,924 --> 00:00:29,681
+at constant speed. Its action is W
+two squared, the least transport cost.
+
+9
+00:00:30,067 --> 00:00:33,640
+Part 2: generative models, flow
+matching, diffusion models,
+
+10
+00:00:33,690 --> 00:00:37,385
+and then the question: is the
+map they learn the optimal one?
+
+11
+00:00:37,435 --> 00:00:42,113
+We end with two extensions: Schrödinger
+bridges, and multimarginal transport.
+
+12
+00:00:42,933 --> 00:00:47,474
+Chapter 5: generative models.
+Imagine a large collection of images.
+
+13
+00:00:47,524 --> 00:00:51,038
+Each image is a long list
+of numbers, one per pixel:
+
+14
+00:00:51,088 --> 00:00:54,121
+a point in a space with
+very many dimensions.
+
+15
+00:00:54,171 --> 00:00:57,410
+Together, the images form
+the data distribution.
+
+16
+00:00:57,800 --> 00:01:02,114
+We will draw a toy version in the plane:
+data in three small clusters, in blue.
+
+17
+00:01:02,500 --> 00:01:06,631
+The goal of a generative model: produce
+new samples that look like the data.
+
+18
+00:01:07,033 --> 00:01:11,430
+The recipe: draw random noise from
+a standard Gaussian, which is easy.
+
+19
+00:01:11,480 --> 00:01:14,161
+Then push it through a map T that moves the
+
+20
+00:01:14,211 --> 00:01:17,083
+noise distribution onto
+the data distribution.
+
+21
+00:01:17,133 --> 00:01:19,877
+Each noise sample becomes a new data sample.
+
+22
+00:01:20,266 --> 00:01:23,249
+So generative modelling
+is a transport problem:
+
+23
+00:01:23,299 --> 00:01:26,539
+the noise is alpha zero,
+and the data is alpha one.
+
+24
+00:01:26,589 --> 00:01:30,023
+But we only have samples of
+the data, not its density.
+
+25
+00:01:30,433 --> 00:01:31,451
+A neural network,
+
+26
+00:01:31,501 --> 00:01:35,724
+a flexible function with many
+adjustable numbers fitted to examples,
+
+27
+00:01:35,774 --> 00:01:38,048
+can represent three different things.
+
+28
+00:01:38,098 --> 00:01:41,316
+One: the map T itself, as
+in the models called GANs.
+
+29
+00:01:41,366 --> 00:01:46,279
+Two: a velocity field, whose flow carries
+noise to data: that is flow matching.
+
+30
+00:01:46,329 --> 00:01:49,860
+Three: a score, which we will
+meet with diffusion models.
+
+31
+00:01:50,266 --> 00:01:53,242
+Note that generative does not mean optimal.
+
+32
+00:01:53,292 --> 00:01:55,845
+Recall the running example of part 1:
+
+33
+00:01:55,895 --> 00:02:00,278
+from the standard Gaussian to
+the bell with mean 4 and width 2.
+
+34
+00:02:00,328 --> 00:02:05,907
+Both 4 plus 2 z and 4 minus 2 z turn a
+standard Gaussian draw z into the target.
+
+35
+00:02:05,957 --> 00:02:09,566
+Both generate correctly.
+One costs 17, the other 25.
+
+36
+00:02:09,966 --> 00:02:12,444
+Why not compute the optimal map directly?
+
+37
+00:02:12,494 --> 00:02:17,130
+Between Gaussian noise and a million
+images, it is a huge transport problem,
+
+38
+00:02:17,180 --> 00:02:21,385
+and optimal maps are hard to estimate
+from samples in high dimension.
+
+39
+00:02:21,435 --> 00:02:23,604
+Learning a velocity, as we will see,
+
+40
+00:02:23,654 --> 00:02:28,290
+comes down to fitting by least squares:
+minimising an average squared error.
+
+41
+00:02:29,133 --> 00:02:32,535
+Before flow matching, we need
+one tool from probability:
+
+42
+00:02:32,585 --> 00:02:34,260
+the conditional expectation.
+
+43
+00:02:34,666 --> 00:02:37,762
+Take a random pair: capital X and capital Y.
+
+44
+00:02:37,812 --> 00:02:42,409
+The conditional expectation of Y,
+given that X takes the value x,
+
+45
+00:02:42,459 --> 00:02:44,697
+written E of Y given X equals x,
+
+46
+00:02:44,747 --> 00:02:48,986
+is the average of Y over the
+cases where X takes that value.
+
+47
+00:02:49,366 --> 00:02:52,760
+A tiny example: four equally likely pairs.
+
+48
+00:02:52,810 --> 00:02:56,286
+When X is 0, Y is 1 or 3: the average is 2.
+
+49
+00:02:56,336 --> 00:02:59,811
+When X is 1, Y is 2 or 6: the average is 4.
+
+50
+00:03:00,200 --> 00:03:03,670
+With a cloud of pairs, take
+a thin vertical slice at x,
+
+51
+00:03:03,720 --> 00:03:05,654
+and average the Y values in it.
+
+52
+00:03:05,704 --> 00:03:09,686
+As x moves, these averages trace
+a curve: the regression curve.
+
+53
+00:03:10,066 --> 00:03:15,225
+Property one: it is the best guess of
+Y from X, in average squared error.
+
+54
+00:03:15,275 --> 00:03:21,004
+Guessing 2 when X is 0, and 4 when X is
+1, gives an average squared error of 2.5.
+
+55
+00:03:21,054 --> 00:03:26,213
+Guess 3 instead of 2, when X is 0,
+and the error grows to 3: that is 2.5,
+
+56
+00:03:26,263 --> 00:03:30,708
+plus the average squared distance
+between the two guesses, 0.5.
+
+57
+00:03:31,100 --> 00:03:35,357
+This always holds: the error of any
+guess is the error of the best guess,
+
+58
+00:03:35,407 --> 00:03:37,953
+plus the squared distance to the best guess.
+
+59
+00:03:38,003 --> 00:03:41,257
+So the best guess can be
+learned by plain least squares:
+
+60
+00:03:41,307 --> 00:03:44,973
+fit a function of X to Y, minimising
+the average squared error.
+
+61
+00:03:45,023 --> 00:03:46,920
+This is the key to flow matching.
+
+62
+00:03:47,333 --> 00:03:52,051
+Property two: averaging shrinks the
+energy, meaning the average square.
+
+63
+00:03:52,101 --> 00:03:54,268
+The average of Y squared is 12.5.
+
+64
+00:03:54,318 --> 00:03:58,700
+The average of the squared conditional
+expectation is 10: smaller.
+
+65
+00:03:58,750 --> 00:04:04,072
+The gap, 2.5, is the error of the best
+guess: the spread of Y within each slice.
+
+66
+00:04:04,466 --> 00:04:07,258
+Property three: for any function h of X,
+
+67
+00:04:07,308 --> 00:04:10,668
+the average of h of X
+times Y equals the average
+
+68
+00:04:10,718 --> 00:04:13,793
+of h of X times the conditional expectation.
+
+69
+00:04:13,843 --> 00:04:18,197
+Inside a slice, h of X is constant,
+so we may average Y first.
+
+70
+00:04:18,600 --> 00:04:24,198
+With h of 0 equal to 1, and h of 1
+equal to 2: both averages equal 5.
+
+71
+00:04:24,600 --> 00:04:28,957
+Chapter 5 in short: a generative
+model moves noise onto the data,
+
+72
+00:04:29,007 --> 00:04:34,313
+and many motions do it. Our tool for what
+follows: the conditional expectation,
+
+73
+00:04:34,363 --> 00:04:38,651
+the average of Y on each slice
+of X, the best guess of Y from X.
+
+74
+00:04:39,500 --> 00:04:41,132
+Chapter 6: flow matching.
+
+75
+00:04:41,182 --> 00:04:46,447
+The idea: choose the motion first, then
+find a velocity field that produces it.
+
+76
+00:04:46,833 --> 00:04:49,907
+Draw a noise point X zero
+and a data point X one,
+
+77
+00:04:49,957 --> 00:04:52,967
+independently: that is
+the independent coupling.
+
+78
+00:04:53,017 --> 00:04:55,007
+Join them by a straight segment.
+
+79
+00:04:55,400 --> 00:05:00,140
+At time t, put a point at the fraction
+t of the way along the segment.
+
+80
+00:05:00,190 --> 00:05:01,235
+This point, X t,
+
+81
+00:05:01,285 --> 00:05:05,889
+moves along the segment at the
+constant velocity X one minus X zero.
+
+82
+00:05:06,300 --> 00:05:11,500
+Do this for many pairs. At time t, the
+points form a distribution, alpha t.
+
+83
+00:05:11,550 --> 00:05:15,490
+It starts as noise at time 0,
+and ends as data at time 1.
+
+84
+00:05:15,540 --> 00:05:17,521
+This is the motion we choose.
+
+85
+00:05:17,933 --> 00:05:19,692
+But look: the segments cross.
+
+86
+00:05:19,742 --> 00:05:24,185
+At one place and time, several segments
+pass, with different velocities.
+
+87
+00:05:24,235 --> 00:05:27,368
+A velocity field can give
+only one arrow per place.
+
+88
+00:05:27,418 --> 00:05:27,992
+Which one?
+
+89
+00:05:28,400 --> 00:05:30,687
+The natural answer: their average.
+
+90
+00:05:30,737 --> 00:05:33,642
+The flow-matching field at place x and time
+
+91
+00:05:33,692 --> 00:05:36,598
+t is the average of the segment velocities,
+
+92
+00:05:36,648 --> 00:05:41,066
+X one minus X zero, over the pairs
+whose point at time t is at x.
+
+93
+00:05:41,116 --> 00:05:43,678
+In symbols: a conditional expectation.
+
+94
+00:05:44,067 --> 00:05:45,609
+There is a second form.
+
+95
+00:05:45,659 --> 00:05:50,385
+At time t, what remains of a segment
+is the fraction 1 minus t of it.
+
+96
+00:05:50,435 --> 00:05:53,292
+So the field is: the expected destination,
+
+97
+00:05:53,342 --> 00:05:56,684
+minus x, all divided by
+the time left, 1 minus t.
+
+98
+00:05:57,067 --> 00:06:01,493
+Read it like this: a particle at x
+heads for its expected destination,
+
+99
+00:06:01,543 --> 00:06:04,563
+at exactly the speed
+needed to arrive at time 1.
+
+100
+00:06:05,400 --> 00:06:07,707
+The course book proves two
+facts about this field.
+
+101
+00:06:08,100 --> 00:06:12,298
+One: the field is the best least-squares
+fit of the segment velocities,
+
+102
+00:06:12,348 --> 00:06:17,145
+from the position at time t. That is
+property one of the conditional expectation.
+
+103
+00:06:17,533 --> 00:06:21,850
+Two: this field moves the distribution
+alpha t, from noise to data.
+
+104
+00:06:21,900 --> 00:06:24,001
+It obeys the continuity equation.
+
+105
+00:06:24,400 --> 00:06:28,650
+The proof uses the probe form from
+part 1, on a line for simplicity.
+
+106
+00:06:28,700 --> 00:06:32,192
+Take a probe phi. Along each
+segment, by the chain rule,
+
+107
+00:06:32,242 --> 00:06:35,986
+phi at the moving point changes
+at the rate phi prime there,
+
+108
+00:06:36,036 --> 00:06:37,694
+times the segment velocity.
+
+109
+00:06:38,100 --> 00:06:43,534
+Average over all pairs. The factor phi prime
+depends only on the position at time t.
+
+110
+00:06:43,584 --> 00:06:44,971
+So, by property three,
+
+111
+00:06:45,021 --> 00:06:50,129
+we may replace the segment velocity by
+its average at that position: the field.
+
+112
+00:06:50,533 --> 00:06:53,110
+So the average of phi changes at the rate:
+
+113
+00:06:53,160 --> 00:06:55,737
+the average of phi prime, times the field.
+
+114
+00:06:55,787 --> 00:07:00,303
+That is exactly the probe form of the
+continuity equation, for the field.
+
+115
+00:07:00,353 --> 00:07:00,653
+Done.
+
+116
+00:07:01,000 --> 00:07:05,796
+The consequence: start from noise,
+follow the field from time 0 to time 1,
+
+117
+00:07:05,846 --> 00:07:08,809
+and you land exactly on
+the data distribution.
+
+118
+00:07:08,859 --> 00:07:11,233
+Training needs only samples of pairs:
+
+119
+00:07:11,283 --> 00:07:14,508
+no density, and no
+differential equation to solve.
+
+120
+00:07:14,900 --> 00:07:16,841
+And unlike the training segments,
+
+121
+00:07:16,891 --> 00:07:20,340
+the trajectories of this field
+do not cross before time 1:
+
+122
+00:07:20,390 --> 00:07:24,804
+with Gaussian noise, its steepness
+stays bounded until then, as in part 1.
+
+123
+00:07:24,854 --> 00:07:27,338
+Each noise point gets its own destination,
+
+124
+00:07:27,388 --> 00:07:31,561
+which in general is not the data
+point it was paired with in training.
+
+125
+00:07:32,400 --> 00:07:36,507
+A worked example on a line. The
+noise is the standard Gaussian.
+
+126
+00:07:36,557 --> 00:07:41,523
+The data are two points, minus 1 and
+plus 1, each with probability one half.
+
+127
+00:07:41,933 --> 00:07:47,728
+If X one is plus 1, then X t is t, plus
+the noise times the quantity 1 minus t:
+
+128
+00:07:47,778 --> 00:07:50,835
+a bell centred at t, with width 1 minus t.
+
+129
+00:07:50,885 --> 00:07:54,683
+If X one is minus 1, the
+bell is centred at minus t.
+
+130
+00:07:55,067 --> 00:07:57,708
+Seeing the point at x, how likely is plus 1?
+
+131
+00:07:57,758 --> 00:08:01,072
+The two points are equally
+likely, so Bayes' rule says:
+
+132
+00:08:01,122 --> 00:08:03,641
+compare the heights of the two bells at x.
+
+133
+00:08:03,691 --> 00:08:06,516
+The chance of plus 1 is
+the height of its bell,
+
+134
+00:08:06,566 --> 00:08:08,841
+divided by the sum of the two heights.
+
+135
+00:08:09,233 --> 00:08:14,812
+The expected destination is then: the chance
+of plus 1, minus the chance of minus 1.
+
+136
+00:08:14,862 --> 00:08:17,694
+It is a smooth step from minus 1 to plus 1,
+
+137
+00:08:17,744 --> 00:08:20,442
+a function called the hyperbolic tangent,
+
+138
+00:08:20,492 --> 00:08:25,335
+taken here at x times t, divided by
+the square of the quantity 1 minus t.
+
+139
+00:08:25,385 --> 00:08:27,949
+The field follows from the second form:
+
+140
+00:08:27,999 --> 00:08:31,702
+the expected destination,
+minus x, divided by 1 minus t.
+
+141
+00:08:32,100 --> 00:08:38,088
+At time one half and place 0.2,
+the field is 0.36: a gentle drift.
+
+142
+00:08:38,138 --> 00:08:45,682
+At time 0.9 and place 0.5, it is 5: the
+particle has decided, and rushes to plus 1.
+
+143
+00:08:46,067 --> 00:08:51,312
+At time 0, the position is pure noise
+and says nothing about the destination.
+
+144
+00:08:51,362 --> 00:08:54,407
+The expected destination
+is the data mean, 0,
+
+145
+00:08:54,457 --> 00:08:58,464
+and the field is minus x: every
+particle first heads for 0.
+
+146
+00:08:58,514 --> 00:09:01,078
+Only later does it commit to one side.
+
+147
+00:09:01,467 --> 00:09:06,279
+Here are the trajectories. They curve,
+and they do not cross before time 1.
+
+148
+00:09:06,329 --> 00:09:09,326
+Everything that starts
+below 0 goes to minus 1,
+
+149
+00:09:09,376 --> 00:09:14,254
+everything above 0 to plus 1: the flow
+map is a jump from minus 1 to plus 1.
+
+150
+00:09:14,304 --> 00:09:17,366
+At time 1, particles do
+meet, on the two points:
+
+151
+00:09:17,416 --> 00:09:20,089
+there, the field becomes infinitely steep.
+
+152
+00:09:20,139 --> 00:09:22,812
+This is the exception announced in part 1.
+
+153
+00:09:23,633 --> 00:09:28,046
+In practice, a neural network learns
+the field, for all times at once.
+
+154
+00:09:28,096 --> 00:09:32,190
+Its adjustable numbers are called
+theta, and the network v theta.
+
+155
+00:09:32,240 --> 00:09:33,848
+Training minimises a loss:
+
+156
+00:09:33,898 --> 00:09:38,439
+the average squared error between the
+network's output at the point X t,
+
+157
+00:09:38,489 --> 00:09:41,308
+and the segment velocity,
+X one minus X zero.
+
+158
+00:09:41,700 --> 00:09:44,838
+Each training step: draw
+a batch of noise points,
+
+159
+00:09:44,888 --> 00:09:49,133
+a batch of data points, and times
+drawn uniformly between 0 and 1.
+
+160
+00:09:49,183 --> 00:09:50,434
+Form the points X t.
+
+161
+00:09:50,484 --> 00:09:55,249
+Then adjust the numbers theta a little,
+to reduce the error on this batch.
+
+162
+00:09:55,633 --> 00:09:59,686
+Why does this learn the right field,
+when we never see the field itself?
+
+163
+00:09:59,736 --> 00:10:00,598
+By property one:
+
+164
+00:10:00,648 --> 00:10:04,872
+the loss equals the average squared
+distance from the network to the field,
+
+165
+00:10:04,922 --> 00:10:08,006
+plus a constant, called C,
+the error of the best guess,
+
+166
+00:10:08,056 --> 00:10:10,115
+which does not depend on the network.
+
+167
+00:10:10,500 --> 00:10:15,422
+That constant measures how much the segment
+velocities through each place disagree.
+
+168
+00:10:15,472 --> 00:10:17,818
+It is above 0 as soon as segments cross,
+
+169
+00:10:17,868 --> 00:10:21,891
+so that the position at time t does
+not tell the segment's velocity.
+
+170
+00:10:21,941 --> 00:10:25,964
+So a training loss that stops above
+0 is normal: it cannot go lower.
+
+171
+00:10:26,014 --> 00:10:30,217
+Call C the loss floor. We will compute
+it for our examples in a moment.
+
+172
+00:10:30,600 --> 00:10:34,400
+To sample: draw noise, then
+follow the field in small steps.
+
+173
+00:10:34,450 --> 00:10:38,827
+Each Euler step moves the point by
+the step size, times the velocity.
+
+174
+00:10:39,233 --> 00:10:44,240
+A trap: one single step. At time 0,
+the field is the data mean, minus x.
+
+175
+00:10:44,290 --> 00:10:47,963
+So one full step sends every
+sample to the data mean:
+
+176
+00:10:48,013 --> 00:10:50,211
+a single, blurry, average image.
+
+177
+00:10:50,600 --> 00:10:55,955
+With the two points, from four starting
+positions: one step sends all of them to 0.
+
+178
+00:10:56,005 --> 00:10:57,322
+Two steps get closer.
+
+179
+00:10:57,372 --> 00:11:01,555
+Four steps nearly arrive, and ten
+steps land on plus and minus 1.
+
+180
+00:11:01,605 --> 00:11:03,899
+Curved trajectories need many steps.
+
+181
+00:11:04,300 --> 00:11:08,295
+In the plane, the flow carries the whole
+noise cloud onto the three clusters.
+
+182
+00:11:09,766 --> 00:11:13,179
+The flow lands on the data.
+But is it the cheapest motion?
+
+183
+00:11:13,229 --> 00:11:14,851
+Back to the running example,
+
+184
+00:11:14,901 --> 00:11:18,612
+from the standard Gaussian to
+the bell with mean 4 and width 2,
+
+185
+00:11:18,662 --> 00:11:19,985
+with independent pairs.
+
+186
+00:11:20,366 --> 00:11:23,978
+Then the point at time t is
+again Gaussian, with mean 4 t.
+
+187
+00:11:24,028 --> 00:11:28,145
+Since noise and data are drawn
+independently, their variances add:
+
+188
+00:11:28,195 --> 00:11:32,375
+the square of the quantity 1 minus
+t, plus 4 times the square of t.
+
+189
+00:11:32,425 --> 00:11:36,163
+And the field turns out to be
+a straight-line function of x:
+
+190
+00:11:36,213 --> 00:11:38,435
+exercise 4 of the sheet computes it.
+
+191
+00:11:38,833 --> 00:11:41,478
+On a line, the trajectories
+keep their order,
+
+192
+00:11:41,528 --> 00:11:44,471
+so the flow map keeps the
+order: it is 4 plus 2 x.
+
+193
+00:11:44,521 --> 00:11:45,908
+That is the optimal map!
+
+194
+00:11:46,299 --> 00:11:50,001
+But the trajectories are
+not McCann's straight lines.
+
+195
+00:11:50,051 --> 00:11:55,947
+At time one half, the width is 1.12, not
+1.5: the cloud first shrinks, then expands.
+
+196
+00:11:56,333 --> 00:12:00,454
+Compare. The flow map costs
+17, which is W two squared.
+
+197
+00:12:00,504 --> 00:12:05,913
+The independent pairs cost 21: 16 for
+the means, plus the two variances,
+
+198
+00:12:05,963 --> 00:12:09,932
+1 and 4, which add because
+the pairs are independent.
+
+199
+00:12:09,982 --> 00:12:13,875
+And the action of the motion
+lies in between: 17.86.
+
+200
+00:12:14,266 --> 00:12:16,107
+Where does the gap come from?
+
+201
+00:12:16,157 --> 00:12:21,193
+The pairs move straight, at constant
+speed, so their action is their cost, 21.
+
+202
+00:12:21,243 --> 00:12:24,844
+By property two, it splits
+into the action of the field,
+
+203
+00:12:24,894 --> 00:12:29,148
+plus the loss floor C, with times
+drawn uniformly between 0 and 1.
+
+204
+00:12:29,198 --> 00:12:34,364
+Computing C exactly, an integral that
+gives a sum of two arctangents, yields pi.
+
+205
+00:12:34,414 --> 00:12:37,493
+So the action of the flow
+is 21 minus pi: 17.86.
+
+206
+00:12:37,899 --> 00:12:40,948
+In general, there is a
+chain of three inequalities.
+
+207
+00:12:40,998 --> 00:12:43,864
+W two squared, at most
+the cost of the flow map.
+
+208
+00:12:43,914 --> 00:12:46,415
+That cost, at most the action of the flow.
+
+209
+00:12:46,465 --> 00:12:49,817
+And that action, at most the
+cost of the training pairs.
+
+210
+00:12:50,199 --> 00:12:53,158
+First link: the flow map
+moves noise onto data,
+
+211
+00:12:53,208 --> 00:12:56,230
+and every such map costs
+at least W two squared.
+
+212
+00:12:56,633 --> 00:13:00,624
+Second: each particle's action is
+at least its squared displacement:
+
+213
+00:13:00,674 --> 00:13:02,525
+the one-particle fact of part 1.
+
+214
+00:13:02,933 --> 00:13:06,053
+Third: the field is an
+average of segment velocities,
+
+215
+00:13:06,103 --> 00:13:08,864
+and averaging shrinks
+the energy: property two.
+
+216
+00:13:08,914 --> 00:13:13,529
+And the pairs move straight, at constant
+speed, so their action is their cost.
+
+217
+00:13:13,933 --> 00:13:17,707
+So the flow never costs more
+than the pairs it was trained on,
+
+218
+00:13:17,757 --> 00:13:21,777
+neither its action nor its map:
+averaging untangles the crossings.
+
+219
+00:13:21,827 --> 00:13:25,847
+But its flow map can cost more
+than W two squared, as we will see.
+
+220
+00:13:26,233 --> 00:13:33,017
+For the two points: W two squared is
+0.40, and the flow map also costs 0.40.
+
+221
+00:13:33,067 --> 00:13:38,771
+The action, computed numerically,
+is 0.98, and the pairs cost 2.
+
+222
+00:13:38,821 --> 00:13:42,907
+The loss floor is the
+gap, 2 minus 0.98: 1.02.
+
+223
+00:13:42,957 --> 00:13:47,223
+Optimal destinations,
+along curved trajectories.
+
+224
+00:13:47,633 --> 00:13:48,759
+Chapter 6 in short:
+
+225
+00:13:48,809 --> 00:13:53,401
+flow matching averages the velocities
+of straight trips from noise to data.
+
+226
+00:13:53,451 --> 00:13:56,186
+The averaged field moves
+the right densities,
+
+227
+00:13:56,236 --> 00:14:00,580
+its trajectories never cross, and a
+network learns it by least squares.
+
+228
+00:14:00,630 --> 00:14:03,303
+It never costs more than its training pairs,
+
+229
+00:14:03,353 --> 00:14:05,778
+but it can cost more than W two squared.
+
+230
+00:14:06,600 --> 00:14:11,245
+Chapter 7: diffusion models. They were
+developed separately, in another language:
+
+231
+00:14:11,295 --> 00:14:14,955
+add noise to the data little by
+little, then learn to remove it.
+
+232
+00:14:15,367 --> 00:14:18,275
+In our convention, X t is t times the data,
+
+233
+00:14:18,325 --> 00:14:21,301
+plus the noise times the quantity 1 minus t.
+
+234
+00:14:21,351 --> 00:14:24,259
+Read backwards from time 1, it is the data,
+
+235
+00:14:24,309 --> 00:14:29,006
+shrunk and blurred more and more,
+until only noise remains at time 0.
+
+236
+00:14:29,400 --> 00:14:32,434
+The key object of diffusion
+models is the score:
+
+237
+00:14:32,484 --> 00:14:35,326
+the gradient of the
+logarithm of the density.
+
+238
+00:14:35,376 --> 00:14:39,310
+It equals the gradient of the
+density, divided by the density:
+
+239
+00:14:39,360 --> 00:14:41,945
+an arrow pointing towards higher density.
+
+240
+00:14:42,333 --> 00:14:45,072
+For a Gaussian with mean mu and width sigma,
+
+241
+00:14:45,122 --> 00:14:49,509
+the logarithm of the density is an
+upside-down parabola centred at mu.
+
+242
+00:14:49,559 --> 00:14:53,438
+So the score at x is mu minus
+x, all divided by sigma squared.
+
+243
+00:14:53,488 --> 00:14:57,115
+It points back to the centre,
+and grows with the distance.
+
+244
+00:14:57,500 --> 00:15:01,788
+For two well-separated bumps, the score
+points towards the bump on its side,
+
+245
+00:15:01,838 --> 00:15:04,300
+and changes sign in the valley between them.
+
+246
+00:15:05,133 --> 00:15:08,412
+Here is the bridge between
+denoising and the score.
+
+247
+00:15:08,462 --> 00:15:12,068
+Take a clean signal S, and
+observe a noisy version Y: S,
+
+248
+00:15:12,118 --> 00:15:16,442
+plus sigma times standard Gaussian
+noise, drawn independently of S.
+
+249
+00:15:16,833 --> 00:15:20,434
+The best guess of the clean
+signal, given the noisy one,
+
+250
+00:15:20,484 --> 00:15:24,868
+is a conditional expectation: the
+denoiser, E of S given Y equals y.
+
+251
+00:15:25,266 --> 00:15:29,649
+Tweedie's identity, from the course
+book, says: the denoiser equals y,
+
+252
+00:15:29,699 --> 00:15:33,512
+plus sigma squared times the
+score of the noisy density at y.
+
+253
+00:15:33,900 --> 00:15:38,933
+An example: clean values minus
+1 and plus 1, equally likely,
+
+254
+00:15:38,983 --> 00:15:44,101
+and noise of width one half, so
+sigma squared is one quarter.
+
+255
+00:15:44,151 --> 00:15:49,014
+At y equal to 0.3, the score
+of the noisy density is 2.13.
+
+256
+00:15:49,064 --> 00:15:53,843
+So the best guess is 0.3, plus
+one quarter of 2.13: 0.83.
+
+257
+00:15:54,233 --> 00:15:59,524
+And a direct computation with Bayes'
+rule gives the hyperbolic tangent,
+
+258
+00:15:59,574 --> 00:16:02,759
+the smooth step we met with the two points,
+
+259
+00:16:02,809 --> 00:16:07,648
+of y over sigma squared: here 0.3
+over one quarter, that is, 1.2.
+
+260
+00:16:07,698 --> 00:16:10,582
+Its hyperbolic tangent is 0.83 as well.
+
+261
+00:16:10,966 --> 00:16:14,959
+Why does it hold? The noisy
+density is a weighted sum of bells:
+
+262
+00:16:15,009 --> 00:16:19,899
+one bell centred at each possible clean
+value s, weighted by its probability.
+
+263
+00:16:19,949 --> 00:16:22,979
+The slope of the bell
+centred at s is s minus y,
+
+264
+00:16:23,029 --> 00:16:25,482
+all over sigma squared, times the bell.
+
+265
+00:16:25,866 --> 00:16:29,170
+Add up the weighted slopes,
+and divide by the density.
+
+266
+00:16:29,220 --> 00:16:31,840
+Each weighted bell, divided by the density,
+
+267
+00:16:31,890 --> 00:16:35,691
+is the chance of its clean value
+given y: that is Bayes' rule.
+
+268
+00:16:35,741 --> 00:16:39,976
+So we get the difference, denoiser
+minus y, divided by sigma squared.
+
+269
+00:16:40,026 --> 00:16:41,094
+That is the score.
+
+270
+00:16:42,333 --> 00:16:44,768
+Now apply Tweedie to flow matching,
+
+271
+00:16:44,818 --> 00:16:49,098
+with standard Gaussian noise
+drawn independently of the data.
+
+272
+00:16:49,148 --> 00:16:53,002
+X t is t times the data, plus
+noise of width 1 minus t.
+
+273
+00:16:53,052 --> 00:16:57,332
+So the clean signal is t times
+X one, and sigma is 1 minus t.
+
+274
+00:16:57,733 --> 00:17:00,226
+Recall the second form of the field:
+
+275
+00:17:00,276 --> 00:17:04,040
+the expected destination,
+minus x, over the time left.
+
+276
+00:17:04,090 --> 00:17:08,208
+Here the expected destination
+is the denoiser divided by t.
+
+277
+00:17:08,258 --> 00:17:12,093
+A few lines of algebra give:
+the field equals x over t,
+
+278
+00:17:12,143 --> 00:17:16,543
+plus the fraction 1 minus t over
+t, times the score of alpha t.
+
+279
+00:17:16,933 --> 00:17:22,377
+Check on the two points, at
+time one half and place 0.2.
+
+280
+00:17:22,427 --> 00:17:27,577
+The fraction is 1, and the
+score there is minus 0.04,
+
+281
+00:17:27,627 --> 00:17:32,286
+so the field is 0.4 minus
+0.04: 0.36, as before.
+
+282
+00:17:32,666 --> 00:17:37,762
+So the denoiser, the score and the velocity
+are three faces of the same information.
+
+283
+00:17:37,812 --> 00:17:40,091
+Learn one, and you have the other two.
+
+284
+00:17:40,141 --> 00:17:43,154
+Diffusion models learn the
+score, or the denoiser.
+
+285
+00:17:43,566 --> 00:17:46,216
+Notice also that this field is a gradient:
+
+286
+00:17:46,266 --> 00:17:49,495
+x over t is the gradient
+of x squared over twice t,
+
+287
+00:17:49,545 --> 00:17:53,482
+and the score is the gradient
+of the logarithm of the density.
+
+288
+00:17:53,532 --> 00:17:56,054
+So by the least-energy result of part 1,
+
+289
+00:17:56,104 --> 00:17:59,268
+it is the cheapest velocity
+for its own densities.
+
+290
+00:17:59,318 --> 00:18:04,155
+But those densities are not the cheapest
+path: the action was 17.86, not 17.
+
+291
+00:18:04,205 --> 00:18:08,784
+The argument uses round Gaussian
+noise, drawn independently of the data.
+
+292
+00:18:09,633 --> 00:18:12,369
+Diffusion models can sample in two ways.
+
+293
+00:18:12,419 --> 00:18:18,219
+We show them on a line, from noise to two
+points: 30% at minus 2, and 70% at plus 1.
+
+294
+00:18:18,269 --> 00:18:23,721
+The first way follows the velocity: a
+differential equation with no randomness.
+
+295
+00:18:23,771 --> 00:18:27,482
+Each noise point has one
+destination: a transport map.
+
+296
+00:18:27,866 --> 00:18:32,711
+The second adds random kicks at every
+step: a stochastic differential equation.
+
+297
+00:18:32,761 --> 00:18:36,863
+On average, random kicks spread
+the mass out, the way heat spreads:
+
+298
+00:18:36,913 --> 00:18:41,200
+as if mass flowed from dense places
+to sparse ones, against the score.
+
+299
+00:18:41,600 --> 00:18:46,341
+To compensate, add an extra push along
+the score, of exactly the right size:
+
+300
+00:18:46,391 --> 00:18:49,808
+if the kicks add a variance
+g squared per unit of time,
+
+301
+00:18:49,858 --> 00:18:52,771
+the push is half of g
+squared, times the score.
+
+302
+00:18:52,821 --> 00:18:54,915
+The spreading and the push cancel,
+
+303
+00:18:54,965 --> 00:18:58,382
+and the distribution at every
+time is the same alpha t.
+
+304
+00:18:58,766 --> 00:19:01,730
+So both samplers produce
+the same distributions.
+
+305
+00:19:01,780 --> 00:19:05,875
+With kicks, a given noise point
+no longer has a fixed destination:
+
+306
+00:19:05,925 --> 00:19:09,579
+here, six runs from the same
+start end on different points.
+
+307
+00:19:09,629 --> 00:19:14,289
+Without kicks there is a fixed map,
+and in practice fewer steps are needed.
+
+308
+00:19:14,700 --> 00:19:19,394
+One more freedom: the schedule, which
+says how fast noise is traded for data.
+
+309
+00:19:19,444 --> 00:19:24,570
+Our weights, t for the data and 1 minus t
+for the noise, form the straight schedule.
+
+310
+00:19:24,620 --> 00:19:29,499
+Diffusion models often weight the data
+by the sine, and the noise by the cosine,
+
+311
+00:19:29,549 --> 00:19:33,689
+of an angle that grows from 0 to a
+right angle: the cosine schedule.
+
+312
+00:19:34,100 --> 00:19:37,955
+Back to the two points, 30%
+at minus 2, and 70% at plus 1.
+
+313
+00:19:38,005 --> 00:19:43,475
+With the straight schedule, and with the
+cosine schedule, the trajectories differ.
+
+314
+00:19:43,866 --> 00:19:46,156
+But they land in the same places.
+
+315
+00:19:46,206 --> 00:19:48,779
+On a line, both flows keep the order,
+
+316
+00:19:48,829 --> 00:19:52,466
+so both send the lowest 30%
+of the noise to minus 2:
+
+317
+00:19:52,516 --> 00:19:57,642
+everything below minus 0.524, the
+point with 30% of the bell to its left.
+
+318
+00:19:57,692 --> 00:20:01,683
+The schedule changes the
+trajectories, not the final map.
+
+319
+00:20:02,066 --> 00:20:05,670
+Chapter 7 in short: the score
+points uphill on the density.
+
+320
+00:20:05,720 --> 00:20:08,705
+Tweedie's formula turns
+denoising into the score,
+
+321
+00:20:08,755 --> 00:20:11,616
+and the score and the
+velocity give each other.
+
+322
+00:20:11,666 --> 00:20:13,413
+Sampling can follow the flow,
+
+323
+00:20:13,463 --> 00:20:16,881
+or add random kicks and correct
+for them with the score.
+
+324
+00:20:16,931 --> 00:20:19,978
+The schedule changes the
+paths, not the final map.
+
+325
+00:20:20,800 --> 00:20:23,200
+Chapter 8: when is the flow map optimal?
+
+326
+00:20:23,250 --> 00:20:25,282
+There are two different questions.
+
+327
+00:20:25,332 --> 00:20:27,181
+Is the motion the cheapest one?
+
+328
+00:20:27,231 --> 00:20:29,202
+We saw that in general it is not.
+
+329
+00:20:29,252 --> 00:20:32,509
+Is the final map, from noise
+to data, the optimal map?
+
+330
+00:20:32,559 --> 00:20:34,041
+That is the question now.
+
+331
+00:20:34,433 --> 00:20:38,214
+Why care? The optimal map moves
+the noise as little as possible.
+
+332
+00:20:38,264 --> 00:20:40,728
+Training on optimal pairs, as we will see,
+
+333
+00:20:40,778 --> 00:20:44,499
+even makes the motion straight,
+and sampling exact in one step.
+
+334
+00:20:44,549 --> 00:20:48,570
+And knowing the answer tells us
+what the regression really computes.
+
+335
+00:20:48,967 --> 00:20:51,306
+How do we recognise an optimal map?
+
+336
+00:20:51,356 --> 00:20:55,742
+Brenier's theorem, from Lecture
+1: when alpha zero has a density,
+
+337
+00:20:55,792 --> 00:20:59,428
+a map that pushes alpha zero
+onto alpha one is optimal
+
+338
+00:20:59,478 --> 00:21:03,046
+exactly when it is the
+gradient of a convex function,
+
+339
+00:21:03,096 --> 00:21:03,524
+a bowl.
+
+340
+00:21:03,933 --> 00:21:06,522
+The simplest maps of the plane are linear.
+
+341
+00:21:06,572 --> 00:21:08,910
+A linear map is given by four numbers,
+
+342
+00:21:08,960 --> 00:21:12,241
+arranged in a two by two
+matrix, called the matrix A.
+
+343
+00:21:12,291 --> 00:21:15,634
+It sends a point x to the
+point: the matrix A times x.
+
+344
+00:21:15,684 --> 00:21:18,902
+Its first coordinate is the
+first row of the matrix,
+
+345
+00:21:18,952 --> 00:21:22,547
+dot x, and its second coordinate
+is the second row, dot x.
+
+346
+00:21:22,597 --> 00:21:25,878
+It turns a square grid into
+a grid of parallelograms.
+
+347
+00:21:26,267 --> 00:21:30,642
+The matrix is symmetric when its
+two off-diagonal numbers are equal.
+
+348
+00:21:30,692 --> 00:21:35,067
+A symmetric matrix stretches the
+plane along two perpendicular axes,
+
+349
+00:21:35,117 --> 00:21:37,800
+by two stretch factors, without any twist.
+
+350
+00:21:37,850 --> 00:21:42,161
+A matrix that is not symmetric
+contains a twist: a hidden rotation.
+
+351
+00:21:42,567 --> 00:21:47,942
+Brenier's test for a linear map: it is
+optimal exactly when its matrix is symmetric,
+
+352
+00:21:47,992 --> 00:21:50,719
+with stretch factors that are not negative.
+
+353
+00:21:50,769 --> 00:21:55,628
+Then the map is the gradient of a bowl:
+half of x, dot the matrix A times x,
+
+354
+00:21:55,678 --> 00:22:00,343
+whose gradient is the matrix A times
+x only when the matrix is symmetric.
+
+355
+00:22:00,733 --> 00:22:05,972
+Careful: we saw that the velocity of a
+diffusion model is a gradient at every time.
+
+356
+00:22:06,022 --> 00:22:08,776
+That does not make the final map a gradient:
+
+357
+00:22:08,826 --> 00:22:12,791
+following gradients one after
+another need not give a gradient.
+
+358
+00:22:12,841 --> 00:22:15,723
+The test must be done
+on the final map itself.
+
+359
+00:22:16,566 --> 00:22:18,666
+On a line, the answer is: always,
+
+360
+00:22:18,716 --> 00:22:22,899
+as long as the trajectories of
+the flow never meet before time 1.
+
+361
+00:22:22,949 --> 00:22:24,983
+That is exercise 3 of the sheet.
+
+362
+00:22:25,366 --> 00:22:27,879
+The trajectories of the flow do not cross,
+
+363
+00:22:27,929 --> 00:22:31,540
+so the particles keep their
+order, and so does the flow map.
+
+364
+00:22:31,590 --> 00:22:32,394
+And on a line,
+
+365
+00:22:32,444 --> 00:22:37,458
+a map that keeps the order and pushes alpha
+zero onto alpha one is the optimal map,
+
+366
+00:22:37,508 --> 00:22:39,471
+as we saw at the start of part 1.
+
+367
+00:22:39,866 --> 00:22:43,383
+Independent pairs with
+Gaussian noise always qualify:
+
+368
+00:22:43,433 --> 00:22:45,872
+on a line, they give the optimal map.
+
+369
+00:22:45,922 --> 00:22:48,900
+Examples: 4 plus 2 x
+for the running example,
+
+370
+00:22:48,950 --> 00:22:52,601
+and the jump from minus 1 to
+plus 1 for the two points.
+
+371
+00:22:52,999 --> 00:22:58,486
+But with independent pairs, the
+motion is not the cheapest one:
+
+372
+00:22:58,536 --> 00:23:03,760
+its action is 17.86 instead of
+17, and 0.98 instead of 0.40.
+
+373
+00:23:03,810 --> 00:23:07,275
+Right destinations, curved trajectories.
+
+374
+00:23:08,100 --> 00:23:09,783
+In the plane, things change.
+
+375
+00:23:09,833 --> 00:23:13,929
+A Gaussian cloud in the plane has
+a variance across, a variance up,
+
+376
+00:23:13,979 --> 00:23:18,200
+and a third number saying how much
+the two coordinates vary together.
+
+377
+00:23:18,250 --> 00:23:21,047
+These form a symmetric
+matrix, the covariance,
+
+378
+00:23:21,097 --> 00:23:23,770
+drawn as an ellipse: the shape of the cloud.
+
+379
+00:23:24,167 --> 00:23:27,883
+If the start is the standard
+Gaussian, its ellipse is a circle.
+
+380
+00:23:27,933 --> 00:23:32,486
+Then, the course book shows, the flow
+map is optimal for any Gaussian target.
+
+381
+00:23:32,536 --> 00:23:35,296
+So let us start from a
+cloud that is not round.
+
+382
+00:23:35,700 --> 00:23:40,546
+Our start is twice as wide as it is
+tall: variances 4 across and 1 up.
+
+383
+00:23:40,596 --> 00:23:43,205
+Our target, centred at the same point,
+
+384
+00:23:43,255 --> 00:23:48,381
+is an ellipse tilted by 45 degrees,
+with variances 3 and 1 along its axes.
+
+385
+00:23:48,431 --> 00:23:53,488
+In the usual coordinates, its numbers
+are 2 across, 2 up, and 1 together.
+
+386
+00:23:53,900 --> 00:23:57,081
+With independent pairs, the
+flow-matching field is linear,
+
+387
+00:23:57,131 --> 00:23:59,867
+and the course book computes
+its flow map exactly.
+
+388
+00:24:00,267 --> 00:24:05,468
+The verdict: the flow map is optimal exactly
+when the two ellipses share their axes.
+
+389
+00:24:05,518 --> 00:24:09,220
+Mathematicians say that the two
+covariance matrices commute.
+
+390
+00:24:09,600 --> 00:24:13,970
+Here they do not. Watch twelve starting
+points follow the flow, in green.
+
+391
+00:24:14,020 --> 00:24:15,847
+Now the optimal map, in purple,
+
+392
+00:24:15,897 --> 00:24:19,360
+sends the same points to other
+places on the same ellipse.
+
+393
+00:24:19,767 --> 00:24:26,661
+The flow map is not symmetric: its two
+off-diagonal numbers are 0.49 and 0.12.
+
+394
+00:24:26,711 --> 00:24:28,442
+It hides a rotation.
+
+395
+00:24:28,833 --> 00:24:35,666
+Its cost is 0.901. The optimal
+cost, W two squared, is 0.771.
+
+396
+00:24:35,716 --> 00:24:39,615
+The flow map is 17% more expensive.
+
+397
+00:24:40,000 --> 00:24:42,230
+With ellipses that share their axes,
+
+398
+00:24:42,280 --> 00:24:46,284
+for example from twice as wide
+as tall to twice as tall as wide,
+
+399
+00:24:46,334 --> 00:24:50,401
+both maps agree: shrink by one
+half across, stretch by 2 upwards.
+
+400
+00:24:50,451 --> 00:24:54,138
+Optimal. Although, once again,
+the trajectories are curved.
+
+401
+00:24:54,533 --> 00:24:57,875
+And no choice of schedule can
+repair the non-commuting case:
+
+402
+00:24:57,925 --> 00:25:01,663
+the course book shows that every
+schedule gives the same final map.
+
+403
+00:25:02,499 --> 00:25:05,360
+Is the failure with tilted
+ellipses an accident?
+
+404
+00:25:05,410 --> 00:25:08,695
+The exercise sheet gives a
+deeper reason, in two steps.
+
+405
+00:25:09,099 --> 00:25:13,581
+Exercise 1. Change coordinates on
+both sides by the same affine map:
+
+406
+00:25:13,631 --> 00:25:15,780
+a linear map followed by a shift.
+
+407
+00:25:15,830 --> 00:25:18,179
+Every segment is simply transformed,
+
+408
+00:25:18,229 --> 00:25:22,177
+so is every average of velocities,
+and so is the whole flow.
+
+409
+00:25:22,227 --> 00:25:27,175
+Its final map becomes: undo the change,
+apply the old map, redo the change.
+
+410
+00:25:27,566 --> 00:25:30,259
+Exercise 2: what does the optimal map do?
+
+411
+00:25:30,309 --> 00:25:32,064
+A rotation, a mirror image,
+
+412
+00:25:32,114 --> 00:25:37,080
+a uniform scaling or a shift changes
+all squared distances in the same way,
+
+413
+00:25:37,130 --> 00:25:39,087
+so the optimal map follows it.
+
+414
+00:25:39,137 --> 00:25:42,030
+But a general linear map distorts distances,
+
+415
+00:25:42,080 --> 00:25:45,641
+and the transformed optimal
+map need not stay optimal.
+
+416
+00:25:46,032 --> 00:25:50,002
+Take the standard Gaussian to a
+Gaussian twice as wide across.
+
+417
+00:25:50,052 --> 00:25:52,466
+The optimal map stretches across by 2,
+
+418
+00:25:52,516 --> 00:25:55,514
+and flow matching finds
+it: the start is round.
+
+419
+00:25:55,564 --> 00:25:57,588
+Now apply a shear to both sides:
+
+420
+00:25:57,638 --> 00:26:01,673
+it slides each horizontal line
+sideways, by exactly its height.
+
+421
+00:26:02,066 --> 00:26:07,722
+Flow matching follows the shear: undo
+the shear, stretch, redo the shear.
+
+422
+00:26:07,772 --> 00:26:11,631
+The result is not symmetric,
+so it is not optimal.
+
+423
+00:26:11,681 --> 00:26:12,647
+It costs 1.0,
+
+424
+00:26:12,697 --> 00:26:18,196
+while the optimal map between the
+sheared clouds costs 0.754: 33% more.
+
+425
+00:26:18,599 --> 00:26:22,994
+The moral: flow matching follows
+every affine change of coordinates,
+
+426
+00:26:23,044 --> 00:26:27,242
+but optimal transport is only
+guaranteed to follow rigid motions,
+
+427
+00:26:27,292 --> 00:26:29,072
+uniform scalings and shifts.
+
+428
+00:26:29,122 --> 00:26:33,973
+So flow matching with independent pairs
+cannot always find the optimal map.
+
+429
+00:26:34,799 --> 00:26:36,933
+What if we train on better pairs?
+
+430
+00:26:36,983 --> 00:26:41,961
+Take the optimal coupling: X one equals
+T of X zero, with T the optimal map.
+
+431
+00:26:42,366 --> 00:26:45,092
+Then the segments never cross before time 1.
+
+432
+00:26:45,142 --> 00:26:49,381
+At each place only one segment
+passes, so averaging changes nothing:
+
+433
+00:26:49,431 --> 00:26:52,597
+the field carries each
+point along its own segment.
+
+434
+00:26:52,999 --> 00:26:56,764
+The motion is McCann's
+interpolation, the cheapest one.
+
+435
+00:26:56,814 --> 00:27:02,451
+The flow map is the optimal map, the loss
+floor is 0, and one Euler step is exact.
+
+436
+00:27:02,501 --> 00:27:08,138
+In the running example: the pairs, a noise
+point z and 4 plus 2 z, give action 17.
+
+437
+00:27:08,532 --> 00:27:12,148
+The catch: we would need the optimal
+coupling between noise and data,
+
+438
+00:27:12,198 --> 00:27:13,901
+which is what we wanted to avoid.
+
+439
+00:27:14,299 --> 00:27:17,679
+A cheap approximation is
+minibatch optimal transport.
+
+440
+00:27:17,729 --> 00:27:21,756
+In each training batch, say 14
+noise points and 14 data points,
+
+441
+00:27:21,806 --> 00:27:25,444
+pair them so that the total
+squared distance is smallest:
+
+442
+00:27:25,494 --> 00:27:27,774
+the assignment problem of Lecture 2.
+
+443
+00:27:27,824 --> 00:27:29,844
+Then train on the matched pairs.
+
+444
+00:27:30,232 --> 00:27:32,506
+The segments then cross much less.
+
+445
+00:27:32,556 --> 00:27:36,880
+In this batch, the average squared
+length drops from 8.7 to 5.0.
+
+446
+00:27:36,930 --> 00:27:41,254
+Papers report straighter trajectories,
+and fewer sampling steps.
+
+447
+00:27:41,304 --> 00:27:44,398
+But it only approximates
+the optimal coupling.
+
+448
+00:27:44,799 --> 00:27:49,197
+Another idea, from the rectified-flow
+papers, is reflow: after training,
+
+449
+00:27:49,247 --> 00:27:51,483
+generate pairs with the learned flow,
+
+450
+00:27:51,533 --> 00:27:55,560
+a noise point and its destination,
+and train again on these pairs.
+
+451
+00:27:55,966 --> 00:27:59,435
+By the cost chain, the new pairs
+cost no more than the old ones,
+
+452
+00:27:59,485 --> 00:28:01,854
+and the trajectories tend to get straighter.
+
+453
+00:28:01,904 --> 00:28:03,778
+But straight does not mean optimal.
+
+454
+00:28:04,166 --> 00:28:09,011
+Back to the tilted ellipse. One can
+check that the straight segments,
+
+455
+00:28:09,061 --> 00:28:13,977
+from each start to its end by the
+flow map, never cross before time 1.
+
+456
+00:28:14,027 --> 00:28:18,943
+So reflow has nothing to average,
+and gives back exactly the same map:
+
+457
+00:28:18,993 --> 00:28:22,774
+straight trajectories, still
+costing 0.901, not 0.771.
+
+458
+00:28:23,599 --> 00:28:27,147
+A last case: round, standard
+Gaussian noise in the plane,
+
+459
+00:28:27,197 --> 00:28:30,240
+to three data points, each
+with weight one third.
+
+460
+00:28:30,290 --> 00:28:34,658
+This is what a diffusion model faces
+when the data are a few examples.
+
+461
+00:28:35,066 --> 00:28:37,373
+Exercise 5 of the sheet gives the field:
+
+462
+00:28:37,423 --> 00:28:41,792
+a weighted average of the velocities
+that would reach each point at time 1,
+
+463
+00:28:41,842 --> 00:28:43,795
+with weights given by Bayes' rule.
+
+464
+00:28:44,199 --> 00:28:46,419
+Early on, the weights are almost equal,
+
+465
+00:28:46,469 --> 00:28:49,796
+and every particle heads for
+the mean of the three points.
+
+466
+00:28:49,846 --> 00:28:52,590
+Near the end, the weights
+become all or nothing,
+
+467
+00:28:52,640 --> 00:28:54,743
+and each particle lands on one point.
+
+468
+00:28:55,132 --> 00:28:58,102
+So the plane of the noise
+is cut into three cells:
+
+469
+00:28:58,152 --> 00:29:00,881
+the noise points that
+land on each data point.
+
+470
+00:29:00,931 --> 00:29:03,417
+In green, the borders of the flow's cells.
+
+471
+00:29:03,799 --> 00:29:08,543
+The optimal map also cuts the plane
+into three cells, with straight borders:
+
+472
+00:29:08,593 --> 00:29:12,328
+each cell is the set of noise
+points sent to one data point.
+
+473
+00:29:12,378 --> 00:29:14,977
+These are the Laguerre cells of Lecture 4.
+
+474
+00:29:15,027 --> 00:29:15,797
+Here, dashed.
+
+475
+00:29:16,199 --> 00:29:20,494
+They differ. Both give each
+point one third of the mass.
+
+476
+00:29:20,544 --> 00:29:24,683
+But 5.7% of the noise mass
+lands on a different point,
+
+477
+00:29:24,733 --> 00:29:28,407
+and the flow costs 0.7%
+more than W two squared.
+
+478
+00:29:28,799 --> 00:29:30,763
+Here the target is not Gaussian,
+
+479
+00:29:30,813 --> 00:29:35,924
+and a round Gaussian start no longer
+guarantees optimality: this example shows it.
+
+480
+00:29:35,974 --> 00:29:39,764
+Flow matching and diffusion
+models build good transport maps,
+
+481
+00:29:39,814 --> 00:29:41,966
+but in general not the optimal one.
+
+482
+00:29:42,366 --> 00:29:45,572
+Chapter 8 in short: the flow
+map is optimal on a line,
+
+483
+00:29:45,622 --> 00:29:48,226
+and for Gaussians whose covariances commute.
+
+484
+00:29:48,276 --> 00:29:52,446
+In general it is not: the tilted
+ellipse and the three points show it.
+
+485
+00:29:52,496 --> 00:29:56,908
+Better couplings straighten the paths,
+but straight does not mean optimal.
+
+486
+00:29:57,733 --> 00:30:00,968
+Chapter 9: going further.
+Two extensions, briefly.
+
+487
+00:30:01,366 --> 00:30:02,633
+First, noisy paths.
+
+488
+00:30:02,683 --> 00:30:07,763
+A Brownian motion is a random wiggle:
+at each instant, a tiny random kick.
+
+489
+00:30:07,813 --> 00:30:12,546
+Its variance grows in proportion to
+time; the rate is called epsilon.
+
+490
+00:30:12,933 --> 00:30:16,474
+Schrödinger asked, in 1931:
+if particles wiggle like this,
+
+491
+00:30:16,524 --> 00:30:20,066
+and we see their distribution
+at the start and at the end,
+
+492
+00:30:20,116 --> 00:30:22,419
+what is the most likely way they went?
+
+493
+00:30:22,800 --> 00:30:24,594
+The Schrödinger bridge answers:
+
+494
+00:30:24,644 --> 00:30:28,638
+among all random motions with the
+right start and end distributions,
+
+495
+00:30:28,688 --> 00:30:32,326
+take the one that wiggling
+particles would most likely follow.
+
+496
+00:30:32,376 --> 00:30:36,014
+Most likely is measured by a
+quantity called relative entropy:
+
+497
+00:30:36,064 --> 00:30:38,750
+how far a random motion
+is from free wiggling.
+
+498
+00:30:39,133 --> 00:30:42,799
+The answer splits in two. The
+endpoints are paired softly:
+
+499
+00:30:42,849 --> 00:30:46,388
+each start is spread over
+many ends, with probabilities.
+
+500
+00:30:46,438 --> 00:30:48,631
+This is entropic optimal transport,
+
+501
+00:30:48,681 --> 00:30:52,604
+solved by Sinkhorn's algorithm:
+the topic of the next lecture.
+
+502
+00:30:53,000 --> 00:30:58,141
+And each pair is joined by a Brownian
+bridge: a wiggle pinned at both ends.
+
+503
+00:30:58,191 --> 00:31:03,679
+Its variance is largest halfway: epsilon,
+times t, times the quantity 1 minus t.
+
+504
+00:31:04,066 --> 00:31:07,207
+As epsilon goes to 0, the
+pairing becomes optimal,
+
+505
+00:31:07,257 --> 00:31:11,867
+and the bridges become straight
+segments: back to McCann's interpolation.
+
+506
+00:31:12,266 --> 00:31:16,730
+In machine learning, Schrödinger bridges
+can connect two data sets directly,
+
+507
+00:31:16,780 --> 00:31:20,531
+for example two kinds of images,
+with no Gaussian at either end.
+
+508
+00:31:21,366 --> 00:31:23,380
+Second: averaging distributions.
+
+509
+00:31:23,430 --> 00:31:27,121
+Lecture 3 defined the barycenter
+of several distributions:
+
+510
+00:31:27,171 --> 00:31:30,217
+the distribution that
+minimises the weighted sum
+
+511
+00:31:30,267 --> 00:31:33,571
+of its squared Wasserstein
+distances to all of them.
+
+512
+00:31:33,966 --> 00:31:37,295
+Multimarginal transport
+couples all of them at once.
+
+513
+00:31:37,345 --> 00:31:41,388
+Instead of pairs, draw teams:
+one point from each distribution,
+
+514
+00:31:41,438 --> 00:31:44,507
+drawn jointly, each with
+the right distribution.
+
+515
+00:31:44,557 --> 00:31:45,871
+Each team has a cost.
+
+516
+00:31:46,266 --> 00:31:47,294
+For the barycenter,
+
+517
+00:31:47,344 --> 00:31:51,093
+the cost of a team is its weighted
+spread around its weighted mean.
+
+518
+00:31:51,143 --> 00:31:55,574
+Take the cheapest way to draw teams, and
+record the weighted mean of each team:
+
+519
+00:31:55,624 --> 00:31:59,714
+the course book shows that these means
+are distributed as the barycenter.
+
+520
+00:32:00,099 --> 00:32:03,304
+With two distributions and
+weights 1 minus t and t,
+
+521
+00:32:03,354 --> 00:32:06,368
+the team cost is t times
+the quantity 1 minus t,
+
+522
+00:32:06,418 --> 00:32:09,559
+times the squared distance
+between the two points.
+
+523
+00:32:09,609 --> 00:32:12,112
+So the best teams are the optimal pairs,
+
+524
+00:32:12,162 --> 00:32:15,623
+and their weighted means are
+McCann's points at time t.
+
+525
+00:32:15,673 --> 00:32:20,665
+For the running example at time one half:
+a Gaussian with mean 2 and width 1.5.
+
+526
+00:32:21,066 --> 00:32:24,389
+So the motion of part 1 is
+also an average: at time t,
+
+527
+00:32:24,439 --> 00:32:27,325
+a weighted barycenter of
+the start and the end.
+
+528
+00:32:28,799 --> 00:32:30,017
+Let's sum up the lecture.
+
+529
+00:32:30,399 --> 00:32:33,456
+Moving mass: particles
+follow a velocity field,
+
+530
+00:32:33,506 --> 00:32:36,497
+and the density obeys
+the continuity equation.
+
+531
+00:32:36,547 --> 00:32:41,653
+Many velocity fields move the density
+the same way; the cheapest has no swirl.
+
+532
+00:32:42,066 --> 00:32:45,448
+Benamou-Brenier: W two
+squared is the least action,
+
+533
+00:32:45,498 --> 00:32:49,014
+reached by McCann's straight
+lines at constant speed.
+
+534
+00:32:49,064 --> 00:32:52,109
+The problem is convex
+in density and momentum,
+
+535
+00:32:52,159 --> 00:32:55,204
+and its dual gives the
+Kantorovich potentials.
+
+536
+00:32:55,599 --> 00:32:58,235
+Flow matching: interpolate noise-data pairs,
+
+537
+00:32:58,285 --> 00:33:01,286
+average the segment
+velocities given the position,
+
+538
+00:33:01,336 --> 00:33:03,728
+and learn that average by least squares.
+
+539
+00:33:03,778 --> 00:33:08,549
+Diffusion models learn the same field
+through the score, by Tweedie's identity.
+
+540
+00:33:08,932 --> 00:33:12,731
+The cost chain: W two squared,
+at most the cost of the flow map,
+
+541
+00:33:12,781 --> 00:33:15,738
+at most the action, at
+most the cost of the pairs.
+
+542
+00:33:16,132 --> 00:33:18,236
+The flow map is optimal on a line,
+
+543
+00:33:18,286 --> 00:33:22,798
+for Gaussians with commuting covariances,
+and with the optimal coupling.
+
+544
+00:33:22,848 --> 00:33:27,866
+Not in general: straight is not optimal,
+and round Gaussian noise is not enough.
+
+545
+00:33:28,266 --> 00:33:32,271
+Next lecture: entropic optimal
+transport, and Sinkhorn's algorithm,
+
+546
+00:33:32,321 --> 00:33:35,781
+which computes the soft pairing
+of the Schrödinger bridge.
+
+547
+00:33:35,831 --> 00:33:37,172
+Thank you for watching.
+

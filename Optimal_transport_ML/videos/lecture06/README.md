@@ -9,7 +9,7 @@ short recap. Made with [Manim Community](https://www.manim.community/), followin
 
 | Part | Film | Length | Size |
 |---|---|---|---|
-| 1 · Dynamic optimal transport | [`lecture06_part1_dynamic_ot.mp4`](lecture06_part1_dynamic_ot.mp4) | P1_LEN | P1_SIZE |
+| 1 · Dynamic optimal transport | [`lecture06_part1_dynamic_ot.mp4`](lecture06_part1_dynamic_ot.mp4) | 29:57 | 49 MB |
 | 2 · Flow matching and diffusion models | [`lecture06_part2_flow_matching.mp4`](lecture06_part2_flow_matching.mp4) | P2_LEN | P2_SIZE |
 
 Both films are 1080p30 H.264, with a narrated voice (mono AAC, −16 LUFS) and English subtitles as a soft
@@ -22,11 +22,49 @@ scenes_part1.txt` (and `scenes_part2.txt`).
 
 ### Part 1 · Dynamic optimal transport
 
-P1_TABLE
+| Starts at | Section | Scene |
+|---|---|---|
+| 0:00 | Introduction | Introduction: from static to dynamic optimal transport |
+| 1:31 | 1 · What optimal transport says | Distributions as piles of mass |
+| 3:05 | 1 · What optimal transport says | Maps, couplings and W₂² (the running example: 17) |
+| 6:07 | 1 · What optimal transport says | McCann's interpolation, the shortest path |
+| 7:44 | 2 · Moving mass | Particles and their velocity field |
+| 9:50 | 2 · Moving mass | The continuity equation: mass is conserved |
+| 12:39 | 2 · Moving mass | Many velocities move the same densities; gradients are the cheapest |
+| 15:40 | 3 · The cheapest motion | One particle: action and squared distance |
+| 17:15 | 3 · The cheapest motion | The Benamou–Brenier theorem |
+| 18:12 | 3 · The cheapest motion | Why it holds: two inequalities |
+| 19:21 | 3 · The cheapest motion | Five paths between two bells, five actions |
+| 22:25 | 4 · Making it computable | Momentum makes the problem convex |
+| 24:43 | 4 · Making it computable | A grid solver (Douglas–Rachford) |
+| 26:17 | 4 · Making it computable | The dual: prices and the Hamilton–Jacobi inequality |
+| 29:07 | Recap | Recap of part 1 |
 
 ### Part 2 · Flow matching and diffusion models
 
-P2_TABLE
+| Starts at | Section | Scene |
+|---|---|---|
+| 0:00 | Introduction | Introduction: generating new data |
+| 0:43 | 5 · Generative models | Generative models: from noise to data |
+| 2:29 | 5 · Generative models | Conditional expectation, the best guess |
+| 4:39 | 6 · Flow matching | Flow matching: average the velocities of straight trips |
+| 6:05 | 6 · Flow matching | Why the averaged field moves the right densities |
+| 7:32 | 6 · Flow matching | Two points: the field computed exactly |
+| 9:24 | 6 · Flow matching | Training and sampling |
+| 11:10 | 6 · Flow matching | Is flow matching optimal transport? A chain of costs |
+| 14:07 | 7 · Diffusion models | The score of a density |
+| 15:05 | 7 · Diffusion models | Tweedie's formula: denoising is the score |
+| 16:42 | 7 · Diffusion models | Score and velocity: one gives the other |
+| 18:10 | 7 · Diffusion models | Sampling with or without noise; schedules |
+| 20:21 | 8 · When is the flow map optimal? | Two questions; Brenier's test for linear maps |
+| 22:17 | 8 · When is the flow map optimal? | On a line, flow matching is optimal |
+| 23:08 | 8 · When is the flow map optimal? | Gaussians in the plane: the hidden rotation |
+| 25:02 | 8 · When is the flow map optimal? | Changes of coordinates: flow matching follows them all, optimality does not |
+| 26:35 | 8 · When is the flow map optimal? | Better couplings: optimal pairs in each batch, reflow |
+| 28:24 | 8 · When is the flow map optimal? | Three points: the cells of the generated data |
+| 29:58 | 9 · Going further | Schrödinger bridges: entropic optimal transport in motion |
+| 31:21 | 9 · Going further | Many marginals and barycenters |
+| 32:29 | Summary | Summary of the lecture |
 
 ## Sources, audience and conventions
 
