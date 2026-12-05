@@ -1,0 +1,138 @@
+# Lecture 6 explained in a film: dynamic optimal transport, flow matching (Manim)
+
+A narrated, animated walk through Lecture 6 of *Optimal Transport for Machine Learning*, in two parts.
+It assumes only school mathematics. The results of the earlier lectures that it needs (distributions,
+transport maps, W₂, McCann's interpolation, Kantorovich potentials, Brenier's theorem) are recalled with a
+picture where they are first used. Every idea is shown before it is named, and every chapter ends with a
+short recap. Made with [Manim Community](https://www.manim.community/), following
+[`video_creation/INSTRUCTIONS.md`](../../../video_creation/INSTRUCTIONS.md).
+
+| Part | Film | Length | Size |
+|---|---|---|---|
+| 1 · Dynamic optimal transport | [`lecture06_part1_dynamic_ot.mp4`](lecture06_part1_dynamic_ot.mp4) | P1_LEN | P1_SIZE |
+| 2 · Flow matching and diffusion models | [`lecture06_part2_flow_matching.mp4`](lecture06_part2_flow_matching.mp4) | P2_LEN | P2_SIZE |
+
+Both films are 1080p30 H.264, with a narrated voice (mono AAC, −16 LUFS) and English subtitles as a soft
+track. The same subtitles are in `lecture06_part1_dynamic_ot.srt` and `lecture06_part2_flow_matching.srt`.
+
+## Chapters
+
+Start times are the sums of the scene durations (ffprobe), as printed by `python tools/chapters.py
+scenes_part1.txt` (and `scenes_part2.txt`).
+
+### Part 1 · Dynamic optimal transport
+
+P1_TABLE
+
+### Part 2 · Flow matching and diffusion models
+
+P2_TABLE
+
+## Sources, audience and conventions
+
+- **Content.** The course book *Optimal Transport for Machine Learners* (`../../ressources/OT4ML.pdf`),
+  §14.1–14.3 (continuity equation, Benamou–Brenier, convex form, dual, numerics, Schrödinger bridges),
+  §16.1 (flow matching, Tweedie, diffusion, optimality) and §12.2 (multimarginal transport). Also the
+  exercise sheet *Flow Matching and Dynamic Optimal Transport*. The narration keeps apart what the book
+  proves ("the course book proves", "Prop. 16.3"), what the sheet asks ("exercise 3 of the sheet") and what
+  was computed for this film ("one can check": the cost chain, the reflow fixed point, the three-point cells).
+- **Numbers.** Every number on screen and in the voice is computed by `data/compute.py`, which writes
+  `data/l6.json` and the `.npz` files that the scenes read. Examples:
+  - running example N(0, 1) → N(4, 2²): W₂² = 17; actions 17, 18.33, 25, 22.67 and 46.07; the price
+    p_t(x) = (x + 4)²/(1 + t) − 16;
+  - flow matching on it: action 21 − π = 17.86;
+  - two points: 0.404, 0.982, 1.018;
+  - tilted ellipse: 0.901 against 0.771;
+  - shear: 1.0 against 0.754;
+  - three points: 5.7% of the mass elsewhere, +0.7% cost.
+- **Audience.** An intelligent newcomer who knows school mathematics: derivatives and integrals, vectors and
+  the dot product, the bell curve, averages.
+- **Conventions.**
+  - English. Noise at t = 0, data at t = 1, as in the sheet.
+  - The action has no ½, as in the book, so its minimum is W₂².
+  - Time derivatives are written d/dt or with a dot; the prime is used only for φ′.
+- **Colours.** One meaning each, for the whole film:
+  - orange: noise, start;
+  - blue: data, target;
+  - green: motion, the flow;
+  - purple: optimal;
+  - grey: training pairs;
+  - pink: score;
+  - red: wasteful, wrong;
+  - yellow: highlight.
+
+## Files
+
+| File | Content |
+|---|---|
+| `narration.py` | the script: 36 scenes, 287 beats, one line per beat, keyed by name; `TTS_FIX` respells words for the speech engine only |
+| `design.md`, `storyboard.md` | the learning design (end state, concept inventory, vocabulary, colours) and the picture of every beat (`tools/make_storyboard.py`) |
+| `data/compute.py` | computes every number and data set of the film (`data/l6.json`, `data/*.npz`) |
+| `make_voice.py` | speaks every line with Kokoro-82M (offline), writes `voice/*.wav` and `voice/durations.json` |
+| `common.py` | colours, text helpers, plots, `RScene` (`say(key)` starts a clip; the layout check runs at every beat) |
+| `scenes_part1.py` | S00–S14: part 1, dynamic optimal transport |
+| `scenes_part2a.py` | S15–S21: generative models, conditional expectation, flow matching, two points, training |
+| `scenes_part2b.py` | S22–S28: the cost chain, score, Tweedie, sampling, Brenier's test, the line |
+| `scenes_part2c.py` | S29–S35: Gaussians, symmetry, couplings, three points, Schrödinger bridges, multimarginal, summary |
+| `scenes_part1.txt`, `scenes_part2.txt`, `scenes.txt` | the order of the scenes of each part (and of the whole film) |
+| `make_srt.py` | subtitles from the script and the beat times each scene logs in `timeline/` |
+| `render.sh` | renders the scenes in parallel and joins them with the narration and the subtitles |
+| `tools/` | `contact_sheet.py` (one frame per beat), `asr_check.py` (speech check), `av_check.py` (sync, silences, loudness, streams), `chapters.py` (the tables above) |
+
+## Re-render
+
+From this folder, with the shared environment of `video_creation/`:
+
+```bash
+source ../../../video_creation/env.sh     # Python venv with manim, kokoro-onnx, faster-whisper
+python data/compute.py                    # only if the data change (about a minute)
+python make_voice.py                      # only the lines whose text changed are spoken again
+SCENES_FILE=scenes_part1.txt OUT=lecture06_part1_dynamic_ot.mp4 \
+  TITLE="Lecture 6, part 1: dynamic optimal transport" ./render.sh
+SCENES_FILE=scenes_part2.txt OUT=lecture06_part2_flow_matching.mp4 \
+  TITLE="Lecture 6, part 2: flow matching and diffusion models" ./render.sh
+```
+
+To change one sentence:
+
+1. Edit its line in `narration.py`. Keep the phrases that the scene times its animations on: part 2's
+   `cue("…")` calls print `[cue] … not found` if a phrase disappears.
+2. Run `python make_voice.py`.
+3. Preview the scene: `manim -ql --disable_caching --media_dir media/S07_OneParticle scenes_part1.py
+   S07_OneParticle`, then `python tools/contact_sheet.py S07_OneParticle --quality 480p15`.
+4. Re-render that scene only and join the part again:
+   `ONLY="S07_OneParticle" SCENES_FILE=scenes_part1.txt OUT=lecture06_part1_dynamic_ot.mp4 ./render.sh`.
+5. Check it with `python tools/av_check.py lecture06_part1_dynamic_ot.mp4 --scenes scenes_part1.txt`, and
+   update the chapter times with `python tools/chapters.py scenes_part1.txt`.
+
+`render.sh` renders with `--disable_caching`, because manim's cache shifts its clock and would put the
+narration in the wrong place. It gives each scene its own media folder, so parallel renders do not share a
+LaTeX cache. Without `voice/`, the scenes still render, silent, with reading pauses instead.
+
+## Checks (final render)
+
+CHECKS
+
+## Credits
+
+- **Voice.** [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (open weights, Apache-2.0), voice
+  `af_heart` at speed 1.05, run offline through `kokoro-onnx`.
+- **Speech check.** [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT), with the Whisper
+  `small.en` model (MIT).
+- **Animation.** [Manim Community](https://www.manim.community/) (MIT); font Inter (SIL Open Font License).
+- **Figures.** None is reproduced. Every picture is drawn by the scenes from the data of `data/compute.py`,
+  or as an illustration.
+- **Content.** The lecture of the course *Optimal Transport for Machine Learning* (MVA / IASD 2026–2027), its
+  course book and its exercise sheet.
+
+## Limitations
+
+- The voice is synthetic. Names are respelled for it (Benamou, Brenier, Schrödinger, Wasserstein,
+  barycenter); it still reads some of them unusually.
+- Subtitle timing is spread over each clip, not aligned word by word.
+- A few illustrations are drawn by hand rather than computed:
+  - the digit images and the regression cloud of chapter 5;
+  - the bells of the barycenter;
+  - the distributions of the Schrödinger bridge scene.
+- Some statements are quoted from the course book without proof in the film (the Benamou–Brenier theorem,
+  the dual, Prop. 16.3, Prop. 16.8, schedule invariance). The film says so where they occur.
