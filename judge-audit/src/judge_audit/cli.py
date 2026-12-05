@@ -414,6 +414,22 @@ def cmd_convert_release(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     return 0
 
 
+def cmd_precision(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
+    """Precision in which a store's hidden states were computed, from their bit patterns.
+    Reads 2,000 rows: seconds, safe on a login node."""
+    from .release import stored_precision
+    from .store import MismatchStore
+
+    store = MismatchStore(Paths(cfg).store(args.store))
+    report = {key: stored_precision(store.hidden(key)) for key in ("dd", "dt", "prev_d", "prev_t")}
+    for key, r in report.items():
+        print(f"{key:7s} {r['precision']:9s}  values exact in bfloat16: {r['share_bfloat16_values']:.4f}   in float16: {r['share_float16_values']:.4f}")
+    verdicts = {r["precision"] for r in report.values()}
+    print(f"\nhidden states of {args.store}: {verdicts.pop() if len(verdicts) == 1 else 'mixed: ' + str(sorted(verdicts))}")
+    write_json(Paths(cfg).results / f"precision-{args.store}.json", report)
+    return 0
+
+
 def cmd_verify_release(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     """Do OUR hidden states match the published ones? Tells which precision the release used
     and whether a judge trained on the release can read hidden states computed by our loop."""
@@ -490,8 +506,10 @@ def cmd_verify_release(args: argparse.Namespace, cfg: Dict[str, Any]) -> int:
     write_json(out, report)
     print(report)
     worst = max((report[f"{k}_rel_err"]["median"] for k in arrays if f"{k}_rel_err" in report), default=float("nan"))
-    print(f"\nVERIFY {args.key} in {pair.dtype}: median relative error of hidden states up to {worst:.2e} "
-          f"(1e-3 or less: same precision as the release; around 1e-2: a different precision). Report: {out}")
+    print(f"\nVERIFY {args.key} in {pair.dtype}: median relative error of hidden states up to {worst:.2e}; "
+          f"stored target token = our target's choice for {report['target_argmax_match']:.1%} of mismatches. "
+          f"The precision of the release is read from its bits: python -m judge_audit precision --store {store.path.name}. "
+          f"Report: {out}")
     return 0
 
 
@@ -1016,6 +1034,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("info"); p.set_defaults(func=cmd_info)
     p = sub.add_parser("progress"); p.set_defaults(func=cmd_progress)
+    p = sub.add_parser("precision"); p.add_argument("--store", required=True); p.set_defaults(func=cmd_precision)
     p = sub.add_parser("selftest"); p.add_argument("--keep", default=None, help="write the outputs here and keep them"); p.set_defaults(func=cmd_selftest)
 
     p = sub.add_parser("download")

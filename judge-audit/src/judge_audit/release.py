@@ -79,6 +79,29 @@ def load_release_file(path: Path | str, allow_pickle: bool = False) -> List[Dict
     return [d for d in data if isinstance(d, dict)]
 
 
+def stored_precision(array: np.ndarray, rows: int = 2000) -> Dict[str, Any]:
+    """In which precision were these float32 values computed? A value computed in bfloat16 and
+    then cast to float32 has the 16 low bits of its float32 encoding at zero; one computed in
+    float16 is exactly representable in float16. A genuine float32 computation gives such values
+    by chance only (about 1 in 65,536 and 1 in 8,192). Exact, and needs no model."""
+    sample = np.ascontiguousarray(np.asarray(array[:rows], dtype=np.float32))
+    if sample.size == 0:
+        return {"precision": "unknown", "rows": 0}
+    share_bf16 = float(np.mean((sample.view(np.uint32) & 0xFFFF) == 0))
+    with np.errstate(over="ignore"):
+        share_fp16 = float(np.mean(sample.astype(np.float16).astype(np.float32) == sample))
+    if share_bf16 > 0.99:
+        precision = "bfloat16"
+    elif share_fp16 > 0.99:
+        precision = "float16"
+    elif share_bf16 < 0.01 and share_fp16 < 0.01:
+        precision = "float32"
+    else:
+        precision = "mixed"
+    return {"precision": precision, "share_bfloat16_values": share_bf16, "share_float16_values": share_fp16,
+            "rows": int(sample.shape[0])}
+
+
 def find_subsequence_end(sequence: Sequence[int], pattern: Sequence[int]) -> Optional[int]:
     """Index just after the LAST occurrence of ``pattern`` in ``sequence`` (None if absent)."""
     n, m = len(sequence), len(pattern)
@@ -222,6 +245,8 @@ def convert_release(
     atomic_write_text(out_dir / "mismatches.jsonl", "".join(json.dumps(to_jsonable(m)) + "\n" for m in mismatches))
     ids = [p["id"] for p in problems]
     full_meta["checks"]["distinct_problem_ids"] = len(set(ids))
+    if n_total:
+        full_meta["checks"]["hidden_values"] = stored_precision(np.load(out_dir / "hidden_dt.npy", mmap_mode="r"))
     if len(set(ids)) != len(ids):
         raise ValueError(f"{len(ids) - len(set(ids))} records map to a problem already used: the id mapping is wrong")
     write_json(out_dir / "meta.json", full_meta)
