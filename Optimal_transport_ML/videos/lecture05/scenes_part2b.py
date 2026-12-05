@@ -380,7 +380,7 @@ class S23_Rates(RScene):
                     T("R", size=22, color=MUTED).next_to(CP.p(R, 0), DOWN, buff=0.45))
         c0 = para(["one sample against its own truth:", "W₁ = area between F and F_n"], size=22)
         c1 = T("ball of radius R: slices live in [−R, R]", size=22)
-        c2 = T("average error ≤ 1/(2√n) at every s", size=22)
+        c2 = T("average gap size ≤ 1/(2√n) at every s", size=22)
         c3 = T("× width 2R  →  ≤ R/√n per sample", size=22, color=ACC)
         c4 = para(["detour through the true distributions:", "two samples ≤ 2R/√n.  No d."], size=22, color=ACC)
         cc = VGroup(c0, c1, c2, c3, c4).arrange(DOWN, buff=0.3, aligned_edge=LEFT).move_to([4.0, 0.6, 0])

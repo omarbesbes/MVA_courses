@@ -1087,7 +1087,7 @@ class S07_Radon(RScene):
         self.play(FadeIn(rt[:2]), run_time=0.6)
         upto(self, "sl_radon", "It is the mathematics")
         self.play(Create(ring), FadeIn(body), FadeIn(organ), run_time=0.8)
-        self.play(Create(rays), FadeIn(rt[3:]), run_time=1.0)
+        self.play(Create(rays), FadeIn(rt[2:]), run_time=1.0)
         self.play(Rotate(rays, angle=PI / 2, about_point=ring.get_center()), run_time=2.0)
         self.sync()
 
