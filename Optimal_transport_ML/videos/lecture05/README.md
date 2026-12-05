@@ -13,8 +13,8 @@ recap. Made with [Manim Community](https://www.manim.community/), following
 
 | Part | Film | Length | Size |
 |---|---|---|---|
-| 1 · The sliced distance | [`lecture05_part1_the_sliced_distance.mp4`](lecture05_part1_the_sliced_distance.mp4) | @@LEN1@@ | @@SIZE1@@ |
-| 2 · What slicing costs and gives | [`lecture05_part2_what_slicing_gives.mp4`](lecture05_part2_what_slicing_gives.mp4) | @@LEN2@@ | @@SIZE2@@ |
+| 1 · The sliced distance | [`lecture05_part1_the_sliced_distance.mp4`](lecture05_part1_the_sliced_distance.mp4) | 34:56 | 57 MB |
+| 2 · What slicing costs and gives | [`lecture05_part2_what_slicing_gives.mp4`](lecture05_part2_what_slicing_gives.mp4) | 32:56 | 54 MB |
 
 Both films are 1080p30 H.264, with a narrated voice (mono AAC, −16 LUFS) and English subtitles as a soft
 track. The same subtitles are in `lecture05_part1_the_sliced_distance.srt` and
@@ -27,11 +27,41 @@ scenes_part1.txt` (and `scenes_part2.txt`).
 
 ### Part 1 · The sliced distance
 
-@@CH1@@
+| Starts at | Chapter | Sections | Scene |
+|---|---|---|---|
+| 0:00 | Introduction |  | Introduction: transport along many lines |
+| 1:52 | 1 · Why slice? The price of exact transport | 1.1 | Transport as a loss for generative models |
+| 4:07 | 1 · Why slice? The price of exact transport | 1.2–1.3 | The price of exact transport; the curse of dimensionality |
+| 7:08 | 1 · Why slice? The price of exact transport | 1.4 | Two ways out: smoothing, or slicing |
+| 8:30 | 2 · On the line, transport is a sort | 2.1–2.4 | On the line, transport is a sort |
+| 12:00 | 3 · Slicing a distribution | 3.1 | Directions and coordinates |
+| 13:12 | 3 · Slicing a distribution | 3.2–3.3 | The slice of a distribution; two rules |
+| 15:06 | 3 · Slicing a distribution | 3.4–3.5 | Gaussians, densities and the Radon transform |
+| 18:02 | 4 · The sliced Wasserstein distance | 4.1 | The sliced Wasserstein distance |
+| 19:44 | 4 · The sliced Wasserstein distance | 4.2 | An example: the cross (SW₂² ≈ 0.36, W₂² = 2) |
+| 22:22 | 4 · The sliced Wasserstein distance | 4.3–4.4 | Why directions of length 1; four first computations |
+| 25:41 | 5 · SW is a distance | 5.1–5.2 | SW is a distance: the triangle inequality |
+| 28:45 | 5 · SW is a distance | 5.3 | Zero means equal: the Fourier transform |
+| 31:33 | 5 · SW is a distance | 5.4 | A few fixed directions are not enough |
+| 34:06 | Summary |  | Summary of part 1 |
 
 ### Part 2 · What slicing costs and gives
 
-@@CH2@@
+| Starts at | Chapter | Sections | Scene |
+|---|---|---|---|
+| 0:00 | Introduction |  | Introduction to part 2 |
+| 1:18 | 6 · Comparing SW with W | 6.1 | Projecting a plan (exercise 2a) |
+| 2:37 | 6 · Comparing SW with W | 6.2–6.3 | SW₂ ≤ W₂/√d, and when it is an equality |
+| 4:38 | 6 · Comparing SW with W | 6.4–6.5 | The projected plan is not always best (exercise 2b); the other way round |
+| 7:19 | 6 · Comparing SW with W | 6.6 | Gaussians: exercises 1 and 3 |
+| 12:00 | 7 · Computing SW in practice | 7.1 | Computing SW with random directions |
+| 13:24 | 7 · Computing SW in practice | 7.2 | Drawing a uniform direction |
+| 15:04 | 7 · Computing SW in practice | 7.3 | Computing time and Monte Carlo error |
+| 18:11 | 8 · A rate that does not depend on the dimension | 8.1–8.2 | A rate that does not depend on the dimension |
+| 23:54 | 8 · A rate that does not depend on the dimension | 8.3 | The catch: shifts are diluted by √d |
+| 25:43 | 9 · Slicing at work | 9.1–9.2 | Colour transfer and the sliced flow |
+| 28:27 | 9 · Slicing at work | 9.3–9.4 | Generative models and max-sliced |
+| 31:16 | Summary |  | Summary of the lecture |
 
 ## Sources, audience and conventions
 
@@ -154,7 +184,42 @@ LaTeX cache. Without `voice/`, the scenes still render, silent, with reading pau
 
 ## Checks (final render)
 
-@@CHECKS@@
+| Check | Part 1 | Part 2 | Target |
+|---|---|---|---|
+| Layout warnings (text overlap, text at the frame edge, text too small), every beat | 0 | 0 | 0 |
+| Picture checks (`claim` in the scenes, see below): failures | 0 | 0 | 0 |
+| Narration clips checked for sync (`tools/av_check.py`; the clip at 0:00 has no silence before it) | 121 of 122 | 104 of 105 | all |
+| Median sync deviation | 0.05 s | 0.05 s | about 0.05 s |
+| Largest sync deviation | 0.15 s | 0.08 s | at most 0.3 s |
+| Silences over 4 s | none | none | none |
+| Integrated loudness | −16.8 LUFS | −16.6 LUFS | −16 LUFS |
+| True peak | −0.8 dBFS | −1.5 dBFS | about −1.5 dBFS, at most −0.5 |
+| Length (film / sum of scenes) | 2095.6 s / 2095.5 s | 1975.6 s / 1975.6 s | equal |
+| Subtitles | 564 | 519 | |
+| Streams | h264 1920×1080 30 fps, AAC mono 48 kHz, mov_text (eng) | same | |
+
+- **Picture checks.** Every statement the narration makes about a picture is computed from the array the
+  scene draws and asserted next to the drawing code (`claim` in `l5lib.py`), so a wrong picture stops the
+  render. 54 checks in 21 scenes, all true in the final render; each run writes them to
+  `timeline/claims_<scene>.txt`, with a baseline where one exists. Examples: the slice costs and spacings
+  of chapter 1; the share of directions where the projected plan is best (80 %, 18° to 162°); the points
+  drawn with a uniform latitude, 33 % beyond 60° against 13 % on a uniform sphere; the Monte Carlo errors on
+  their slope −½; the three SW curves of chapter 8 within a factor 1.22 of each other, where the W curves
+  differ by a factor 8 or more; the colour pictures (SW₂ 0.29 → 0.0007, measured on the PNGs; 25 % dark
+  purple inside the box, against 0 % in the day picture; brightness ranks kept, rank correlation 0.98);
+  the sliced flow (every point on a ring point, 0.06 % above the best matching, 38 of 60 partners
+  different, against 24 % above for a random matching).
+- **Speech check** (`tools/asr_check.py`, all 227 clips transcribed by Whisper and compared with the
+  script): median word error rate 0.00, mean 0.028. The largest, 0.21 (`sw_avg`, `su_def`) and 0.19
+  (`i2_def`), come from how Whisper writes symbols, not from the voice: it writes "p-th root" as "PTH route"
+  and "SW p" as "SWP". In `r1_metric` (0.18) it hears "Fourier" as "4-year".
+- **Joins.** Frames 0.4 s before and after each of the 26 scene boundaries were looked at: every scene
+  fades out fully and the next opens on its chapter card or section heading.
+- **Contact sheets.** Every beat of every scene was looked at, one frame per beat, in the 480p previews;
+  the scenes changed in the last rounds (S02, S13, S18, S19, S21, S23, S25) were looked at again in the
+  1080p render, and the frame of `uw_prop` at full size.
+- **Script review.** Twelve rounds of review by fresh reviewers who were given only the script, until a
+  round found nothing substantial (round 12).
 
 ## Credits
 
@@ -176,6 +241,9 @@ LaTeX cache. Without `voice/`, the scenes still render, silent, with reading pau
   "new"), and names are respelled for it (Wasserstein, Nadjahi, Cramér–Wold, Minkowski, Pitié, Radon,
   Fréchet); it still reads some of them unusually.
 - Subtitle timing is spread over each clip, not aligned word by word.
+- The true peak of part 1 is −0.8 dBFS: inside the limit of −0.5, but above the target of about −1.5. The
+  limiter of `render.sh` holds the level at −2 dBFS, and the AAC encoder adds the rest on a few sharp
+  consonants.
 - Some pictures are illustrations, not data:
   - the CT scanner of §3.4 (a ring, a body and parallel rays);
   - the day and dusk pictures of §9.1, drawn by `data/compute.py` (about 10 thousand pixels each), not

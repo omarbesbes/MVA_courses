@@ -669,11 +669,15 @@ class S25_Colour(RScene):
         rows = pix["it30"].shape[0]
         r0 = int(round((i30.get_top()[1] - zb.get_top()[1]) / i30.height * rows))
         r1 = int(round((i30.get_top()[1] - zb.get_bottom()[1]) / i30.height * rows))
-        band30, band0 = float(dark(pix["it30"][r0:r1]).mean()), float(dark(pix["day"][r0:r1]).mean())
-        claim(self, "uw_prop: dusk dark purple; day green hills; dark purple in the boxed rows after 30 rounds",
-              (round(pct_d, 3), round(pct_g, 3), (r0, r1), round(band30, 3)),
+        cols = pix["it30"].shape[1]                              # and the columns the box covers
+        c0 = int(round((zb.get_left()[0] - i30.get_left()[0]) / i30.width * cols))
+        c1 = int(round((zb.get_right()[0] - i30.get_left()[0]) / i30.width * cols))
+        band30 = float(dark(pix["it30"][r0:r1, c0:c1]).mean())
+        band0 = float(dark(pix["day"][r0:r1, c0:c1]).mean())
+        claim(self, "uw_prop: dusk dark purple; day green hills; dark purple inside the box after 30 rounds",
+              (round(pct_d, 3), round(pct_g, 3), (r0, r1, c0, c1), round(band30, 3)),
               pct_d > pct_g and abs(pct_d - D["ct_dusk_purple"]) < 0.005 and abs(pct_g - D["ct_day_green"]) < 0.005
-              and band30 > 0.2, baseline=f"same rows of the day picture: {round(band0, 3)}")
+              and band30 > 0.2, baseline=f"the same area of the day picture: {round(band0, 3)}")
         bri_d, bri_30 = pix["day"].sum(2).ravel(), pix["it30"].sum(2).ravel()
         rk = lambda v: np.argsort(np.argsort(v))
         rho = float(np.corrcoef(rk(bri_d), rk(bri_30))[0, 1])           # rank correlation of brightness
@@ -692,7 +696,7 @@ class S25_Colour(RScene):
         bg.move_to(SB.p(0, 0.15), aligned_edge=LEFT)
         td = T(f"dusk: dark purple {int(round(100 * pct_d))} %", size=22).next_to(bd, RIGHT, buff=0.15)
         tg = T(f"day: green hills, the darkest, {int(round(100 * pct_g))} %", size=22).next_to(bg, RIGHT, buff=0.15)
-        kp = T("transport keeps proportions", size=26, color=ACC).move_to([0, 2.7, 0])
+        kp = T("transport keeps proportions", size=26, color=ACC).move_to([0, 2.95, 0])
         rest = para(["the extra purple → the next darkest:", "the top of the sky"], size=22, color=ACC)
         rest.move_to([3.9, -1.95, 0])      # beside the dusk bar, clear of the day label
         self.say("uw_prop")
